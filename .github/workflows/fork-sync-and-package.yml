@@ -5,6 +5,11 @@ on:
     # 09:17 in Asia/Shanghai.
     - cron: "17 1 * * *"
   workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: Publish the unsigned Onegaop Code DMG to this fork's Releases
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -31,6 +36,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_PREVIEW: ${{ inputs.publish_preview }}
         run: |
           upstream="$(gh api repos/pingdotgg/t3code/git/ref/heads/main --jq .object.sha)"
           gh api "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=main --jq .message
@@ -46,7 +52,7 @@ jobs:
           existing="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
             -f name="$artifact" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main") | .id')"
           build=true
-          if [[ -n "$existing" ]]; then
+          if [[ -n "$existing" && "$PUBLISH_PREVIEW" != true ]]; then
             build=false
           fi
 
@@ -69,6 +75,8 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.dmg.outputs.version }}
     steps:
       # The source is public. A sparse fetch avoids the vendored gitlinks.
       - name: Check out the synced commit
@@ -96,8 +104,10 @@ jobs:
           targets: aarch64-apple-darwin
 
       - name: Build and verify DMG
+        id: dmg
         shell: bash
         env:
+          T3CODE_DESKTOP_BRAND: onegaop
           T3CODE_TELEMETRY_CHANNEL: dev
         run: |
           base_version="$(node -p 'require("./apps/desktop/package.json").version.split("-")[0]')"
@@ -105,10 +115,16 @@ jobs:
           vp run dist:desktop:dmg:arm64 --build-version "$version" --output-dir "$RUNNER_TEMP/fork-dmg"
 
           cd "$RUNNER_TEMP/fork-dmg"
-          for dmg in ./*.dmg; do
-            hdiutil verify "$dmg"
-          done
-          shasum -a 256 ./*.dmg > SHA256SUMS
+          dmg="Onegaop-Code-$version-arm64.dmg"
+          hdiutil verify "$dmg"
+          mount_dir="$(mktemp -d "$RUNNER_TEMP/onegaop-dmg.XXXXXXXX")"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          plist="$mount_dir/Onegaop Code.app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" = io.github.onegaop.code
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")" = "$version"
+          shasum -a 256 "$dmg" > SHA256SUMS
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Upload unofficial DMG
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -120,3 +136,33 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  publish_preview:
+    name: Publish Onegaop Code preview
+    needs: [sync, package]
+    if: inputs.publish_preview == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified DMG
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.sync.outputs.artifact }}
+          path: release
+
+      - name: Publish preview to fork Releases
+        shell: bash
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+          SOURCE_SHA: ${{ needs.sync.outputs.sha }}
+        run: |
+          dmg="Onegaop-Code-$VERSION-arm64.dmg"
+          sha256sum -c SHA256SUMS
+          gh release create "v$VERSION" "$dmg" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+            --prerelease --latest=false --title "Onegaop Code $VERSION" \
+            --notes "Unofficial Onegaop Code preview for Apple Silicon, based on the T3 Code source code. This unsigned test build is installed manually. Source commit: $SOURCE_SHA."

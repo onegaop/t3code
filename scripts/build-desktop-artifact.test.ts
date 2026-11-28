@@ -556,6 +556,43 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("uses the fork's own app identity and update feed for Onegaop Code", () =>
+    Effect.gen(function* () {
+      const release = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "0.0.33",
+        true,
+        false,
+        undefined,
+        undefined,
+      );
+      const preview = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "0.0.33-preview.20261128.1",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.equal(release.appId, "io.github.onegaop.code");
+      assert.equal(release.productName, "Onegaop Code");
+      assert.deepStrictEqual(release.publish, [
+        { provider: "github", owner: "onegaop", repo: "t3code", releaseType: "release" },
+      ]);
+      assert.isNull(preview.publish);
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env: { GITHUB_REPOSITORY: "pingdotgg/t3code", T3CODE_DESKTOP_BRAND: "onegaop" },
+          }),
+        ),
+      ),
+    ),
+  );
+
   it.effect("names the Electron window class in the Linux desktop entry", () =>
     Effect.gen(function* () {
       const linux = yield* createBuildConfig(
