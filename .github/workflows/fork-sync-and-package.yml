@@ -4,7 +4,7 @@ run-name: Fork macOS Release ${{ inputs.version || github.ref_name }}
 
 on:
   schedule:
-    # 09:17 in Asia/Shanghai.
+    # 09:17 in Asia/Shanghai. Sync main and publish only new source commits.
     - cron: "17 1 * * *"
   workflow_dispatch:
     inputs:
@@ -45,7 +45,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: fork-sync-and-package-${{ inputs.version || github.ref_name }}
+  group: fork-sync-and-package
   cancel-in-progress: false
 
 jobs:
@@ -83,7 +83,7 @@ jobs:
           set -euo pipefail
 
           should_publish=false
-          if [[ "$EVENT_NAME" == "push" || "$PUBLISH_RELEASE" == "true" ]]; then
+          if [[ "$EVENT_NAME" == "schedule" || "$EVENT_NAME" == "push" || "$PUBLISH_RELEASE" == "true" ]]; then
             should_publish=true
           fi
 
@@ -109,6 +109,25 @@ jobs:
               fi
             else
               sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+            fi
+
+            if [[ "$EVENT_NAME" == "schedule" ]]; then
+              latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')"
+              latest_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$latest_tag" --jq '.sha')"
+              release_comparison="$(gh api "repos/$GITHUB_REPOSITORY/compare/$latest_sha...$sha" --jq '.status')"
+              case "$release_comparison" in
+                identical)
+                  echo "build=false" >> "$GITHUB_OUTPUT"
+                  echo "should_publish=false" >> "$GITHUB_OUTPUT"
+                  echo "No new source since $latest_tag ($latest_sha); skipping the release." >> "$GITHUB_STEP_SUMMARY"
+                  exit 0
+                  ;;
+                ahead) ;;
+                *)
+                  echo "::error::Fork main ($sha) does not descend from the latest release $latest_tag ($latest_sha)."
+                  exit 1
+                  ;;
+              esac
             fi
 
             pkg_version="$(gh api "repos/$GITHUB_REPOSITORY/contents/apps/desktop/package.json?ref=$sha" --jq '.content' | base64 -d | node -e 'const j = JSON.parse(require("fs").readFileSync(0,"utf8")); process.stdout.write(j.version.split("-")[0]);')"
@@ -234,6 +253,10 @@ jobs:
             echo "fingerprint=" >> "$GITHUB_OUTPUT"
             echo "T3CODE_DESKTOP_SIGNED=false" >> "$GITHUB_ENV"
             echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+            if [[ "${{ github.event_name }}" == "schedule" ]]; then
+              echo "::error::自动发版必须配置 MAC_CERT_P12_BASE64 和 MAC_CERT_PASSWORD，禁止使用 ad-hoc 签名。"
+              exit 1
+            fi
             echo "::notice::未配置 MAC_CERT_P12_BASE64 / MAC_CERT_PASSWORD，本次将使用 ad-hoc 签名构建。"
             exit 0
           fi
@@ -429,8 +452,13 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           MARK_LATEST: ${{ inputs.mark_latest }}
           FINGERPRINT: ${{ needs.package.outputs.fingerprint }}
+          SIGNED: ${{ needs.package.outputs.signed }}
         run: |
           set -euo pipefail
+          if [[ "$EVENT_NAME" == "schedule" && ( "$SIGNED" != "true" || -z "$FINGERPRINT" ) ]]; then
+            echo "::error::拒绝发布未通过证书签名的自动构建。"
+            exit 1
+          fi
           sha256sum -c SHA256SUMS
 
           dmg="T3-Code-${VERSION}-arm64.dmg"
