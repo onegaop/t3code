@@ -1,0 +1,122 @@
+name: Sync upstream and package macOS
+
+on:
+  schedule:
+    # 09:17 in Asia/Shanghai.
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fork-sync-and-package
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync fork main
+    if: github.repository == 'onegaop/t3code' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      artifact: ${{ steps.source.outputs.artifact }}
+      build: ${{ steps.source.outputs.build }}
+    steps:
+      - name: Merge upstream and select the build commit
+        id: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          upstream="$(gh api repos/pingdotgg/t3code/git/ref/heads/main --jq .object.sha)"
+          gh api "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=main --jq .message
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+
+          comparison="$(gh api "repos/$GITHUB_REPOSITORY/compare/$upstream...$sha" --jq .status)"
+          if [[ "$comparison" != identical && "$comparison" != ahead ]]; then
+            echo "::error::Fork main ($sha) does not contain upstream main ($upstream)."
+            exit 1
+          fi
+
+          artifact="unofficial-macos-arm64-$sha"
+          existing="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
+            -f name="$artifact" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main") | .id')"
+          build=true
+          if [[ -n "$existing" ]]; then
+            build=false
+          fi
+
+          {
+            echo "sha=$sha"
+            echo "artifact=$artifact"
+            echo "build=$build"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "- Upstream main: $upstream"
+            echo "- Synced fork main: $sha"
+            echo "- Build required: $build"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  package:
+    name: Build unsigned Apple Silicon DMG
+    needs: sync
+    if: needs.sync.outputs.build == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      # The source is public. A sparse fetch avoids the vendored gitlinks.
+      - name: Check out the synced commit
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.sync.outputs.sha }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$SOURCE_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+
+      - name: Install workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts...
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin
+
+      - name: Build and verify DMG
+        shell: bash
+        env:
+          T3CODE_TELEMETRY_CHANNEL: dev
+        run: |
+          base_version="$(node -p 'require("./apps/desktop/package.json").version.split("-")[0]')"
+          version="$base_version-preview.$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER"
+          vp run dist:desktop:dmg:arm64 --build-version "$version" --output-dir "$RUNNER_TEMP/fork-dmg"
+
+          cd "$RUNNER_TEMP/fork-dmg"
+          for dmg in ./*.dmg; do
+            hdiutil verify "$dmg"
+          done
+          shasum -a 256 ./*.dmg > SHA256SUMS
+
+      - name: Upload unofficial DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.sync.outputs.artifact }}
+          path: |
+            ${{ runner.temp }}/fork-dmg/*.dmg
+            ${{ runner.temp }}/fork-dmg/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
