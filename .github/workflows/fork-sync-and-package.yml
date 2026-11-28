@@ -1,119 +1,212 @@
 name: Sync upstream and package macOS
 
+run-name: Fork macOS Release ${{ inputs.version || github.ref_name }}
+
 on:
   schedule:
     # 09:17 in Asia/Shanghai.
     - cron: "17 1 * * *"
   workflow_dispatch:
     inputs:
-      publish_release:
-        description: Publish the T3 Code macOS DMG, ZIP, and latest-mac.yml to this fork's Releases
-        type: boolean
-        default: false
-      release_version:
-        description: Optional explicit semver version (e.g. 0.1.16); leave empty to auto-increment
-        type: string
+      version:
+        description: "版本号（如 0.1.16；留空则自动按最新 vX.Y.Z 标签或 desktop 版本递增）"
+        required: false
         default: ""
+        type: string
+      title:
+        description: "Release 标题（留空自动生成）"
+        required: false
+        default: ""
+        type: string
+      notes:
+        description: "Release 说明（留空自动按提交记录生成）"
+        required: false
+        default: ""
+        type: string
+      publish_release:
+        description: "发布到本 fork 的 GitHub Releases（false 时仅构建并上传 Artifact）"
+        required: false
+        default: false
+        type: boolean
+      mark_latest:
+        description: "设为 Latest 正式版（触发应用内自动更新）"
+        required: false
+        default: true
+        type: boolean
+      skip_sync:
+        description: "跳过合并上游 main，直接基于当前 main 构建"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "v*.*.*"
 
 permissions: {}
 
 concurrency:
-  group: fork-sync-and-package
+  group: fork-sync-and-package-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  sync:
-    name: Sync fork main
-    if: github.repository == 'onegaop/t3code' && github.ref == 'refs/heads/main'
+  prepare:
+    name: Sync fork and resolve version
+    if: github.repository == 'onegaop/t3code' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: read
       contents: write
     outputs:
-      sha: ${{ steps.source.outputs.sha }}
-      artifact: ${{ steps.source.outputs.artifact }}
-      build: ${{ steps.source.outputs.build }}
-      version: ${{ steps.source.outputs.version }}
+      sha: ${{ steps.meta.outputs.sha }}
+      artifact: ${{ steps.meta.outputs.artifact }}
+      build: ${{ steps.meta.outputs.build }}
+      should_publish: ${{ steps.meta.outputs.should_publish }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      prev_tag: ${{ steps.meta.outputs.prev_tag }}
+      title: ${{ steps.meta.outputs.title }}
     steps:
-      - name: Merge upstream and select the build commit
-        id: source
+      - name: Sync upstream and resolve release metadata
+        id: meta
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_SHA: ${{ github.sha }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_TITLE: ${{ inputs.title }}
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
-          RELEASE_VERSION: ${{ inputs.release_version }}
+          SKIP_SYNC: ${{ inputs.skip_sync }}
         run: |
-          upstream="$(gh api repos/pingdotgg/t3code/git/ref/heads/main --jq .object.sha)"
-          gh api "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=main --jq .message
-          sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          set -euo pipefail
 
-          comparison="$(gh api "repos/$GITHUB_REPOSITORY/compare/$upstream...$sha" --jq .status)"
-          if [[ "$comparison" != identical && "$comparison" != ahead ]]; then
-            echo "::error::Fork main ($sha) does not contain upstream main ($upstream)."
+          should_publish=false
+          if [[ "$EVENT_NAME" == "push" || "$PUBLISH_RELEASE" == "true" ]]; then
+            should_publish=true
+          fi
+
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            tag="$REF_NAME"
+            version="${tag#v}"
+            sha="$EVENT_SHA"
+            if gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx 'false'; then
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "should_publish=false" >> "$GITHUB_OUTPUT"
+              echo "Release $tag is already published; skipping duplicate CI build."
+              exit 0
+            fi
+          else
+            if [[ "$SKIP_SYNC" != "true" ]]; then
+              upstream="$(gh api repos/pingdotgg/t3code/git/ref/heads/main --jq .object.sha)"
+              gh api "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=main --jq .message
+              sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+              comparison="$(gh api "repos/$GITHUB_REPOSITORY/compare/$upstream...$sha" --jq .status)"
+              if [[ "$comparison" != identical && "$comparison" != ahead ]]; then
+                echo "::error::Fork main ($sha) does not contain upstream main ($upstream)."
+                exit 1
+              fi
+            else
+              sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+            fi
+
+            pkg_version="$(gh api "repos/$GITHUB_REPOSITORY/contents/apps/desktop/package.json?ref=$sha" --jq '.content' | base64 -d | node -e 'const j = JSON.parse(require("fs").readFileSync(0,"utf8")); process.stdout.write(j.version.split("-")[0]);')"
+            tags_json="$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '[.[].name]' | jq -s 'add')"
+            if [[ -n "$INPUT_VERSION" ]]; then
+              version="${INPUT_VERSION#v}"
+            else
+              version="$(node -e '
+                const parse = (v) => v.replace(/^v/, "").split(".").map(Number);
+                const cmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
+                const pkg = parse(process.argv[1]);
+                const tags = JSON.parse(process.argv[2]).filter((t) => /^v\d+\.\d+\.\d+$/.test(t));
+                const latest = tags.map(parse).sort(cmp).at(-1) ?? null;
+                if (!latest || cmp(pkg, latest) > 0) {
+                  process.stdout.write(pkg.join("."));
+                } else {
+                  process.stdout.write([latest[0], latest[1], latest[2] + 1].join("."));
+                }
+              ' "$pkg_version" "$tags_json")"
+            fi
+            tag="v${version}"
+          fi
+
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::版本号必须为纯 semver（如 0.1.16），当前为：$version"
             exit 1
           fi
 
-          if [[ -n "$RELEASE_VERSION" ]]; then
-            version="${RELEASE_VERSION#v}"
-          else
-            pkg_version="$(gh api "repos/$GITHUB_REPOSITORY/contents/apps/desktop/package.json?ref=$sha" --jq '.content' | base64 -d | node -e 'const j = JSON.parse(require("fs").readFileSync(0,"utf8")); process.stdout.write(j.version.split("-")[0]);')"
-            latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '[.[].tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | .[0] // ""')"
-            version="$(node -e '
-              const parse = (v) => v.replace(/^v/, "").split(".").map(Number);
-              const cmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
-              const pkg = parse(process.argv[1]);
-              const tag = process.argv[2] ? parse(process.argv[2]) : null;
-              if (!tag || cmp(pkg, tag) > 0) {
-                process.stdout.write(pkg.join("."));
-              } else {
-                process.stdout.write([tag[0], tag[1], tag[2] + 1].join("."));
-              }
-            ' "$pkg_version" "$latest_tag")"
+          tags_json="${tags_json:-$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '[.[].name]' | jq -s 'add')}"
+          prev_tag="$(node -e '
+            const parse = (v) => v.replace(/^v/, "").split(".").map(Number);
+            const cmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
+            const cur = process.argv[1];
+            const tags = JSON.parse(process.argv[2])
+              .filter((t) => /^v\d+\.\d+\.\d+$/.test(t) && t !== cur)
+              .sort((a, b) => cmp(parse(a), parse(b)));
+            process.stdout.write(tags.at(-1) ?? "");
+          ' "$tag" "$tags_json")"
+
+          artifact="t3code-macos-arm64-${version}-${sha:0:12}"
+          build=true
+          if [[ "$should_publish" != "true" ]]; then
+            existing="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
+              -f name="$artifact" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main") | .id')"
+            if [[ -n "$existing" ]]; then
+              build=false
+            fi
           fi
 
-          artifact="t3code-macos-arm64-$sha"
-          existing="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
-            -f name="$artifact" --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main") | .id')"
-          build=true
-          if [[ -n "$existing" && "$PUBLISH_RELEASE" != true ]]; then
-            build=false
-          fi
+          title="${INPUT_TITLE:-T3 Code ${tag} · macOS Apple Silicon}"
 
           {
             echo "sha=$sha"
             echo "artifact=$artifact"
             echo "build=$build"
+            echo "should_publish=$should_publish"
             echo "version=$version"
+            echo "tag=$tag"
+            echo "prev_tag=$prev_tag"
+            echo "title=$title"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "- Upstream main: $upstream"
-            echo "- Synced fork main: $sha"
-            echo "- Build version: $version"
-            echo "- Build required: $build"
+            echo "- Source commit: \`$sha\`"
+            echo "- Target tag / version: \`$tag\` (\`$version\`)"
+            echo "- Previous tag: \`${prev_tag:-none}\`"
+            echo "- Build required: \`$build\`"
+            echo "- Publish release: \`$should_publish\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   package:
-    name: Build Apple Silicon T3 Code DMG & ZIP
-    needs: sync
-    if: needs.sync.outputs.build == 'true'
+    name: Build & verify Apple Silicon T3 Code
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
     runs-on: macos-26
     timeout-minutes: 60
     permissions:
       contents: read
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+      fingerprint: ${{ steps.sign.outputs.fingerprint }}
     steps:
-      # The source is public. A sparse fetch avoids the vendored gitlinks.
-      - name: Check out the synced commit
+      # The source is public. A sparse fetch avoids the vendored gitlinks while keeping tags for release notes.
+      - name: Check out target commit
         shell: bash
         env:
-          SOURCE_SHA: ${{ needs.sync.outputs.sha }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
+          PREV_TAG: ${{ needs.prepare.outputs.prev_tag }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
+          set -euo pipefail
           git init .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch --no-tags --depth=1 origin "$SOURCE_SHA"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git checkout --detach FETCH_HEAD
+          git fetch --filter=blob:none --tags origin "$SOURCE_SHA"
+          if [[ -n "$PREV_TAG" ]]; then
+            git fetch --filter=blob:none origin "refs/tags/${PREV_TAG}:refs/tags/${PREV_TAG}" || true
+          fi
+          git checkout --detach "$SOURCE_SHA"
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 
       - name: Install workspace dependencies
@@ -127,52 +220,192 @@ jobs:
           toolchain: stable
           targets: aarch64-apple-darwin
 
+      - name: Import macOS signing certificate (optional)
+        id: sign
+        shell: bash
+        env:
+          CERT_B64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CERT_PASS: ${{ secrets.MAC_CERT_PASSWORD }}
+          CERT_IDENTITY: ${{ secrets.MAC_CERT_IDENTITY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CERT_B64" && -z "$CERT_PASS" ]]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "fingerprint=" >> "$GITHUB_OUTPUT"
+            echo "T3CODE_DESKTOP_SIGNED=false" >> "$GITHUB_ENV"
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+            echo "::notice::未配置 MAC_CERT_P12_BASE64 / MAC_CERT_PASSWORD，本次将使用 ad-hoc 签名构建。"
+            exit 0
+          fi
+          if [[ -z "$CERT_B64" || -z "$CERT_PASS" ]]; then
+            echo "::error::MAC_CERT_P12_BASE64 和 MAC_CERT_PASSWORD 必须同时配置。"
+            exit 1
+          fi
+
+          keychain_path="$RUNNER_TEMP/t3code-signing.keychain-db"
+          keychain_pass="$(openssl rand -hex 24)"
+          p12_path="$RUNNER_TEMP/t3code-cert.p12"
+          umask 077
+          trap 'rm -f "$p12_path"' EXIT
+
+          printf '%s' "$CERT_B64" | base64 --decode > "$p12_path"
+          security create-keychain -p "$keychain_pass" "$keychain_path"
+          echo "keychain_path=$keychain_path" >> "$GITHUB_OUTPUT"
+          security set-keychain-settings -lut 3600 "$keychain_path"
+          security unlock-keychain -p "$keychain_pass" "$keychain_path"
+          security import "$p12_path" -P "$CERT_PASS" -A -t cert -f pkcs12 -k "$keychain_path"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_pass" "$keychain_path"
+          security list-keychains -d user -s "$keychain_path" login.keychain-db
+
+          identities="$(security find-identity -v -p codesigning "$keychain_path")"
+          identity_pattern='^[[:space:]]*[0-9]+\) ([0-9A-F]{40}) "([^"]+)"$'
+          fingerprint=""
+          while IFS= read -r line; do
+            if [[ "$line" =~ $identity_pattern ]]; then
+              if [[ -z "$CERT_IDENTITY" || "$CERT_IDENTITY" == "${BASH_REMATCH[2]}" || "$CERT_IDENTITY" == "${BASH_REMATCH[1]}" ]]; then
+                fingerprint="${BASH_REMATCH[1]}"
+                break
+              fi
+            fi
+          done <<< "$identities"
+
+          if [[ -z "$fingerprint" ]]; then
+            echo "::error::证书已导入但未找到匹配的有效签名身份，请检查证书私钥和 MAC_CERT_IDENTITY。"
+            exit 1
+          fi
+
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+          echo "CSC_NAME=$fingerprint" >> "$GITHUB_ENV"
+          echo "T3CODE_DESKTOP_SIGNED=true" >> "$GITHUB_ENV"
+
       - name: Build and verify T3 Code artifacts
         shell: bash
         env:
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
           T3CODE_TELEMETRY_CHANNEL: dev
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SIGNING_FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
         run: |
-          version="${{ needs.sync.outputs.version }}"
-          vp run dist:desktop:dmg:arm64 --build-version "$version" --output-dir "$RUNNER_TEMP/fork-dmg"
+          set -euo pipefail
+          out_dir="$RUNNER_TEMP/fork-dmg"
+          rm -rf "$out_dir"
+          vp run dist:desktop:dmg:arm64 --build-version "$VERSION" --output-dir "$out_dir"
 
-          cd "$RUNNER_TEMP/fork-dmg"
-          dmg="T3-Code-$version-arm64.dmg"
-          zip="T3-Code-$version-arm64.zip"
-          test -f "$dmg"
-          test -f "$zip"
-          test -f "latest-mac.yml"
+          cd "$out_dir"
+          dmg="T3-Code-${VERSION}-arm64.dmg"
+          zip="T3-Code-${VERSION}-arm64.zip"
+          test -s "$dmg"
+          test -s "$zip"
+          test -s "latest-mac.yml"
           hdiutil verify "$dmg"
 
           mount_dir="$(mktemp -d "$RUNNER_TEMP/t3code-dmg.XXXXXXXX")"
           hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
           trap 'hdiutil detach "$mount_dir"' EXIT
           app_dir="$(find "$mount_dir" -maxdepth 1 -name '*.app' | head -n 1)"
+          test -n "$app_dir"
+
+          codesign --verify --deep --strict "$app_dir"
+          if [[ -n "$SIGNING_FINGERPRINT" ]]; then
+            codesign --verify --strict "-R=certificate leaf = H\"$SIGNING_FINGERPRINT\"" "$app_dir"
+            echo "Verified leaf certificate fingerprint: $SIGNING_FINGERPRINT"
+          fi
+
           plist="$app_dir/Contents/Info.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" = com.t3tools.t3code
-          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")" = "$version"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")" = "$VERSION"
           grep -q "owner: onegaop" "$app_dir/Contents/Resources/app-update.yml"
           grep -q "repo: t3code" "$app_dir/Contents/Resources/app-update.yml"
 
-          shasum -a 256 "$dmg" "$zip" latest-mac.yml > SHA256SUMS
+          OUT="$out_dir" node -e '
+            const fs = require("node:fs");
+            const crypto = require("node:crypto");
+            const out = process.env.OUT;
+            const ver = process.env.VERSION;
+            const yml = fs.readFileSync(`${out}/latest-mac.yml`, "utf8");
+            for (const f of [`T3-Code-${ver}-arm64.zip`, `T3-Code-${ver}-arm64.dmg`]) {
+              const buf = fs.readFileSync(`${out}/${f}`);
+              const sha512 = crypto.createHash("sha512").update(buf).digest("base64");
+              if (!yml.includes(sha512) || !yml.includes(`size: ${buf.length}`)) {
+                throw new Error(`latest-mac.yml SHA512/size mismatch for ${f}`);
+              }
+              console.log("VERIFIED latest-mac.yml", f, buf.length, sha512.slice(0, 20) + "...");
+            }
+          '
+
+          sum_files=("$dmg" "$zip" "latest-mac.yml")
+          for bm in "${dmg}.blockmap" "${zip}.blockmap"; do
+            if [[ -s "$bm" ]]; then
+              sum_files+=("$bm")
+            fi
+          done
+          shasum -a 256 "${sum_files[@]}" > SHA256SUMS
+          ls -lh "$out_dir"
+
+      - name: Generate release notes
+        shell: bash
+        env:
+          OUT: ${{ runner.temp }}/fork-dmg
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
+          PREV_TAG: ${{ needs.prepare.outputs.prev_tag }}
+          CUSTOM_NOTES: ${{ inputs.notes }}
+          SIGNED: ${{ steps.sign.outputs.signed }}
+        run: |
+          set -euo pipefail
+          notes_file="$OUT/release-notes.md"
+          if [[ -n "$CUSTOM_NOTES" ]]; then
+            printf '%s\n' "$CUSTOM_NOTES" > "$notes_file"
+          else
+            sign_label="ad-hoc"
+            if [[ "$SIGNED" == "true" ]]; then
+              sign_label="Apple Development"
+            fi
+            {
+              echo "## T3 Code 自编版 ${VERSION} · macOS Apple Silicon"
+              echo ""
+              echo "### 本次变更"
+              if [[ -n "$PREV_TAG" ]] && git rev-parse -q --verify "refs/tags/${PREV_TAG}" >/dev/null; then
+                git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:'- %s (%h)'
+                echo ""
+              else
+                git log -n 10 --no-merges --pretty=format:'- %s (%h)'
+                echo ""
+              fi
+              echo ""
+              echo "### 产物说明"
+              echo "- \`T3-Code-${VERSION}-arm64.dmg\` / \`T3-Code-${VERSION}-arm64.zip\`：Apple Silicon 安装包与自动更新包（签名方式：${sign_label}，更新源：\`${GITHUB_REPOSITORY}\`）。"
+              echo "- \`latest-mac.yml\` 与 \`.blockmap\`：桌面端应用内自动更新清单与差分块索引。"
+              echo "- Source commit: \`${SOURCE_SHA}\`"
+            } > "$notes_file"
+          fi
+          cat "$notes_file"
 
       - name: Upload T3 Code macOS artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ needs.sync.outputs.artifact }}
+          name: ${{ needs.prepare.outputs.artifact }}
           path: |
             ${{ runner.temp }}/fork-dmg/T3-Code-*.dmg
             ${{ runner.temp }}/fork-dmg/T3-Code-*.zip
+            ${{ runner.temp }}/fork-dmg/T3-Code-*.blockmap
             ${{ runner.temp }}/fork-dmg/latest-mac.yml
             ${{ runner.temp }}/fork-dmg/SHA256SUMS
+            ${{ runner.temp }}/fork-dmg/release-notes.md
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
 
+      - name: Clean up temporary signing keychain
+        if: always() && steps.sign.outputs.keychain_path != ''
+        shell: bash
+        run: security delete-keychain "${{ steps.sign.outputs.keychain_path }}" || true
+
   publish_release:
     name: Publish T3 Code fork release
-    needs: [sync, package]
-    if: inputs.publish_release == true
+    needs: [prepare, package]
+    if: needs.prepare.outputs.should_publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -181,21 +414,56 @@ jobs:
       - name: Download verified artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ needs.sync.outputs.artifact }}
+          name: ${{ needs.prepare.outputs.artifact }}
           path: release
 
-      - name: Publish to fork Releases
+      - name: Publish draft release then promote to Latest
         shell: bash
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.sync.outputs.version }}
-          SOURCE_SHA: ${{ needs.sync.outputs.sha }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TITLE: ${{ needs.prepare.outputs.title }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          MARK_LATEST: ${{ inputs.mark_latest }}
+          FINGERPRINT: ${{ needs.package.outputs.fingerprint }}
         run: |
-          dmg="T3-Code-$VERSION-arm64.dmg"
-          zip="T3-Code-$VERSION-arm64.zip"
+          set -euo pipefail
           sha256sum -c SHA256SUMS
-          gh release create "v$VERSION" "$dmg" "$zip" latest-mac.yml SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
-            --latest --title "T3 Code $VERSION" \
-            --notes "T3 Code Apple Silicon fork build with in-app update feed pointing to $GITHUB_REPOSITORY Releases. Source commit: $SOURCE_SHA."
+
+          dmg="T3-Code-${VERSION}-arm64.dmg"
+          zip="T3-Code-${VERSION}-arm64.zip"
+          assets=("$dmg" "$zip" "latest-mac.yml" "SHA256SUMS")
+          for bm in "${dmg}.blockmap" "${zip}.blockmap"; do
+            if [[ -s "$bm" ]]; then
+              assets+=("$bm")
+            fi
+          done
+
+          target_args=()
+          if [[ "$EVENT_NAME" != "push" ]]; then
+            target_args=(--target "$SOURCE_SHA")
+          fi
+
+          gh release create "$TAG" \
+            -R "$GITHUB_REPOSITORY" \
+            --draft \
+            "${target_args[@]}" \
+            --title "$TITLE" \
+            --notes-file release-notes.md \
+            "${assets[@]}"
+
+          latest_flag="--latest=true"
+          if [[ "$MARK_LATEST" == "false" ]]; then
+            latest_flag="--latest=false"
+          fi
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false "$latest_flag"
+
+          {
+            echo "### 🎉 T3 Code ${TAG} 发布成功"
+            echo "- Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+            echo "- Source commit: \`${SOURCE_SHA}\`"
+            echo "- 签名证书指纹: \`${FINGERPRINT:-ad-hoc}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
