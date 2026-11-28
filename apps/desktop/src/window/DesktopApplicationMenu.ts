@@ -9,6 +9,7 @@ import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
+import { desktopForkBrand } from "../app/DesktopForkBrand.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
@@ -74,6 +75,9 @@ const trackLabel = (channel: DesktopUpdateChannel) =>
     ? m(msg("Nightly", { $context: "release track" }))
     : m(msg("Stable", { $context: "release track" }));
 
+const updateCopy = (copy: string) =>
+  desktopForkBrand ? copy.replaceAll("T3 Code", desktopForkBrand.name) : copy;
+
 const checkForUpdatesFromMenu = Effect.gen(function* () {
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
@@ -84,22 +88,27 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("You're up to date!")),
-      message: m(msg("T3 Code {version} is currently the newest version available."), {
-        version: updateState.currentVersion,
-      }),
+      message: updateCopy(
+        m(msg("T3 Code {version} is currently the newest version available."), {
+          version: updateState.currentVersion,
+        }),
+      ),
       buttons: [m(msg("OK"))],
     });
   } else if (updateState.status === "available") {
     const { response } = yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Update available")),
-      message:
+      message: updateCopy(
         updateState.availableVersion === null
           ? m(msg("A new version of T3 Code is available."))
           : m(msg("T3 Code {version} is available."), { version: updateState.availableVersion }),
-      detail: m(msg("You're running T3 Code {version}."), {
-        version: updateState.currentVersion,
-      }),
+      ),
+      detail: updateCopy(
+        m(msg("You're running T3 Code {version}."), {
+          version: updateState.currentVersion,
+        }),
+      ),
       buttons: [
         m(msg("Download", { $context: "button, downloads an app update" })),
         m(msg("Later")),
@@ -112,12 +121,13 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Update downloading")),
-      message:
+      message: updateCopy(
         updateState.availableVersion === null
           ? m(msg("A new version of T3 Code is already downloading."))
           : m(msg("T3 Code {version} is already downloading."), {
               version: updateState.availableVersion,
             }),
+      ),
       buttons: [m(msg("OK"))],
     });
   } else if (updateState.status === "downloaded") {
@@ -125,11 +135,14 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     const { response } = yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Update ready")),
-      message:
+      message: updateCopy(
         version === null
           ? m(msg("A new version of T3 Code is ready to install."))
           : m(msg("T3 Code {version} is ready to install."), { version }),
-      detail: m(msg("T3 Code will restart to install it. Any running tasks will be interrupted.")),
+      ),
+      detail: updateCopy(
+        m(msg("T3 Code will restart to install it. Any running tasks will be interrupted.")),
+      ),
       buttons: [m(msg("Restart", { $context: "button, restarts the app" })), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,
