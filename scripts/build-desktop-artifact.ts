@@ -44,7 +44,6 @@ import { loadRepoEnv } from "./lib/public-config.ts";
 import { selectDesktopRuntimeExternalDependencies } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
 import { resolveTaggedSourceVersion } from "./lib/tagged-source-version.ts";
-import { ONEGAOP_DESKTOP_BRAND } from "./lib/onegaop-desktop-brand.ts";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -65,10 +64,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 const DESKTOP_APP_ID = "com.t3tools.t3code";
-const OnegaopDesktopBuild = Config.String("T3CODE_DESKTOP_BRAND").pipe(
-  Config.withDefault(""),
-  Config.map((brand) => brand === "onegaop"),
-);
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
@@ -2735,14 +2730,12 @@ export function resolveDesktopRuntimeDependencies(
 
 export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig")(function* (
   updateChannel: "latest" | "nightly",
-  repository?: string,
 ) {
   const env = yield* Config.all({
     updateRepository: Config.String("T3CODE_DESKTOP_UPDATE_REPOSITORY").pipe(Config.option),
     githubRepository: Config.String("GITHUB_REPOSITORY").pipe(Config.option),
   });
   const rawRepo = (
-    repository ||
     Option.getOrUndefined(env.updateRepository)?.trim() ||
     Option.getOrUndefined(env.githubRepository)?.trim() ||
     ""
@@ -2826,16 +2819,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
 ) {
-  const isOnegaop = platform === "mac" && (yield* OnegaopDesktopBuild);
-  const appName = isOnegaop ? ONEGAOP_DESKTOP_BRAND.name : "T3 Code";
-  const productName = isOnegaop ? appName : resolveDesktopProductName(version);
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
-    appId: isOnegaop ? ONEGAOP_DESKTOP_BRAND.appId : DESKTOP_APP_ID,
-    productName,
-    artifactName: isOnegaop
-      ? "Onegaop-Code-${version}-${arch}.${ext}"
-      : "T3-Code-${version}-${arch}.${ext}",
+    appId: DESKTOP_APP_ID,
+    productName: resolveDesktopProductName(version),
+    artifactName: "T3-Code-${version}-${arch}.${ext}",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
     // binary as Node, and that mode still accepts inspector flags.
@@ -2872,10 +2860,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
   buildConfig.publish = null;
   if (!isDesktopPreviewVersion(version)) {
-    const publishConfig = yield* resolveGitHubPublishConfig(
-      updateChannel,
-      isOnegaop ? ONEGAOP_DESKTOP_BRAND.repository : undefined,
-    );
+    const publishConfig = yield* resolveGitHubPublishConfig(updateChannel);
     if (publishConfig) {
       buildConfig.publish = [publishConfig];
     } else if (mockUpdates) {
@@ -2898,15 +2883,24 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       extendInfo: {
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
-        NSLocalNetworkUsageDescription: `${appName} connects to devices on your local network for remote environments and commands run by terminals and coding agents.`,
-        NSCalendarsUsageDescription: `Commands you run in ${appName} may need access to your calendars.`,
-        NSCalendarsFullAccessUsageDescription: `Commands you run in ${appName} may need to read and write your calendar events.`,
-        NSCalendarsWriteOnlyAccessUsageDescription: `Commands you run in ${appName} may need to add events to your calendars.`,
-        NSScreenCaptureUsageDescription: `${appName} captures the active window when you use the window capture shortcut.`,
-        NSCameraUsageDescription: `${appName} lets commands run by terminals and coding agents use the camera.`,
-        NSMicrophoneUsageDescription: `${appName} lets commands run by terminals and coding agents use the microphone.`,
-        NSAppleEventsUsageDescription: `${appName} lets commands run by terminals and coding agents control other apps.`,
-        NSSpeechRecognitionUsageDescription: `${appName} transcribes your dictation on this Mac when you choose Apple Speech.`,
+        NSLocalNetworkUsageDescription:
+          "T3 Code connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
+        NSCalendarsUsageDescription:
+          "Commands you run in T3 Code may need access to your calendars.",
+        NSCalendarsFullAccessUsageDescription:
+          "Commands you run in T3 Code may need to read and write your calendar events.",
+        NSCalendarsWriteOnlyAccessUsageDescription:
+          "Commands you run in T3 Code may need to add events to your calendars.",
+        NSScreenCaptureUsageDescription:
+          "T3 Code captures the active window when you use the window capture shortcut.",
+        NSCameraUsageDescription:
+          "T3 Code lets commands run by terminals and coding agents use the camera.",
+        NSMicrophoneUsageDescription:
+          "T3 Code lets commands run by terminals and coding agents use the microphone.",
+        NSAppleEventsUsageDescription:
+          "T3 Code lets commands run by terminals and coding agents control other apps.",
+        NSSpeechRecognitionUsageDescription:
+          "T3 Code transcribes your dictation on this Mac when you choose Apple Speech.",
         // macOS lists an app under Default web browser only when it opens web
         // pages as documents as well as http and https links (see protocols).
         CFBundleDocumentTypes: [
@@ -2920,7 +2914,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       },
       protocols: [
         {
-          name: appName,
+          name: "T3 Code",
           schemes: ["t3code", "t3code-dev"],
         },
         {
@@ -2942,8 +2936,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
       // Finder caches DMG backgrounds by volume name; give each installer its own.
-      title: `${productName} ${version} Installer`,
-      ...(!isOnegaop ? { background: `dmg/dmg-background-${updateChannel}.png` } : {}),
+      title: `${resolveDesktopProductName(version)} ${version} Installer`,
+      background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
         // DMG bounds include Finder's 32px title bar; keep that artwork strip clear.
@@ -3746,7 +3740,6 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
 
   const appVersion =
     options.version ?? resolveTaggedSourceVersion(repoRoot, serverPackageJson.version);
-  const isOnegaop = options.platform === "mac" && (yield* OnegaopDesktopBuild);
   const iconAssets = resolveDesktopBuildIconAssets(appVersion);
   const commitHash = yield* resolveGitCommitHash(repoRoot);
   const mkdir = options.keepStage ? fs.makeTempDirectory : fs.makeTempDirectoryScoped;
@@ -3835,31 +3828,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   }
 
   const webAssetBrand = resolveDesktopWebAssetBrand(appVersion);
-  if (isOnegaop) {
-    const source = path.join(repoRoot, ONEGAOP_DESKTOP_BRAND.icon);
-    const webDir = path.dirname(bundledClientEntry);
-    for (const [name, size] of [
-      ["favicon-16x16.png", 16],
-      ["favicon-32x32.png", 32],
-      ["apple-touch-icon.png", 180],
-      ["icon-192x192.png", 192],
-      ["icon-512x512.png", 512],
-    ] as const) {
-      yield* runCommand(
-        ChildProcess.make({})`sips -z ${size} ${size} ${source} --out ${path.join(webDir, name)}`,
-        { label: `sips Onegaop web icon ${name}`, verbose: options.verbose },
-      );
-    }
-    yield* runCommand(
-      ChildProcess.make(
-        {},
-      )`sips -s format ico ${path.join(webDir, "favicon-32x32.png")} --out ${path.join(webDir, "favicon.ico")}`,
-      { label: "sips Onegaop favicon", verbose: options.verbose },
-    );
-  } else {
-    yield* applyWebBrandAssets(webAssetBrand, "apps/server/dist/client");
-    yield* Effect.log(`[desktop-artifact] Applied ${webAssetBrand} web client branding.`);
-  }
+  yield* applyWebBrandAssets(webAssetBrand, "apps/server/dist/client");
+  yield* Effect.log(`[desktop-artifact] Applied ${webAssetBrand} web client branding.`);
   yield* validateBundledClientAssets(path.dirname(bundledClientEntry));
 
   yield* fs.makeDirectory(path.join(stageAppDir, "apps/desktop"), { recursive: true });
@@ -3880,7 +3850,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       );
     }
   }
-  if (options.platform === "mac" && options.target === "dmg" && !isOnegaop) {
+  if (options.platform === "mac" && options.target === "dmg") {
     yield* stageDesktopDmgBackground(
       stageResourcesDir,
       resolveDesktopUpdateChannel(appVersion),
@@ -3926,10 +3896,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     options.platform,
     stageResourcesDir,
     {
-      macIconPng: path.join(
-        repoRoot,
-        isOnegaop ? ONEGAOP_DESKTOP_BRAND.icon : iconAssets.macIconPng,
-      ),
+      macIconPng: path.join(repoRoot, iconAssets.macIconPng),
       linuxIconPng: path.join(repoRoot, iconAssets.linuxIconPng),
       windowsIconIco: path.join(repoRoot, iconAssets.windowsIconIco),
     },
@@ -3998,7 +3965,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
       : undefined;
   const stagePackageJson: StagePackageJson = {
-    name: isOnegaop ? ONEGAOP_DESKTOP_BRAND.storageName : "t3code",
+    name: "t3code",
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,
@@ -4006,14 +3973,11 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     ...(macWebAuthn ? { t3codeWebAuthn: macWebAuthn } : {}),
     private: true,
     packageManager: rootPackageJson.packageManager,
-    description: isOnegaop
-      ? "Onegaop Code is an unofficial desktop fork based on the T3 Code source code."
-      : "T3 Code is an open-source desktop app for coding agents. Work with your existing agent subscriptions, review code changes, and run commands in your projects. Connect from desktop, web, or mobile to continue working remotely.",
+    description:
+      "T3 Code is an open-source desktop app for coding agents. Work with your existing agent subscriptions, review code changes, and run commands in your projects. Connect from desktop, web, or mobile to continue working remotely.",
     license: "MIT",
-    homepage: isOnegaop
-      ? `https://github.com/${ONEGAOP_DESKTOP_BRAND.repository}`
-      : "https://t3.codes",
-    author: isOnegaop ? "onegaop" : "T3 Tools",
+    homepage: "https://t3.codes",
+    author: "T3 Tools",
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(
       options.platform,
