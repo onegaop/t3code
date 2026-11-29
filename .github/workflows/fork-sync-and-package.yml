@@ -78,6 +78,8 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_TITLE: ${{ inputs.title }}
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          # Existing local fork installations already reached 0.1.19.
+          FORK_MIN_RELEASE_VERSION: "0.1.20"
           SKIP_SYNC: ${{ inputs.skip_sync }}
         run: |
           set -euo pipefail
@@ -141,18 +143,26 @@ jobs:
                 const pkg = parse(process.argv[1]);
                 const tags = JSON.parse(process.argv[2]).filter((t) => /^v\d+\.\d+\.\d+$/.test(t));
                 const latest = tags.map(parse).sort(cmp).at(-1) ?? null;
-                if (!latest || cmp(pkg, latest) > 0) {
-                  process.stdout.write(pkg.join("."));
-                } else {
-                  process.stdout.write([latest[0], latest[1], latest[2] + 1].join("."));
-                }
-              ' "$pkg_version" "$tags_json")"
+                const floor = parse(process.argv[3]);
+                const next = latest && cmp(pkg, latest) <= 0
+                  ? [latest[0], latest[1], latest[2] + 1]
+                  : pkg;
+                process.stdout.write((cmp(next, floor) < 0 ? floor : next).join("."));
+              ' "$pkg_version" "$tags_json" "$FORK_MIN_RELEASE_VERSION")"
             fi
             tag="v${version}"
           fi
 
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::版本号必须为纯 semver（如 0.1.16），当前为：$version"
+            exit 1
+          fi
+
+          if [[ "$should_publish" == "true" ]] && ! node -e '
+            const [version, floor] = process.argv.slice(1).map((value) => value.split(".").map(Number));
+            process.exit((version[0] - floor[0] || version[1] - floor[1] || version[2] - floor[2]) < 0 ? 1 : 0);
+          ' "$version" "$FORK_MIN_RELEASE_VERSION"; then
+            echo "::error::正式版不得低于 $FORK_MIN_RELEASE_VERSION，当前为 $version。"
             exit 1
           fi
 
