@@ -111,7 +111,7 @@ jobs:
               sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
             fi
 
-            if [[ "$EVENT_NAME" == "schedule" ]]; then
+            if [[ "$should_publish" == "true" ]]; then
               latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')"
               latest_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$latest_tag" --jq '.sha')"
               release_comparison="$(gh api "repos/$GITHUB_REPOSITORY/compare/$latest_sha...$sha" --jq '.status')"
@@ -253,7 +253,7 @@ jobs:
             echo "fingerprint=" >> "$GITHUB_OUTPUT"
             echo "T3CODE_DESKTOP_SIGNED=false" >> "$GITHUB_ENV"
             echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
-            if [[ "${{ github.event_name }}" == "schedule" ]]; then
+            if [[ "${{ needs.prepare.outputs.should_publish }}" == "true" ]]; then
               echo "::error::自动发版必须配置 MAC_CERT_P12_BASE64 和 MAC_CERT_PASSWORD，禁止使用 ad-hoc 签名。"
               exit 1
             fi
@@ -455,7 +455,7 @@ jobs:
           SIGNED: ${{ needs.package.outputs.signed }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == "schedule" && ( "$SIGNED" != "true" || -z "$FINGERPRINT" ) ]]; then
+          if [[ "$SIGNED" != "true" || -z "$FINGERPRINT" ]]; then
             echo "::error::拒绝发布未通过证书签名的自动构建。"
             exit 1
           fi
