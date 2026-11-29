@@ -369,18 +369,24 @@ it("scrolls overflowing pane tabs from the add button without moving the workspa
   header.dispatchEvent(atEdge);
   expect(atEdge.defaultPrevented).toBe(false);
   using stripMeasure = vi.spyOn(strip, "getBoundingClientRect");
-  header
-    .querySelector('button[aria-label="New tab"]')!
-    .dispatchEvent(new WheelEvent("wheel", { deltaY: -30, bubbles: true, cancelable: true }));
+  const addButton = header.querySelector<HTMLButtonElement>('button[aria-label="New tab"]')!;
+  addButton.dispatchEvent(
+    new WheelEvent("wheel", { deltaY: -30, bubbles: true, cancelable: true }),
+  );
   expect(stripMeasure).not.toHaveBeenCalled();
   strip.scrollLeft = 100;
   const before = workspace.scrollLeft;
 
-  await userEvent.wheel(header.querySelector('button[aria-label="New tab"]')!, {
-    delta: { x: 40 },
+  // The browser driver hovers first. Read the offset when the wheel reaches the add button.
+  let wheelStart: number | undefined;
+  addButton.addEventListener("wheel", () => (wheelStart = strip.scrollLeft), { once: true });
+  const wheelDelta = 40;
+  await userEvent.wheel(addButton, { delta: { x: wheelDelta } });
+  await vi.waitFor(() => {
+    expect(wheelStart).toBeDefined();
+    expect(strip.scrollLeft).toBe(wheelStart! + wheelDelta);
   });
-
-  await vi.waitFor(() => expect(strip.scrollLeft).toBe(140));
+  const wheelEnd = strip.scrollLeft;
   expect(workspace.scrollLeft).toBe(before);
   const active = strip.querySelector<HTMLElement>("[data-joined]")!;
   expect(
@@ -391,14 +397,14 @@ it("scrolls overflowing pane tabs from the add button without moving the workspa
   const joinedAt = joinOffset(strip);
   useLayoutStore.getState().closeTab(closed.dataset.layoutPaneTab!);
   await vi.waitFor(() => expect(joinOffset(strip)).not.toBe(joinedAt));
-  expect(strip.scrollLeft).toBe(140);
+  expect(strip.scrollLeft).toBe(wheelEnd);
 
   const overflowEnd = strip.style.getPropertyValue("--strip-overflow-end");
   strip.style.maxWidth = `${strip.offsetWidth - 40}px`;
   await vi.waitFor(() =>
     expect(strip.style.getPropertyValue("--strip-overflow-end")).not.toBe(overflowEnd),
   );
-  expect(strip.scrollLeft).toBe(140);
+  expect(strip.scrollLeft).toBe(wheelEnd);
   strip.style.removeProperty("max-width");
 
   const tabIds = [...strip.querySelectorAll<HTMLElement>("[data-layout-pane-tab]")].map(
