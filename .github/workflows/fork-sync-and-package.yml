@@ -206,8 +206,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      signed: ${{ steps.sign.outputs.signed }}
-      fingerprint: ${{ steps.sign.outputs.fingerprint }}
+      signature_verified: ${{ steps.verify.outputs.signature_verified }}
     steps:
       # The source is public. A sparse fetch avoids the vendored gitlinks while keeping tags for release notes.
       - name: Check out target commit
@@ -303,6 +302,7 @@ jobs:
           echo "T3CODE_DESKTOP_SIGNED=true" >> "$GITHUB_ENV"
 
       - name: Build and verify T3 Code artifacts
+        id: verify
         shell: bash
         env:
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
@@ -366,6 +366,10 @@ jobs:
           done
           shasum -a 256 "${sum_files[@]}" > SHA256SUMS
           ls -lh "$out_dir"
+          # The fingerprint can be a GitHub secret; export only the verification result.
+          if [[ -n "$SIGNING_FINGERPRINT" ]]; then
+            echo "signature_verified=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Generate release notes
         shell: bash
@@ -452,11 +456,10 @@ jobs:
           SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
           MARK_LATEST: ${{ inputs.mark_latest }}
-          FINGERPRINT: ${{ needs.package.outputs.fingerprint }}
-          SIGNED: ${{ needs.package.outputs.signed }}
+          SIGNATURE_VERIFIED: ${{ needs.package.outputs.signature_verified }}
         run: |
           set -euo pipefail
-          if [[ "$SIGNED" != "true" || -z "$FINGERPRINT" ]]; then
+          if [[ "$SIGNATURE_VERIFIED" != "true" ]]; then
             echo "::error::拒绝发布未通过证书签名的自动构建。"
             exit 1
           fi
@@ -494,5 +497,5 @@ jobs:
             echo "### 🎉 T3 Code ${TAG} 发布成功"
             echo "- Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
             echo "- Source commit: \`${SOURCE_SHA}\`"
-            echo "- 签名证书指纹: \`${FINGERPRINT:-ad-hoc}\`"
+            echo "- 已核验应用使用配置的 macOS 证书签名。"
           } >> "$GITHUB_STEP_SUMMARY"
