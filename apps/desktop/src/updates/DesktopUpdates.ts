@@ -40,6 +40,7 @@ import * as IpcChannels from "../ipc/channels.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopSshEnvironment from "../ssh/DesktopSshEnvironment.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
+import * as PrivateGitHubUpdate from "./PrivateGitHubUpdate.ts";
 import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
@@ -401,6 +402,7 @@ export const make = Effect.gen(function* () {
   const mockUpdates = config.mockUpdates && policy.message === null;
 
   const appUpdateYmlConfigRef = yield* Ref.make<Option.Option<AppUpdateYmlConfig>>(Option.none());
+  const privateUpdateCredentialMissing = yield* Ref.make(false);
   const activeUpdateActionRef = yield* Ref.make<Option.Option<UpdateAction>>(Option.none());
   // Squirrel reports a failed prepare as an updater error too; recovery waits for the backend stops.
   const preparingInstallRef = yield* Ref.make(false);
@@ -489,7 +491,7 @@ export const make = Effect.gen(function* () {
 
   const resolveDisabledReason = Effect.gen(function* () {
     const hasFeedConfig = yield* hasUpdateFeedConfig;
-    return Option.fromNullishOr(
+    const reason = Option.fromNullishOr(
       getAutoUpdateDisabledReason({
         policy,
         isDevelopment: environment.isDevelopment,
@@ -501,6 +503,10 @@ export const make = Effect.gen(function* () {
         hasUpdateFeedConfig: hasFeedConfig,
       }),
     );
+    if (Option.isSome(reason)) return reason;
+    return (yield* Ref.get(privateUpdateCredentialMissing))
+      ? Option.some("Add the GitHub update credential to Keychain, then reopen T3 Code.")
+      : Option.none();
   });
 
   // Without nightly, an install on that channel stays put until its user picks stable: moving it
@@ -1365,6 +1371,11 @@ export const make = Effect.gen(function* () {
 
       const appUpdateYmlConfig = yield* readAppUpdateYml;
       yield* Ref.set(appUpdateYmlConfigRef, appUpdateYmlConfig);
+      yield* Ref.set(privateUpdateCredentialMissing, false);
+      const privateGitHubUpdate =
+        environment.platform === "darwin" &&
+        environment.isPackaged &&
+        Option.exists(appUpdateYmlConfig, PrivateGitHubUpdate.isPrivateGitHubUpdate);
 
       const notAppliedVersion = yield* readNotAppliedInstallVersion;
       yield* Ref.set(notAppliedVersionRef, notAppliedVersion);
@@ -1386,6 +1397,10 @@ export const make = Effect.gen(function* () {
           provider: "generic",
           url: policy.feedUrl,
         } as ElectronUpdater.ElectronUpdaterFeedUrl);
+      } else if (privateGitHubUpdate && Option.isNone(yield* resolveDisabledReason)) {
+        const feed = yield* PrivateGitHubUpdate.readPrivateGitHubUpdateFeed(appUpdateYmlConfig);
+        yield* Ref.set(privateUpdateCredentialMissing, Option.isNone(feed));
+        if (Option.isSome(feed)) yield* electronUpdater.setFeedURL(feed.value);
       }
 
       const settings = yield* desktopSettings.get;
@@ -1407,7 +1422,9 @@ export const make = Effect.gen(function* () {
       yield* electronUpdater.setAutoInstallOnAppQuit(false);
       yield* applyAutoUpdaterChannel(settings.updateChannel);
       yield* electronUpdater.setDisableDifferentialDownload(
-        isArm64HostRunningIntelBuild(environment.runtimeInfo),
+        // GitHub's private asset URLs contain IDs, which cannot address the blockmap by filename.
+        (privateGitHubUpdate && !mockUpdates && policy.feedUrl === undefined) ||
+          isArm64HostRunningIntelBuild(environment.runtimeInfo),
       );
 
       if (isArm64HostRunningIntelBuild(environment.runtimeInfo)) {

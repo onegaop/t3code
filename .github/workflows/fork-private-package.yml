@@ -1,0 +1,210 @@
+name: Seal macOS package for private release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version to build
+        required: true
+        type: string
+      source_sha:
+        description: Full reviewed fork main SHA
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-private-package
+  cancel-in-progress: false
+
+env:
+  SIGNING_FINGERPRINT: 026C7787777DA65B4FF058200DE354AF62384B62
+  SIGNING_TEAM_ID: PKZGEH2X93
+
+jobs:
+  package:
+    if: github.repository == 'onegaop/t3code' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - name: Validate requested build
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$SOURCE_SHA" == "$GITHUB_SHA" ]]
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+
+      - name: Check signing prerequisites
+        shell: bash
+        env:
+          CERT_B64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CERT_PASS: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CERT_B64" || -z "$CERT_PASS" ]]; then
+            echo "::error::Configure the established signing identity before building."
+            exit 1
+          fi
+
+      - name: Check out approved commit
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$SOURCE_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+
+      - name: Install workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts...
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin
+
+      - name: Import the existing Apple Development identity
+        id: sign
+        shell: bash
+        env:
+          CERT_B64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CERT_PASS: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          p12="$(mktemp "$RUNNER_TEMP/t3code-cert.XXXXXXXX")"
+          trap 'rm -f "$p12"' EXIT
+          keychain="$RUNNER_TEMP/t3code-signing.keychain-db"
+          keychain_pass="$(openssl rand -hex 24)"
+          printf '%s' "$CERT_B64" | base64 --decode > "$p12"
+          security create-keychain -p "$keychain_pass" "$keychain"
+          echo "keychain=$keychain" >> "$GITHUB_OUTPUT"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_pass" "$keychain"
+          security import "$p12" -P "$CERT_PASS" -T /usr/bin/codesign -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_pass" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          security find-identity -v -p codesigning "$keychain" |
+            awk -v expected="$SIGNING_FINGERPRINT" '$2 == expected { found = 1 } END { exit !found }'
+          echo "CSC_NAME=$SIGNING_FINGERPRINT" >> "$GITHUB_ENV"
+          echo "T3CODE_DESKTOP_SIGNED=true" >> "$GITHUB_ENV"
+
+      - name: Build and verify release artifacts
+        shell: bash
+        env:
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: onegaop/t3code-private-updates
+          T3CODE_DESKTOP_GITHUB_PRIVATE_FEED: "true"
+          T3CODE_MACOS_PASSKEYS: "false"
+          T3CODE_TELEMETRY_CHANNEL: dev
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          out_dir="$RUNNER_TEMP/private-macos-release"
+          vp run dist:desktop:dmg:arm64 --build-version "$VERSION" --output-dir "$out_dir"
+          cd "$out_dir"
+          dmg="T3-Code-${VERSION}-arm64.dmg"
+          zip="T3-Code-${VERSION}-arm64.zip"
+          test -s "$dmg"
+          test -s "$zip"
+          test -s latest-mac.yml
+          hdiutil verify "$dmg"
+
+          mount_dir="$(mktemp -d "$RUNNER_TEMP/t3code-dmg.XXXXXXXX")"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          zip_dir="$(mktemp -d "$RUNNER_TEMP/t3code-zip.XXXXXXXX")"
+          ditto -x -k "$zip" "$zip_dir"
+          for root in "$mount_dir" "$zip_dir"; do
+            app="$root/T3 Code (Beta).app"
+            plist="$app/Contents/Info.plist"
+            feed="$app/Contents/Resources/app-update.yml"
+            codesign --verify --deep --strict "$app"
+            codesign --verify --strict "-R=certificate leaf = H\"$SIGNING_FINGERPRINT\"" "$app"
+            codesign --display --verbose=4 "$app" 2>&1 | grep -Fx "TeamIdentifier=$SIGNING_TEAM_ID"
+            test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" = com.t3tools.t3code
+            test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")" = "$VERSION"
+            grep -qx 'provider: github' "$feed"
+            grep -qx 'owner: onegaop' "$feed"
+            grep -qx 'repo: t3code-private-updates' "$feed"
+            grep -qx 'private: true' "$feed"
+            if grep -Eq '^(token|requestHeaders|host|protocol):' "$feed"; then
+              echo "::error::Unexpected credential or host override in app-update.yml."
+              exit 1
+            fi
+          done
+
+          node -e '
+            const fs = require("node:fs");
+            const crypto = require("node:crypto");
+            const yml = fs.readFileSync("latest-mac.yml", "utf8");
+            if (!yml.split("\n").includes("version: " + process.env.VERSION)) {
+              throw new Error("latest-mac.yml version mismatch");
+            }
+            const entries = yml.split(/\n(?= *- url: )/).slice(1);
+            if (!entries[0]?.trimStart().startsWith("- url: " + process.argv[1] + "\n")) {
+              throw new Error("Private GitHub assets have extensionless API URLs: the ZIP must be first");
+            }
+            for (const file of process.argv.slice(1)) {
+              const bytes = fs.readFileSync(file);
+              const sha512 = crypto.createHash("sha512").update(bytes).digest("base64");
+              const entry = entries.find((item) => item.trimStart().startsWith("- url: " + file + "\n"));
+              const fields = entry?.split("\n").map((line) => line.trim()) ?? [];
+              if (!fields.includes("sha512: " + sha512) || !fields.includes("size: " + bytes.length)) {
+                throw new Error("latest-mac.yml SHA512/size mismatch for " + file);
+              }
+            }
+          ' "$zip" "$dmg"
+
+          sum_files=("$dmg" "$zip" "latest-mac.yml")
+          for blockmap in "${dmg}.blockmap" "${zip}.blockmap"; do
+            if [[ -e "$blockmap" ]]; then
+              test -s "$blockmap"
+              gzip -t "$blockmap"
+              sum_files+=("$blockmap")
+            fi
+          done
+          shasum -a 256 "${sum_files[@]}" > SHA256SUMS
+
+      - name: Seal payload for the private publishing host
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE"
+          cd "$RUNNER_TEMP/private-macos-release"
+          printf '{"version":"%s","source_sha":"%s","run_id":"%s"}\n' "$VERSION" "$GITHUB_SHA" "$GITHUB_RUN_ID" > source.json
+          items=("T3-Code-$VERSION-arm64.dmg" "T3-Code-$VERSION-arm64.zip" latest-mac.yml SHA256SUMS source.json)
+          for file in T3-Code-*.blockmap; do if [[ -s "$file" ]]; then items+=("$file"); fi; done
+          tar -cf "$RUNNER_TEMP/private-payload.tar" "${items[@]}"
+          trap 'rm -f "$RUNNER_TEMP/private-payload.tar"' EXIT
+          openssl="$(brew --prefix openssl@3)/bin/openssl"
+          "$openssl" cms -encrypt -binary -aes-256-gcm -in "$RUNNER_TEMP/private-payload.tar" \
+            -outform DER -out "$RUNNER_TEMP/private-payload.cms" "$root/.github/release/t3-release-recipient.pem"
+          test -s "$RUNNER_TEMP/private-payload.cms"
+
+      - name: Upload encrypted handoff only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: t3-encrypted-private-package
+          path: ${{ runner.temp }}/private-payload.cms
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Delete temporary signing keychain
+        if: always() && steps.sign.outputs.keychain != ''
+        run: security delete-keychain "${{ steps.sign.outputs.keychain }}"

@@ -2733,6 +2733,9 @@ export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig"
 ) {
   const env = yield* Config.all({
     updateRepository: Config.String("T3CODE_DESKTOP_UPDATE_REPOSITORY").pipe(Config.option),
+    privateUpdate: Config.Boolean("T3CODE_DESKTOP_GITHUB_PRIVATE_FEED").pipe(
+      Config.withDefault(false),
+    ),
     githubRepository: Config.String("GITHUB_REPOSITORY").pipe(Config.option),
   });
   const rawRepo = (
@@ -2750,6 +2753,7 @@ export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig"
     owner,
     repo,
     releaseType: updateChannel === "nightly" ? "prerelease" : "release",
+    ...(env.privateUpdate ? { private: true } : {}),
     ...(updateChannel === "nightly" ? { channel: "nightly" as const } : {}),
   };
 });
@@ -3908,8 +3912,11 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   yield* fs.copy(stageResourcesDir, stageProdResourcesDir);
 
   // A development-signed fork may not have a profile for in-app browser passkeys.
+  const macPasskeysEnabled = yield* Config.Boolean("T3CODE_MACOS_PASSKEYS").pipe(
+    Config.withDefault(true),
+  );
   const configuredMacPasskeySigning =
-    options.platform === "mac" && options.signed && process.env.T3CODE_MACOS_PASSKEYS !== "false"
+    options.platform === "mac" && options.signed && macPasskeysEnabled
       ? yield* Effect.try({
           try: () => resolveMacPasskeySigningConfiguration(loadRepoEnv({ repoRoot })),
           catch: MacPasskeySigningConfigurationResolutionError.fromCause,
