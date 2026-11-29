@@ -306,6 +306,7 @@ jobs:
         shell: bash
         env:
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+          T3CODE_MACOS_PASSKEYS: "false"
           T3CODE_TELEMETRY_CHANNEL: dev
           VERSION: ${{ needs.prepare.outputs.version }}
           SIGNING_FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
