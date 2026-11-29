@@ -107,7 +107,7 @@ export function ZoomableImage({
   const suppressClickRef = useRef(false);
   const [dragging, setDragging] = useState(false);
   const maxHeight = Math.max(
-    1,
+    overlay ? Math.min(100, viewerSize.height * 0.86) : 1,
     Math.min(viewerSize.height * 0.86, viewerSize.height - EXPANDED_MEDIA_RESERVED_HEIGHT),
   );
   // A vector scales without loss, and an SVG without width and height reports a tiny default size.
