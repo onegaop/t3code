@@ -3908,13 +3908,16 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   yield* fs.copy(stageResourcesDir, stageProdResourcesDir);
 
   // A development-signed fork may not have a profile for in-app browser passkeys.
-  const configuredMacPasskeySigning =
-    options.platform === "mac" && options.signed && process.env.T3CODE_MACOS_PASSKEYS !== "false"
-      ? yield* Effect.try({
-          try: () => resolveMacPasskeySigningConfiguration(loadRepoEnv({ repoRoot })),
-          catch: MacPasskeySigningConfigurationResolutionError.fromCause,
-        })
-      : undefined;
+  const shouldConfigureMacPasskeySigning =
+    options.platform === "mac" &&
+    options.signed &&
+    (yield* Config.String("T3CODE_MACOS_PASSKEYS").pipe(Config.withDefault("true"))) !== "false";
+  const configuredMacPasskeySigning = shouldConfigureMacPasskeySigning
+    ? yield* Effect.try({
+        try: () => resolveMacPasskeySigningConfiguration(loadRepoEnv({ repoRoot })),
+        catch: MacPasskeySigningConfigurationResolutionError.fromCause,
+      })
+    : undefined;
   const macPasskeySigning = configuredMacPasskeySigning
     ? {
         ...configuredMacPasskeySigning,
