@@ -405,14 +405,15 @@ it("updates the lineage hover card when a delegated child changes Fast mode", as
   state.relatedShells = [childShell(true)];
   await using screen = await render(panel());
   await userEvent.hover(screen.getByText(title, { exact: true }));
-  const popup = page.getByRole("tooltip");
-  const fast = popup.getByText("Fast mode on", { exact: true });
-  await expect.element(fast).toBeInTheDocument();
+  const hoverCard = () => document.querySelector('[data-slot="tooltip-popup"]')?.textContent;
+  await vi.waitFor(() => expect(hoverCard()).toContain("Fast mode on"));
 
   state.relatedShells = [childShell(false)];
   await screen.rerender(panel());
-  await expect.element(popup.getByText("Opus 5.5", { exact: true })).toBeVisible();
-  await expect.element(fast).not.toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(hoverCard()).toContain("Opus 5.5");
+    expect(hoverCard()).not.toContain("Fast mode on");
+  });
 });
 
 it("shows a side chat's full title in its tooltip", async () => {

@@ -40,7 +40,13 @@ const isCutUnit = (value: string | undefined): value is ThreadDetailsCutUnit =>
 
 // A `contents` wrapper has no box, so its slot is its cards plus the stack gap before each.
 const unitHeight = (unit: HTMLElement) => {
-  if (getComputedStyle(unit).display !== "contents") return unit.offsetHeight;
+  if (getComputedStyle(unit).display !== "contents") {
+    const gap =
+      unit.dataset.threadDetailsUnit === "cards" && unit.parentElement
+        ? parseFloat(getComputedStyle(unit.parentElement).rowGap) || 0
+        : 0;
+    return unit.offsetHeight > 0 ? unit.offsetHeight + gap : 0;
+  }
   const gap = unit.parentElement ? parseFloat(getComputedStyle(unit.parentElement).rowGap) || 0 : 0;
   let height = 0;
   for (const child of unit.children) {
@@ -56,6 +62,7 @@ export function ThreadDetailsCard({
   threadRef,
   anchor,
   handle,
+  contentKey = "",
   onContextMenu,
   onFocusRequest,
   children,
@@ -63,6 +70,7 @@ export function ThreadDetailsCard({
   threadRef: ScopedThreadRef;
   anchor: RefObject<Element | null>;
   handle: ReturnType<typeof PopoverCreateHandle>;
+  contentKey?: string;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
   onFocusRequest?: () => boolean;
   children: (layout: ThreadDetailsCardLayout) => ReactNode;
@@ -84,7 +92,7 @@ export function ThreadDetailsCard({
   const measureDetailsCard = canvas?.measureDetailsCard;
   const cardWidth = preferredPlacement?.width;
   const { environmentId, threadId } = threadRef;
-  const fitKey = `${environmentId}:${threadId}:${cardWidth ?? "popup"}`;
+  const fitKey = `${environmentId}:${threadId}:${cardWidth ?? "popup"}:${contentKey}`;
   const [fit, setFit] = useState({ key: fitKey, full: 0, slots: {} as Slots, reveal: 0 });
   // Last measured height of each section, kept while the section is cut and has no box.
   const slotCache = useRef<{ key: string; slots: Slots }>({ key: fitKey, slots: {} });
@@ -239,6 +247,17 @@ export function ThreadDetailsCard({
       handle={handle}
       open={mode === "popover" && popoverOpen}
       onOpenChange={(open, details) => {
+        // Escape during a block drag cancels the drag, which listens on the document.
+        if (
+          !open &&
+          details.reason === "escape-key" &&
+          details.event.target instanceof Element &&
+          details.event.target.closest("[aria-roledescription='sortable'][aria-pressed='true']")
+        ) {
+          details.cancel();
+          details.allowPropagation();
+          return;
+        }
         const target =
           details.reason === "focus-out"
             ? (details.event as FocusEvent).relatedTarget

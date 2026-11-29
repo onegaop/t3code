@@ -333,7 +333,7 @@ it("keeps an unsent reply when a resolved conversation is collapsed and reopened
   await reply().click();
   await reply().fill("Unsent reply");
   await userEvent.click(status);
-  await expect.element(screen.getByLabelText("Reply to this conversation")).not.toBeVisible();
+  await expect.element(reply()).not.toBeInTheDocument();
   await userEvent.click(status);
 
   await expect

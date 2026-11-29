@@ -4,10 +4,7 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { cn } from "../../lib/utils";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 
-const cardOrderSchema = Schema.Array(Schema.String);
-const DEFAULT_ORDER = ["Servers", "Automations", "Lineage", "Side chats"];
-
-/** The workspace stays first; other cards remember their collapse state and drag order. */
+/** Cards remember their collapsed state as the details list reorders them. */
 export function ThreadDetailsSection({
   title,
   children,
@@ -29,11 +26,6 @@ export function ThreadDetailsSection({
     false,
     Schema.Boolean,
   );
-  const [order, setOrder] = useLocalStorage(
-    "thread-details:card-order",
-    DEFAULT_ORDER,
-    cardOrderSchema,
-  );
   const card = variant === "card";
   return (
     <section
@@ -41,39 +33,9 @@ export function ThreadDetailsSection({
       aria-label={title}
       data-thread-details-card={card || undefined}
       className={cn(card && "surface-tray rounded-pane p-1", variant === "usage" && "contents")}
-      style={card ? { order: Math.max(0, order.indexOf(title)) + 1 } : undefined}
-      onDragOver={
-        card
-          ? (event) => {
-              if (event.dataTransfer.types.includes("application/x-t3-details-card"))
-                event.preventDefault();
-            }
-          : undefined
-      }
-      onDrop={
-        card
-          ? (event) => {
-              const source = event.dataTransfer.getData("application/x-t3-details-card");
-              if (!DEFAULT_ORDER.includes(source) || source === title) return;
-              event.preventDefault();
-              const next = [...new Set([...order, ...DEFAULT_ORDER])].filter(
-                (item) => item !== source,
-              );
-              next.splice(Math.max(0, next.indexOf(title)), 0, source);
-              setOrder(next);
-            }
-          : undefined
-      }
     >
       {card ? (
-        <div
-          className={cn("flex h-7 items-center gap-1 ps-3", action ? "pe-0" : "pe-1")}
-          draggable
-          onDragStart={(event) => {
-            event.dataTransfer.setData("application/x-t3-details-card", title);
-            event.dataTransfer.effectAllowed = "move";
-          }}
-        >
+        <div className={cn("flex h-7 items-center gap-1 ps-3", action ? "pe-0" : "pe-1")}>
           <ThreadDetailsControl
             part="heading"
             aria-expanded={!isCollapsed}
