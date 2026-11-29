@@ -164,6 +164,10 @@ export class ProjectService extends Context.Service<
       workspaceRoot: string,
       options?: { readonly includeDeleted?: boolean },
     ) => Effect.Effect<Option.Option<Project>, ProjectOperationError>;
+    readonly withWorkspaceLock: <A, E, R>(
+      workspaceRoot: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>;
     /**
      * Where to scan `cwd`'s workspace inventory. A thread's removed managed worktree scans its
      * project, which turn start recreates the worktree from; anything else, or a failure, is `cwd`.
@@ -453,13 +457,24 @@ export const make = Effect.gen(function* () {
       });
       return { receipt };
     });
+    const commitAtWorkspace = Effect.gen(function* () {
+      if (workspaceRoot === undefined) return yield* planAndCommit;
+      const canonicalRoot = yield* fileSystem
+        .realPath(workspaceRoot)
+        .pipe(Effect.orElseSucceed(() => workspaceRoot));
+      // Rollback locks the physical root. The lexical lock still protects the stored path.
+      const validateAndCommit = normalizeWorkspaceRoot({ projectId, workspaceRoot }).pipe(
+        Effect.andThen(planAndCommit),
+      );
+      return yield* workspaceLocks.withLock(
+        canonicalRoot,
+        canonicalRoot === workspaceRoot
+          ? validateAndCommit
+          : workspaceLocks.withLock(workspaceRoot, validateAndCommit),
+      );
+    });
     const outcome = yield* projectLocks
-      .withLock(
-        projectId,
-        workspaceRoot === undefined
-          ? planAndCommit
-          : workspaceLocks.withLock(workspaceRoot, planAndCommit),
-      )
+      .withLock(projectId, commitAtWorkspace)
       .pipe(Effect.mapError(dispatchError));
     if (outcome === null) return;
     if ("refused" in outcome) return yield* Effect.failCause(outcome.refused);
@@ -918,6 +933,7 @@ export const make = Effect.gen(function* () {
     delete: deleteProject,
     getById,
     getByWorkspaceRoot,
+    withWorkspaceLock: workspaceLocks.withLock,
     workspaceScanDirectory,
     snapshot,
     listPage,

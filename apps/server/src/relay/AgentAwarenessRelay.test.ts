@@ -322,6 +322,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
       getDescriptor: unused(),
     }),
     Effect.provideService(ProjectService.ProjectService, {
+      withWorkspaceLock: unused,
       create: unused,
       bootstrap: unused,
       update: unused,
