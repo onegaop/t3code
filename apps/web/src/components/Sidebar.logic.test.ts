@@ -9,6 +9,7 @@ import { AsyncResult } from "effect/reactivity";
 import {
   ADD_PROJECT_SCOPE_ITEM_VALUE,
   filterSidebarProjectScopeItems,
+  filterSidebarV2VisibleThreads,
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
   deleteSelectedThreadEntries,
@@ -1914,5 +1915,57 @@ describe("filterSidebarProjectScopeItems", () => {
 
     expect(filter("")).toEqual([ADD_PROJECT_SCOPE_ITEM_VALUE, "all", "p1"]);
     expect(filter("project")).toEqual(["p1"]);
+  });
+});
+
+describe("filterSidebarV2VisibleThreads", () => {
+  it("lists a moved thread where it continues and keeps the source when the destination is hidden", () => {
+    const here = EnvironmentId.make("environment-here");
+    const there = EnvironmentId.make("environment-there");
+    const elsewhere = EnvironmentId.make("environment-elsewhere");
+    const id = ThreadId.make("thread");
+    const thread = (environmentId: EnvironmentId) => ({
+      environmentId,
+      id,
+      projectId: "project",
+      archivedAt: null,
+      lineage: {
+        rootThreadId: id,
+        parentThreadId: null,
+        relationshipToParent: null,
+      },
+    });
+    const source = {
+      ...thread(here),
+      handoff: {
+        state: "departed" as const,
+        environmentId: there,
+        handoffId: "handoff-1",
+        label: "There",
+        threadId: id,
+      },
+    };
+    const target = thread(there);
+    const other = thread(elsewhere);
+    const delegated = new Set<string>();
+
+    expect(filterSidebarV2VisibleThreads([source, target, other], null, delegated)).toEqual([
+      target,
+      other,
+    ]);
+    expect(filterSidebarV2VisibleThreads([source, other], null, delegated)).toEqual([
+      source,
+      other,
+    ]);
+    expect(
+      filterSidebarV2VisibleThreads([source, target], new Set([`${here}:project`]), delegated),
+    ).toEqual([source]);
+    expect(
+      filterSidebarV2VisibleThreads(
+        [source, { ...target, archivedAt: "2026-11-28T00:00:00.000Z" }],
+        null,
+        delegated,
+      ),
+    ).toEqual([source]);
   });
 });
