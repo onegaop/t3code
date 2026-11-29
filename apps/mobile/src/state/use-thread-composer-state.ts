@@ -94,6 +94,7 @@ import {
   insertComposerDraftContext,
   clearComposerDraft,
   clearComposerDraftContent,
+  clearComposerDraftPrompt,
   composerContextImportsAtom,
   getComposerDraftSnapshot,
   isFreshSessionPending,
@@ -223,10 +224,10 @@ export function useThreadDraftForThread(input: {
 }
 
 export function useThreadComposerState(input: {
-  /** Forks the thread into a side chat that gets `message`; resolves false when it did not start. */
+  /** Forks the thread into a side chat that gets `message`, if any; resolves false when it did not start. */
   readonly startSideChat: (
     source: ScopedThreadRef,
-    message: SideChatMessage,
+    message: SideChatMessage | undefined,
     settings: { readonly runtimeMode: RuntimeMode; readonly modelSelection: ModelSelection },
   ) => Promise<boolean>;
 }) {
@@ -710,10 +711,32 @@ export function useThreadComposerState(input: {
         attachments.length === 0 &&
         (draft.context?.records.length ?? 0) === 0
       ) {
-        Dialog.alert(
-          m(msg("Ask a side question")),
-          m(msg("Type the question after {command}, then send it.", { command: "/side" })),
+        // Bare `/side` opens an empty side chat, as on web.
+        startingSideChatRef.current = true;
+        const started = await settlePromise(() =>
+          input.startSideChat(
+            { environmentId: thread.environmentId, threadId: thread.id },
+            undefined,
+            { runtimeMode: draft.runtimeMode ?? thread.runtimeMode, modelSelection },
+          ),
         );
+        startingSideChatRef.current = false;
+        if (AsyncResult.isSuccess(started) && started.value) {
+          const current = getComposerDraftSnapshot(threadKey);
+          if (current.text === draft.text) {
+            if (current.attachments.length > 0 || (current.context?.records.length ?? 0) > 0) {
+              clearComposerDraftPrompt(threadKey);
+            } else {
+              clearComposerDraftContent(threadKey);
+            }
+          }
+        } else if (AsyncResult.isFailure(started)) {
+          const error = squashAtomCommandFailure(started);
+          Dialog.alert(
+            m(msg("Side chat not started")),
+            error instanceof Error ? error.message : m(msg("Could not start a side chat.")),
+          );
+        }
       } else if (modelUnavailable) {
         alertModelUnavailable();
       } else {

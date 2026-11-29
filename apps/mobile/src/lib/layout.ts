@@ -54,9 +54,17 @@ export function deriveThreadWorkLogSizing(input: {
 }
 
 const AUXILIARY_PANE_MIN_WIDTH = 260;
-const FILE_INSPECTOR_MIN_VIEWPORT_WIDTH = 820;
-// The inspector keeps its own width, so the sidebar steps aside only when the page would get
-// narrower than this: landscape 11" and 13" iPads keep three columns, portrait ones don't.
+// UIKit's inspector column needs room for its own minimums beside the page.
+const NATIVE_INSPECTOR_MIN_VIEWPORT_WIDTH = 820;
+// Narrower workspaces show two of the sidebar, page and inspector at a time, so the page and
+// inspector split the width evenly.
+const INSPECTOR_EVEN_SPLIT_MAX_WIDTH = 1000;
+/** The edge of a tucked pane left showing by the workspace carousel. */
+export const WORKSPACE_PEEK_WIDTH = 24;
+export const ANDROID_WORKSPACE_CONTENT_END_GAP = 4;
+// When the inspector opens on a narrow JS split, the sidebar leaves its peek behind.
+const JS_INSPECTOR_MIN_VIEWPORT_WIDTH = 2 * AUXILIARY_PANE_MIN_WIDTH + WORKSPACE_PEEK_WIDTH;
+// Reserve this much page width when fitting three columns or resizing a tablet split.
 export const INSPECTOR_MIN_MAIN_WIDTH = 320;
 
 /**
@@ -79,8 +87,27 @@ export function nativeSidebarColumnWidth(layout: Layout) {
   return (layout.listPaneWidth ?? 320) + (layout.listPaneGap ?? 0) / 2;
 }
 
+/** Which end of the workspace carousel shows while the inspector is open beside the page. */
+export type WorkspaceCarouselFocus = "inspector" | "sidebar";
+/**
+ * Where the sidebar, page and inspector can't all fit, they form one sliding strip: the page
+ * beside the inspector with the sidebar's edge peeking at the left, or the sidebar beside the
+ * page with the inspector's edge peeking at the right. "none" when the columns fit, or no
+ * inspector is open.
+ */
+export type WorkspaceCarousel = "none" | WorkspaceCarouselFocus;
+
+export interface AuxiliaryPaneResize {
+  readonly pairWidth: number;
+  readonly minWidth: number;
+  readonly maxWidth: number;
+}
+
 export interface WorkspacePaneLayout {
+  readonly carousel: WorkspaceCarousel;
   readonly primarySidebarVisible: boolean;
+  /** How much of the sidebar shows: all of it, its peek edge, or none, floating or not. */
+  readonly primarySidebarRevealedWidth: number;
   /** Whether the sidebar shows once a collapsed split expands; independent of the current width. */
   readonly primarySidebarWhenExpanded: boolean;
   readonly primarySidebarSuppressedByAuxiliary: boolean;
@@ -88,11 +115,18 @@ export interface WorkspacePaneLayout {
   readonly supportsAuxiliaryPane: boolean;
   readonly auxiliaryPaneVisible: boolean;
   readonly auxiliaryPaneWidth: number | null;
+  /** How much of the inspector shows: all of it, its peek edge, or none. */
+  readonly auxiliaryPaneRevealedWidth: number;
+  /** A physical hinge gap between the page and the inspector, which neither may cover. */
+  readonly auxiliaryPaneGap: number;
+  readonly auxiliaryPaneResize: AuxiliaryPaneResize | null;
 }
 
 export interface FileInspectorPaneLayout {
   readonly supported: boolean;
   readonly width: number | null;
+  /** A physical hinge gap the inspector starts after; it can't be resized across it. */
+  readonly hingeGap: number;
 }
 
 export function deriveLayout(input: {
@@ -179,17 +213,17 @@ export function alignListPaneToHinge(input: {
   readonly hinge: VerticalHinge | null;
   readonly viewportWidth: number;
   readonly leadingWidth: number;
+  readonly contentEndGap?: number;
 }): Layout {
   const { layout, hinge } = input;
-  if (!hinge || !layout.usesSplitView) return layout;
-  const listPaneWidth = hinge.x - input.leadingWidth;
-  if (
-    listPaneWidth < SPLIT_SIDEBAR_MIN_WIDTH ||
-    input.viewportWidth - hinge.x - hinge.width < 320
-  ) {
-    return layout;
-  }
-  return { ...layout, listPaneWidth, listPaneGap: hinge.width };
+  if (!layout.usesSplitView || hinge === null) return layout;
+  const split = usableHingeSplit({
+    hinge,
+    viewportWidth: input.viewportWidth - input.leadingWidth,
+    leadingWidth: input.leadingWidth,
+    contentEndGap: input.contentEndGap ?? 0,
+  });
+  return split === null ? layout : { ...layout, listPaneWidth: split.left, listPaneGap: split.gap };
 }
 
 /**
@@ -221,51 +255,108 @@ export function deriveWorkspacePaneLayout(input: {
   readonly primarySidebarFloats?: boolean;
   readonly primarySidebarPreferredVisible: boolean;
   readonly auxiliaryPanePreferredVisible: boolean;
-  readonly auxiliaryPanePreferredWidth?: number;
+  readonly auxiliaryPaneWidthFraction?: number | null;
+  readonly contentEndGap?: number;
   /** The native inspector column's width; UIKit lays it out, not this layout. */
   readonly nativeInspectorWidth?: number;
+  readonly hinge?: VerticalHinge | null;
+  /** Chrome left of the workspace, such as the Android navigation rail. */
+  readonly leadingWidth?: number;
+  readonly carouselFocus?: WorkspaceCarouselFocus;
 }): WorkspacePaneLayout {
   const viewportWidth = Math.max(0, input.viewportWidth);
+  const nativeWorkspace = input.nativeWorkspace === true;
   const floats = input.primarySidebarFloats ?? input.layout.variant === "medium";
+  const sidebarWidth = (input.layout.listPaneWidth ?? 0) + (input.layout.listPaneGap ?? 0);
   const preferredPrimarySidebarVisible =
     input.layout.usesSplitView && input.primarySidebarPreferredVisible;
-  const preferredPrimarySidebarWidth =
-    preferredPrimarySidebarVisible && !floats
-      ? (input.layout.listPaneWidth ?? 0) + (input.layout.listPaneGap ?? 0)
-      : 0;
+  const contentEndGap = input.contentEndGap ?? 0;
   const fileInspector = deriveFileInspectorPaneLayout({
     layout: input.layout,
     viewportWidth,
-    preferredWidth: input.auxiliaryPanePreferredWidth,
+    contentEndGap,
+    nativeWorkspace,
+    hinge: input.hinge,
+    leadingWidth: input.leadingWidth,
   });
   const auxiliaryPaneVisible = fileInspector.supported && input.auxiliaryPanePreferredVisible;
-  const inspectorWidth = input.nativeWorkspace
+  const inspectorWidth = nativeWorkspace
     ? (input.nativeInspectorWidth ?? null)
     : fileInspector.width;
-  const primarySidebarSuppressedByAuxiliary =
-    preferredPrimarySidebarVisible &&
-    !floats &&
-    auxiliaryPaneVisible &&
+  const columnsCrowded =
     inspectorWidth !== null &&
     input.layout.listPaneWidth !== null &&
     viewportWidth -
-      (input.nativeWorkspace ? (input.horizontalSafeArea ?? 0) : 0) -
-      input.layout.listPaneWidth -
-      (input.layout.listPaneGap ?? 0) -
-      inspectorWidth <
+      (nativeWorkspace ? (input.horizontalSafeArea ?? 0) : 0) -
+      sidebarWidth -
+      inspectorWidth -
+      contentEndGap <
       INSPECTOR_MIN_MAIN_WIDTH;
+  // UIKit owns the native columns, so only the JS columns slide as a strip.
+  const carousel: WorkspaceCarousel =
+    auxiliaryPaneVisible && columnsCrowded && !nativeWorkspace
+      ? (input.carouselFocus ?? "inspector")
+      : "none";
+  const primarySidebarSuppressedByAuxiliary =
+    preferredPrimarySidebarVisible &&
+    auxiliaryPaneVisible &&
+    columnsCrowded &&
+    (carousel === "none" ? !floats : carousel === "inspector");
   const primarySidebarVisible =
-    preferredPrimarySidebarVisible && !primarySidebarSuppressedByAuxiliary;
-  const primarySidebarWidth = primarySidebarVisible ? preferredPrimarySidebarWidth : 0;
+    carousel === "sidebar" ||
+    (preferredPrimarySidebarVisible && !primarySidebarSuppressedByAuxiliary);
+  const primarySidebarRevealedWidth =
+    carousel === "inspector" ? WORKSPACE_PEEK_WIDTH : primarySidebarVisible ? sidebarWidth : 0;
+  // The carousel's sidebar always takes its room: it is one strip with the page.
+  const primarySidebarTakesRoom = carousel !== "none" || !floats;
+
+  // Base the carousel on the default inspector geometry so resizing the pair can't move the
+  // sidebar into or out of the row under the gesture.
+  const pairWidth =
+    viewportWidth -
+    (columnsCrowded
+      ? WORKSPACE_PEEK_WIDTH
+      : preferredPrimarySidebarVisible && !floats
+        ? sidebarWidth
+        : 0);
+  const resize =
+    !nativeWorkspace && fileInspector.supported && fileInspector.hingeGap === 0
+      ? auxiliaryPaneResizeBounds(viewportWidth, pairWidth, contentEndGap)
+      : null;
+  const auxiliaryPaneWidth =
+    resize === null
+      ? fileInspector.width
+      : constrainAuxiliaryPaneWidth(
+          pairWidth * (input.auxiliaryPaneWidthFraction ?? defaultInspectorFraction(viewportWidth)),
+          resize,
+        );
 
   return {
+    carousel,
     primarySidebarVisible,
+    primarySidebarRevealedWidth,
     primarySidebarWhenExpanded: input.primarySidebarPreferredVisible,
     primarySidebarSuppressedByAuxiliary,
-    contentPaneWidth: Math.max(0, viewportWidth - primarySidebarWidth),
+    contentPaneWidth: Math.max(
+      0,
+      viewportWidth - (primarySidebarTakesRoom ? primarySidebarRevealedWidth : 0),
+    ),
     supportsAuxiliaryPane: fileInspector.supported,
     auxiliaryPaneVisible,
-    auxiliaryPaneWidth: fileInspector.width,
+    auxiliaryPaneWidth,
+    auxiliaryPaneRevealedWidth: !auxiliaryPaneVisible
+      ? 0
+      : carousel === "sidebar"
+        ? WORKSPACE_PEEK_WIDTH
+        : (auxiliaryPaneWidth ?? 0),
+    auxiliaryPaneGap: auxiliaryPaneVisible && carousel !== "sidebar" ? fileInspector.hingeGap : 0,
+    auxiliaryPaneResize:
+      auxiliaryPaneVisible &&
+      carousel !== "sidebar" &&
+      resize !== null &&
+      resize.maxWidth > resize.minWidth
+        ? resize
+        : null,
   };
 }
 
@@ -289,40 +380,88 @@ export function nativeInspectorColumnWidth(input: {
 export function deriveFileInspectorPaneLayout(input: {
   readonly layout: Layout;
   readonly viewportWidth: number;
-  readonly preferredWidth?: number;
+  readonly contentEndGap?: number;
+  readonly nativeWorkspace?: boolean;
+  readonly hinge?: VerticalHinge | null;
+  /** Chrome left of the workspace, such as the Android navigation rail. */
+  readonly leadingWidth?: number;
 }): FileInspectorPaneLayout {
   const viewportWidth = Math.max(0, input.viewportWidth);
+  const nativeWorkspace = input.nativeWorkspace === true;
+  const contentEndGap = input.contentEndGap ?? 0;
   const supported =
-    input.layout.usesSplitView && viewportWidth >= FILE_INSPECTOR_MIN_VIEWPORT_WIDTH;
-
+    input.layout.usesSplitView &&
+    viewportWidth >=
+      (nativeWorkspace
+        ? NATIVE_INSPECTOR_MIN_VIEWPORT_WIDTH
+        : JS_INSPECTOR_MIN_VIEWPORT_WIDTH + contentEndGap);
+  if (!supported) return { supported, width: null, hingeGap: 0 };
+  const evenSplit = !nativeWorkspace && viewportWidth < INSPECTOR_EVEN_SPLIT_MAX_WIDTH;
+  const pairWidth = evenSplit ? viewportWidth - WORKSPACE_PEEK_WIDTH : viewportWidth;
+  const hinge = input.hinge ?? null;
+  const hingeSplit =
+    evenSplit && hinge !== null && hinge.width > 0
+      ? usableHingeSplit({
+          viewportWidth,
+          contentEndGap,
+          hinge,
+          leadingWidth: input.leadingWidth ?? 0,
+        })
+      : null;
+  if (hingeSplit !== null) {
+    return { supported, width: hingeSplit.right, hingeGap: hingeSplit.gap };
+  }
   return {
     supported,
-    width: supported
-      ? constrainAuxiliaryPaneWidth({
-          preferredWidth: input.preferredWidth ?? viewportWidth * 0.4,
-          viewportWidth,
-        })
-      : null,
+    width: constrainAuxiliaryPaneWidth(
+      pairWidth * (evenSplit ? 0.5 : 0.4),
+      auxiliaryPaneResizeBounds(viewportWidth, pairWidth, contentEndGap),
+    ),
+    hingeGap: 0,
   };
 }
 
-/**
- * Sized against the whole workspace, like the iOS inspector: the sidebar steps aside when the
- * page would get too narrow, so the sidebar never caps how wide the inspector can grow.
- */
-export function constrainAuxiliaryPaneWidth(input: {
-  readonly preferredWidth: number;
+/** Both carousel positions need room for the conversation, its inset and the tucked pane's edge. */
+function usableHingeSplit(input: {
   readonly viewportWidth: number;
-}): number {
-  const safePreferredWidth = Number.isFinite(input.preferredWidth)
-    ? input.preferredWidth
-    : AUXILIARY_PANE_MIN_WIDTH;
-  const viewportWidth = Number.isFinite(input.viewportWidth) ? Math.max(0, input.viewportWidth) : 0;
-  const maxWidth = Math.max(
-    AUXILIARY_PANE_MIN_WIDTH,
-    Math.min(viewportWidth * 0.6, viewportWidth - INSPECTOR_MIN_MAIN_WIDTH),
-  );
-  return clamp(Math.round(safePreferredWidth), AUXILIARY_PANE_MIN_WIDTH, maxWidth);
+  readonly contentEndGap: number;
+  readonly hinge: VerticalHinge;
+  readonly leadingWidth: number;
+}): { readonly left: number; readonly right: number; readonly gap: number } | null {
+  const { hinge, leadingWidth, viewportWidth, contentEndGap } = input;
+  const left = hinge.x - leadingWidth;
+  const right = viewportWidth - left - hinge.width;
+  const minWidth = AUXILIARY_PANE_MIN_WIDTH + WORKSPACE_PEEK_WIDTH + contentEndGap;
+  return left >= minWidth && right >= minWidth ? { left, right, gap: hinge.width } : null;
+}
+
+function defaultInspectorFraction(viewportWidth: number): number {
+  return viewportWidth < INSPECTOR_EVEN_SPLIT_MAX_WIDTH ? 0.5 : 0.4;
+}
+
+function auxiliaryPaneResizeBounds(
+  viewportWidth: number,
+  pairWidth: number,
+  contentEndGap: number,
+): AuxiliaryPaneResize {
+  const minMainWidth =
+    viewportWidth < INSPECTOR_EVEN_SPLIT_MAX_WIDTH
+      ? AUXILIARY_PANE_MIN_WIDTH
+      : INSPECTOR_MIN_MAIN_WIDTH;
+  return {
+    pairWidth,
+    minWidth: AUXILIARY_PANE_MIN_WIDTH,
+    maxWidth: Math.max(AUXILIARY_PANE_MIN_WIDTH, pairWidth - contentEndGap - minMainWidth),
+  };
+}
+
+export function constrainAuxiliaryPaneWidth(
+  preferredWidth: number,
+  bounds: Pick<AuxiliaryPaneResize, "minWidth" | "maxWidth">,
+): number {
+  "worklet";
+  const width = Number.isFinite(preferredWidth) ? Math.round(preferredWidth) : bounds.minWidth;
+  return Math.min(Math.max(width, bounds.minWidth), bounds.maxWidth);
 }
 
 export function deriveCenteredContentHorizontalPadding(input: {

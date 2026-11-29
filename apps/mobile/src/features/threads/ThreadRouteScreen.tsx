@@ -56,7 +56,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { connectionRetryLabel } from "./floating-working-status";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { useThreadShell } from "../../state/entities";
+import { useSideChats, useThreadShell } from "../../state/entities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
@@ -129,8 +129,14 @@ import {
 } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { openSettings } from "../settings/settings-navigation";
 import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./thread-inspector-header";
-import { InspectorContentScope, ThreadInspectorPreview } from "./thread-inspector-preview";
+import {
+  InspectorContentScope,
+  SideChatPreviewRecovery,
+  ThreadInspectorPreview,
+} from "./thread-inspector-preview";
+import { discardUnusedSideChat } from "./side-chat-deletion";
 import { useStartSideChat } from "./useStartSideChat";
+import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -181,6 +187,7 @@ type ThreadRouteScreenRouteProps = StaticScreenProps<{
 
 interface ThreadRouteScreenProps extends ThreadRouteScreenRouteProps {
   readonly inspectorPresentation?: ThreadInspectorPresentation;
+  readonly inspectorList?: ReactNode;
   readonly onReturnToThread?: () => void;
   readonly renderInspector?: () => ReactNode;
 }
@@ -299,6 +306,15 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
       content
     );
 
+  if (props.inspectorPresentation && props.inspectorList !== undefined) {
+    return (
+      <>
+        <ThreadInspectorHeader title={gt("Side chats")} {...props.inspectorPresentation} />
+        <ThreadScreenFallback>{props.inspectorList}</ThreadScreenFallback>
+      </>
+    );
+  }
+
   if (environmentId === null || threadIdRaw === null) {
     return withInspectorHeader(<OpeningThreadLoadingScreen />);
   }
@@ -367,7 +383,8 @@ function ThreadRouteContent(
 ) {
   const gt = useGT();
   const m = useMessages();
-  const { layout, showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
+  const { layout, showInspector, hideInspector, toggleAuxiliaryPane } =
+    useAdaptiveWorkspaceLayout();
   const { connectionState } = useRemoteConnectionStatus();
   const { onReconnectEnvironment } = useRemoteConnections();
   const {
@@ -644,12 +661,41 @@ function ThreadRouteContent(
         )}
       </InspectorSheetContext.Consumer>
     ) : null;
+  const startEmptySideChat = () => {
+    if (selectedThread === null) return;
+    void startSideChat(
+      { environmentId: selectedThread.environmentId, threadId: selectedThread.id },
+      undefined,
+      {
+        runtimeMode: composer.runtimeMode ?? selectedThread.runtimeMode,
+        modelSelection: composer.modelSelection ?? selectedThread.modelSelection,
+      },
+    );
+  };
+
+  const handlePreviewClosed = () => {
+    if (previewTarget?.type !== "thread") return;
+    const ref = scopeThreadRef(
+      EnvironmentId.make(previewTarget.environmentId),
+      ThreadId.make(previewTarget.threadId),
+    );
+    if (discardUnusedSideChat(ref)) navigation.setParams({ inspector: undefined });
+  };
   const renderPreviewInspector = () =>
     previewTarget ? (
       <ThreadInspectorPreviewWhileVisible
         target={previewTarget}
         renderThread={(screen) => <ThreadRouteScreen {...screen} />}
         onClose={toggleAuxiliaryPane}
+        sideChats={
+          selectedThread !== null
+            ? {
+                parent: scopeThreadRef(selectedThread.environmentId, selectedThread.id),
+                onNewSideChat:
+                  composer.sideChatUnavailableReason === null ? startEmptySideChat : undefined,
+              }
+            : undefined
+        }
         onOpen={(inspector) => {
           if (
             inspector.type === "thread" &&
@@ -668,6 +714,7 @@ function ThreadRouteContent(
       ? null
       : {
           active: inspectorMode,
+          onClose: previewTarget?.type === "thread" ? handlePreviewClosed : undefined,
           resetKeys: [routeThreadIdentity, selectedThreadCwd],
           panes: [
             ...(inspectorMode === "preview"
@@ -1032,6 +1079,20 @@ function ThreadRouteContent(
   return (
     <>
       {inspectorHeader}
+      {previewTarget?.type === "thread" &&
+      previewTarget.environmentId === selectedThread.environmentId ? (
+        <SideChatPreviewRecovery
+          key={scopedThreadKey(selectedThread.environmentId, selectedThread.id)}
+          parent={scopeThreadRef(selectedThread.environmentId, selectedThread.id)}
+          threadId={ThreadId.make(previewTarget.threadId)}
+          onRemoved={(next) => {
+            if (next === undefined) hideInspector();
+            navigation.setParams({
+              inspector: next === undefined ? undefined : { ...previewTarget, threadId: next },
+            });
+          }}
+        />
+      ) : null}
       {!props.inspectorPresentation && inspectorContent ? (
         <Inspector
           // A route's own inspector (files) opens once per thread; going back keeps the user's choice.
@@ -1051,12 +1112,23 @@ function ThreadRouteContent(
       <ThreadScreenBinding
         header={
           props.inspectorPresentation ? null : (
-            <ThreadHeader
+            <LiveThreadHeader
+              thread={selectedThread}
               title={selectedThread.title}
               subtitle={threadStatusLabel ?? headerSubtitle}
               gitControls={threadGitControlProps}
               hasThreadCwd={selectedThreadCwd !== null}
               inspectorMode={inspectorMode}
+              previewTarget={previewTarget}
+              offersSideChat={
+                canOperateThread &&
+                selectedThread.lineage.sideChat !== true &&
+                selectedThread.lineage.relationshipToParent !== "subagent" &&
+                delegatedFrom === null &&
+                serverConfig?.environment.capabilities.sideChats === true
+              }
+              sideChatUnavailableReason={composer.sideChatUnavailableReason}
+              onStartSideChat={startEmptySideChat}
               onOpenFilesInspector={handleOpenFilesInspector}
               onReturnToThread={props.onReturnToThread}
             />
@@ -1172,8 +1244,66 @@ export function FullscreenThreadRouteScreen(
   );
 }
 
+/**
+ * The thread's header, with a Side Chat action that hides or shows the side chat beside it, opens
+ * the latest one, or starts an empty one. `offersSideChat` is false where the thread can never
+ * start one; a reason it cannot yet is shown on press instead.
+ */
+function LiveThreadHeader(
+  props: Omit<Parameters<typeof ThreadHeader>[0], "sideChat"> & {
+    readonly thread: { readonly environmentId: EnvironmentId; readonly id: ThreadId };
+    readonly previewTarget: ThreadInspectorTarget | undefined;
+    readonly offersSideChat: boolean;
+    readonly sideChatUnavailableReason: string | null;
+    readonly onStartSideChat: () => void;
+  },
+) {
+  const {
+    thread,
+    previewTarget,
+    offersSideChat,
+    sideChatUnavailableReason,
+    onStartSideChat,
+    ...header
+  } = props;
+  const gt = useGT();
+  const { showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
+  const { panes } = useWorkspacePaneState();
+  const openLinkedThread = useOpenLinkedThread();
+  const sideChats = useSideChats({ environmentId: thread.environmentId, threadId: thread.id });
+  const shownSideChat =
+    previewTarget?.type === "thread" && previewTarget.environmentId === thread.environmentId
+      ? sideChats.find((sideChat) => sideChat.id === previewTarget.threadId)
+      : undefined;
+  const open =
+    shownSideChat !== undefined &&
+    header.inspectorMode === "preview" &&
+    panes.auxiliaryPaneVisible &&
+    panes.carousel !== "sidebar";
+  const latestSideChat = sideChats.reduce<(typeof sideChats)[number] | undefined>(
+    (latest, sideChat) =>
+      latest === undefined || sideChat.createdAt > latest.createdAt ? sideChat : latest,
+    undefined,
+  );
+  const onPress = () => {
+    if (open) toggleAuxiliaryPane();
+    else if (shownSideChat) showInspector();
+    else if (latestSideChat)
+      openLinkedThread({ environmentId: thread.environmentId, threadId: latestSideChat.id });
+    else if (sideChatUnavailableReason !== null)
+      Dialog.alert(gt("Side chat not started"), sideChatUnavailableReason);
+    else onStartSideChat();
+  };
+  return (
+    <ThreadHeader
+      {...header}
+      sideChat={offersSideChat || sideChats.length > 0 ? { open, onPress } : undefined}
+    />
+  );
+}
+
 /** Reads the pane state itself, so a sidebar toggle doesn't re-render the whole thread screen. */
 function ThreadInspectorPreviewWhileVisible(props: Parameters<typeof ThreadInspectorPreview>[0]) {
-  const { panes } = useWorkspacePaneState();
-  return panes.auxiliaryPaneVisible ? <ThreadInspectorPreview {...props} /> : null;
+  const { inspectorVisible } = useWorkspacePaneState();
+  return inspectorVisible ? <ThreadInspectorPreview {...props} /> : null;
 }
