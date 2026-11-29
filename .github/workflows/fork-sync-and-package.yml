@@ -4,8 +4,8 @@ run-name: Fork macOS Release ${{ inputs.version || github.ref_name }}
 
 on:
   schedule:
-    # 09:17 in Asia/Shanghai. Sync main and publish only new source commits.
-    - cron: "17 1 * * *"
+    # 09:47 in Asia/Shanghai. Sync main and publish only new source commits.
+    - cron: "47 1 * * *"
   workflow_dispatch:
     inputs:
       version:
