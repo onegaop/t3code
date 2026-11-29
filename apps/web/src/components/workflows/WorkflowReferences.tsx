@@ -16,6 +16,7 @@ import { IssueDetailPanel } from "../issue/IssueDetailPanel";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { PullRequestDetailPanel } from "../pullRequest/PullRequestDetailPanel";
 import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 
 /** A reference, or a run's subject, which says nothing of where it stands. */
@@ -70,21 +71,18 @@ export function WorkflowReferenceChip({
   const title = reference.title === label ? "" : reference.title;
   const name = title === "" ? label : `${label} ${title}`;
   return (
-    <button
-      type="button"
+    <Button
+      variant={open ? "secondary" : "pill"}
+      size={small ? "chip" : "xs-pill"}
       aria-pressed={open}
       aria-label={name}
-      className={cn(
-        "inline-flex min-w-0 max-w-72 cursor-pointer items-center gap-1.5 rounded-full border bg-card text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none",
-        small ? "py-px ps-1.5 pe-2 text-2xs" : "py-0.5 ps-2 pe-2.5 text-xs",
-        open ? "border-primary ring-1 ring-primary" : "border-border",
-      )}
+      className="min-w-0 max-w-72"
       onClick={onOpen}
     >
       <WorkflowReferenceMark reference={reference} />
       <span className="shrink-0 text-muted-foreground">{label}</span>
       {small || title === "" ? null : <span className="min-w-0 truncate">{title}</span>}
-    </button>
+    </Button>
   );
 }
 
@@ -175,24 +173,27 @@ export function WorkflowReferencePanel({
   }
   // A kind this client does not know yet: what the run knows of it, and where it lives.
   return (
-    <div className="space-y-2 p-4">
-      <h3 className="text-base font-semibold break-words">
-        {reference.title === "" ? workflowReferenceLabel(reference) : reference.title}
-      </h3>
-      <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <WorkflowReferenceMark reference={reference} />
-        <span>{reference.kind}</span>
-        {reference.state === null ? null : (
-          <>
-            <span aria-hidden>·</span>
-            <span>{reference.state}</span>
-          </>
-        )}
-      </p>
+    <div className="space-y-3 p-4">
+      <div className="space-y-1.5">
+        <h3 className="text-title break-words">
+          {reference.title === "" ? workflowReferenceLabel(reference) : reference.title}
+        </h3>
+        <div className="flex flex-wrap items-center gap-2 text-meta text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <WorkflowReferenceMark reference={reference} />
+            <span>{reference.kind}</span>
+          </span>
+          {reference.state === null ? null : (
+            <Badge variant="secondary" size="sm">
+              {reference.state}
+            </Badge>
+          )}
+        </div>
+      </div>
       {reference.url === null ? null : (
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           render={<a href={reference.url} target="_blank" rel="noreferrer" />}
         >
           <T>Open</T>

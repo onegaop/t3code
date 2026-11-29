@@ -50,10 +50,10 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
     !pushHooks && props.approval.detail ? approvalTextParts(props.approval.detail) : null;
   return (
     <View className="gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
-      <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
+      <Text className="font-t3-semibold text-base text-foreground">
         <T>Approval needed</T>
       </Text>
-      <Text className="font-t3-bold text-lg text-foreground">
+      <Text className="font-t3-medium text-sm text-foreground-secondary">
         {pushHooks
           ? m(PUSH_HOOKS_APPROVAL_QUESTION)
           : (props.approval.appName ?? props.approval.requestKind)}
@@ -68,6 +68,25 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
                 {row.name ? `${row.name}  ` : null}
                 <Text className="font-mono text-sm text-foreground">{row.code}</Text>
               </Text>
+            </View>
+          ))}
+        </View>
+      ) : props.approval.files && props.approval.files.length > 0 ? (
+        <View className="gap-1">
+          {props.approval.files.map((file) => (
+            <View key={`${file.operation ?? ""}:${file.path}`} className="flex-row gap-2">
+              <Text
+                className="flex-1 font-sans text-sm text-foreground-secondary"
+                numberOfLines={1}
+                ellipsizeMode="middle"
+              >
+                {file.path}
+              </Text>
+              {file.additions !== undefined || file.deletions !== undefined ? (
+                <Text className="font-mono text-xs text-foreground-secondary">
+                  +{file.additions ?? 0} −{file.deletions ?? 0}
+                </Text>
+              ) : null}
             </View>
           ))}
         </View>

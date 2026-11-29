@@ -102,7 +102,7 @@ export type PendingUserInput = ThreadPendingUserInput;
 
 export type TimelineAttempt = Pick<
   OrchestrationV2RunAttempt,
-  "id" | "runId" | "attemptOrdinal" | "rootNodeId" | "status" | "completedAt"
+  "id" | "runId" | "attemptOrdinal" | "rootNodeId" | "status" | "startedAt" | "completedAt"
 >;
 
 export type TimelineEntry = (
@@ -524,13 +524,8 @@ function projectedWorkEntry(
         item.steps.find((step) => step.status === "pending");
       return {
         ...common,
-        label: current
-          ? resolve(msg("Tasks {done}/{total} · {current}"), {
-              done,
-              total: item.steps.length,
-              current: current.text,
-            })
-          : resolve(msg("Tasks {done}/{total}"), { done, total: item.steps.length }),
+        label: resolve(msg("Tasks {done}/{total}"), { done, total: item.steps.length }),
+        ...(current ? { detail: current.text } : {}),
       };
     }
     case "approval_request":
@@ -673,6 +668,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
               ...(item.senderThreadId !== undefined ? { senderThreadId: item.senderThreadId } : {}),
               ...(item.linkedSender !== undefined ? { linkedSender: item.linkedSender } : {}),
               ...(item.idleCompaction !== undefined ? { idleCompaction: item.idleCompaction } : {}),
+              ...(item.retryOfRunId !== undefined ? { retryOfRunId: item.retryOfRunId } : {}),
               ...(item.scheduledTaskId !== undefined
                 ? { scheduledTaskId: item.scheduledTaskId }
                 : {}),

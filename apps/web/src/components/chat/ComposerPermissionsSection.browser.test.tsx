@@ -5,7 +5,6 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import { ComposerHandleContext, type ComposerHandleRef } from "../../composerHandleContext";
-import { ComposerContextPermissions } from "../ComposerContextPermissions";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
@@ -14,8 +13,11 @@ import {
   useComposerMenuProps,
 } from "./composerEventScope";
 import { ComposerFooterModeControls, ComposerPermissionsSection } from "./ComposerFooterControls";
-import { ComposerPickerFooter } from "./ComposerModelEffort";
-import { resolveRuntimeModeOption, runtimeModeOptions } from "./runtimeModeConfig";
+import {
+  resolveRuntimeModeOption,
+  resolveRuntimeModeOptions,
+  runtimeModeOptions,
+} from "./runtimeModeConfig";
 
 const options = runtimeModeOptions.map((mode) => resolveRuntimeModeOption(mode));
 
@@ -97,7 +99,7 @@ it("returns focus to the editor after a pick", async () => {
   await vi.waitFor(() => expect(handle.focusAtEnd).toHaveBeenCalled());
 });
 
-// Mirrors the model picker: a composer popover whose footer nests the Permissions menu.
+// Mirrors a composer popover that nests the Permissions menu, as the redesign's context strip does.
 function PickerWithPermissions() {
   const [mode, setMode] = useState<RuntimeMode>("full-access");
   const composerMenuProps = useComposerMenuProps();
@@ -107,8 +109,7 @@ function PickerWithPermissions() {
       <Popover>
         <PopoverTrigger>Model</PopoverTrigger>
         <PopoverPopup {...composerMenuProps}>
-          <ComposerPickerFooter
-            traits={null}
+          <ComposerFooterModeControls
             runtimeMode={mode}
             runtimeModeOptions={options}
             onRuntimeModeChange={setMode}
@@ -157,7 +158,7 @@ it("opens on the checked permission when composer.mode marked the trigger", asyn
 function PermissionsChip() {
   const [mode, setMode] = useState<RuntimeMode>("approval-required");
   return (
-    <div data-slot="composer-shell">
+    <div data-slot="composer-host">
       <button type="button" data-composer-shortcut="composer.effort composer.mode">
         Model
       </button>
@@ -185,12 +186,12 @@ it("returns focus to the editor when picking the default hides the chip", async 
 function ContextPermissions() {
   const [mode, setMode] = useState<RuntimeMode>("full-access");
   return (
-    <ComposerContextPermissions
-      environmentId={null}
+    <ComposerFooterModeControls
       runtimeMode={mode}
-      supportedRuntimeModes={["approval-required", "full-access"]}
-      instanceId={undefined}
-      cwd={null}
+      runtimeModeOptions={resolveRuntimeModeOptions(
+        ["approval-required", "full-access"],
+        undefined,
+      )}
       onRuntimeModeChange={setMode}
     />
   );

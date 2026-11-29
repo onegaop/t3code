@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 
 import { COMPOSER_MENTION_DRAG_TYPE } from "~/components/chat/composerMentionDrag";
-import { RightPanelSheet } from "~/components/RightPanelSheet";
+import { Sheet, SheetPopup } from "~/components/ui/sheet";
 import { dismissContextMenu } from "~/contextMenuFallback";
+import appCss from "~/index.css?inline";
 import { isMacPlatform } from "~/lib/utils";
 import { act, render } from "../../../test/render";
 import FileBrowserPanel from "./FileBrowserPanel";
@@ -358,17 +359,24 @@ describe("FileBrowserPanel", () => {
   it("Escape in the file search clears it without closing the panel sheet", async () => {
     const onCloseSheet = vi.fn();
     await using _screen = await render(
-      <RightPanelSheet animationDurationMs={0} open onClose={onCloseSheet}>
-        <FileBrowserPanel
-          environmentId={EnvironmentId.make("env-files")}
-          cwd="/repo"
-          projectName="repo"
-          selectedPath={null}
-          selectedPathRevealId={0}
-          onOpenFile={() => {}}
-          workspaceMutationId={null}
-        />
-      </RightPanelSheet>,
+      <Sheet
+        open
+        onOpenChange={(open) => {
+          if (!open) onCloseSheet();
+        }}
+      >
+        <SheetPopup transitionDurationMs={0} side="right" showCloseButton={false} keepMounted>
+          <FileBrowserPanel
+            environmentId={EnvironmentId.make("env-files")}
+            cwd="/repo"
+            projectName="repo"
+            selectedPath={null}
+            selectedPathRevealId={0}
+            onOpenFile={() => {}}
+            workspaceMutationId={null}
+          />
+        </SheetPopup>
+      </Sheet>,
     );
     const search = page.getByRole("searchbox", { name: "Search repo files" });
     await userEvent.fill(search, "read");
@@ -510,17 +518,22 @@ describe("FileBrowserPanel", () => {
       />
     );
     // The tree mounts empty and measures itself before the first listing arrives, as it does for real.
+    // The panel's flex layout sizes the tree, so these load the app stylesheet.
     async function renderRevealedPanel(cwd: string) {
+      const style = document.createElement("style");
+      style.textContent = appCss;
+      document.head.append(style);
       writeExpandedDirectories(`env-files:${cwd}`, ["d01/", "d01/sub/"]);
       directory.ready = false;
       await using stack = new AsyncDisposableStack();
+      stack.defer(() => style.remove());
       const screen = stack.use(await render(renderPanel(cwd), { container: sizedContainer() }));
       directory.entries = roots;
       directory.ready = true;
       await screen.rerender(renderPanel(cwd));
       await vi.waitFor(() => expect(isTreeRowInView("d09/")).toBe(true));
-      stack.move();
-      return screen;
+      const owned = stack.move();
+      return Object.assign(screen, { [Symbol.asyncDispose]: () => owned.disposeAsync() });
     }
 
     it("keeps the revealed folder in view as restored folders above it load", async () => {

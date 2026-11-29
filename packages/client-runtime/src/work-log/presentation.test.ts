@@ -5,6 +5,7 @@ import * as DateTime from "effect/DateTime";
 import { compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
 
 import {
+  formatRunningFor,
   resolveViewedImageAsset,
   resolveWorkEntryToolPresentation,
   summarizeToolGroup,
@@ -231,6 +232,18 @@ describe("resolveWorkEntryToolPresentation", () => {
         toolData: { server: "another-server", tool: "preview_click" },
       }),
     ).toBeNull();
+  });
+});
+
+describe("formatRunningFor", () => {
+  it.each([
+    [0, "for 0s"],
+    [1_900, "for 1s"],
+    [59_999, "for 59s"],
+    [65_400, "for 1m 5s"],
+    [3_720_000, "for 1h 2m 0s"],
+  ])("counts whole seconds while a command runs: %i ms", (elapsedMs, text) => {
+    expect(formatRunningFor(elapsedMs)).toBe(text);
   });
 });
 

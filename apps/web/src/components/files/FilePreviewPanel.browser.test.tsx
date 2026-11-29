@@ -9,7 +9,7 @@ import { AsyncResult } from "effect/reactivity";
 import JSZip from "jszip";
 import { StrictMode, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { cdp, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import appCss from "~/index.css?inline";
 import { isMacPlatform } from "~/lib/utils";
@@ -141,7 +141,6 @@ vi.mock(import("~/browser/openFileInPreview"), async (original) => {
 vi.mock(import("./OfficeFilePreview"), () => ({
   OfficeFilePreview: ({ src }: { src: string }) => <div data-testid="office-preview">{src}</div>,
 }));
-vi.mock(import("./FileBreadcrumbs"), () => ({ FileBreadcrumbs: () => <></> }));
 vi.mock(import("./FileBrowserPanel"), () => ({
   default: ({ onRefreshSelectedFile }: { onRefreshSelectedFile?: () => void }) => (
     <div role="tree">
@@ -174,6 +173,7 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
     readError: null,
     isNotFile: false,
     isFile: true,
+    isBinary: false,
     refresh: state.fileRefresh,
   }),
   getOptimisticProjectFileQueryData: () => state.optimistic,
@@ -198,6 +198,7 @@ import { initializeI18n } from "~/i18n/initializeI18n";
 import { startI18n, whenLocaleReady } from "~/i18n/runtime";
 import { ensureLocalApi } from "~/localApi";
 import FilePreviewPanel from "./FilePreviewPanel";
+import { PanelTabSlotsContext } from "../PanelTabBreadcrumb";
 import BinaryViewer from "./BinaryViewer";
 import NotebookPreview from "./NotebookPreview";
 import OpenXmlOfficeViewer from "./OpenXmlOfficeViewer";
@@ -307,8 +308,14 @@ describe("source file focus", () => {
     using _style = { [Symbol.dispose]: () => style.remove() };
     await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
     const panel = () => (
-      <div {...workspaceAreaProps("panel", 1, "Workspace panel")}>
-        <div data-right-panel-surface-content>{filePreview("server.ts")}</div>
+      <div {...workspaceAreaProps("panel", 1, "Workspace panel")} style={{ width: 900 }}>
+        <PanelTabSlotsContext
+          value={{ breadcrumb: null, actions: null, registerActions: () => () => {} }}
+        >
+          <div data-right-panel-surface-content>
+            {filePreview("src/orchestration-v2/server.ts")}
+          </div>
+        </PanelTabSlotsContext>
       </div>
     );
     const editorHasFocus = () => expect(deepActiveElement()?.matches("[data-content]")).toBe(true);
@@ -318,15 +325,29 @@ describe("source file focus", () => {
     using _focus = { [Symbol.dispose]: focus.dispose };
     expect(focus.focus("panel")).toBe(true);
     state.file = {
-      relativePath: "server.ts",
+      relativePath: "src/orchestration-v2/server.ts",
       contents: "const server = 1;\n",
       byteLength: 18,
       truncated: false,
     };
     await screen.rerender(panel());
     await vi.waitFor(editorHasFocus);
+    await expect.element(screen.getByRole("button", { name: "More file actions" })).toBeVisible();
     await userEvent.keyboard("x");
     await vi.waitFor(() => expect(deepActiveElement()?.textContent).toContain("xconst server"));
+
+    const crumbs = screen.getByRole("navigation", { name: "File path" }).element();
+    const currentCrumb = crumbs.querySelector<HTMLElement>("[aria-current='page']")!;
+    const breadcrumbViewport = crumbs.closest<HTMLElement>("[data-slot='scroll-area-viewport']")!;
+    screen.container.querySelector<HTMLElement>(
+      "[data-right-panel-surface-content]",
+    )!.parentElement!.style.width = "320px";
+    await vi.waitFor(() => {
+      const current = currentCrumb.getBoundingClientRect();
+      const viewport = breadcrumbViewport.getBoundingClientRect();
+      expect(current.left).toBeGreaterThanOrEqual(viewport.left - 1);
+      expect(current.right).toBeLessThanOrEqual(viewport.right + 1);
+    });
 
     (deepActiveElement() as HTMLElement).blur();
     expect(focus.focus("panel", false)).toBe(true);
@@ -443,7 +464,15 @@ describe("source file scroll", () => {
     const scroller = () => document.querySelector<HTMLElement>(".file-preview-virtualizer");
     const scrollTo = async (top: number) => {
       await vi.waitFor(() => expect(scroller()?.scrollHeight).toBeGreaterThan(5000));
+      // The redesign records a file offset from scroll events, which arrive on the next frame.
+      const scrolled =
+        scroller()!.scrollTop === top
+          ? null
+          : new Promise((resolve) =>
+              scroller()!.addEventListener("scroll", resolve, { once: true }),
+            );
       scroller()!.scrollTop = top;
+      await scrolled;
       await vi.waitFor(() => expect(scroller()?.scrollTop).toBe(top));
     };
 
@@ -581,7 +610,6 @@ describe("source file scroll", () => {
   ])(
     "$label",
     async ({
-      label,
       startLine,
       initialScrollLine,
       direction,
@@ -598,8 +626,10 @@ describe("source file scroll", () => {
 
       const lines = Array.from({ length: 400 }, (_, index) => `line ${index + 1} markdown content`);
       const contents = `${lines.join("\n")}\n`;
+      // Its own file per case: the preview restores a file's scroll position across mounts.
+      const relativePath = `notes-${direction}-${startLine}.md`;
       state.file = {
-        relativePath: "notes.md",
+        relativePath,
         contents,
         byteLength: contents.length,
         truncated: false,
@@ -607,8 +637,7 @@ describe("source file scroll", () => {
 
       await using screen = await render(
         <div style={{ width: 560, height: 400, display: "flex", flexDirection: "column" }}>
-          {/* Each case gets its own thread so it does not resume the previous case's scroll. */}
-          {filePreview("notes.md", null, null, { environmentId, threadId: ThreadId.make(label) })}
+          {filePreview(relativePath)}
         </div>,
       );
 
@@ -751,6 +780,18 @@ describe("source file scroll", () => {
 });
 
 describe("rendered Markdown task saves", () => {
+  it("opens Markdown source until a rendered preview is requested", async () => {
+    using _settings = setup();
+    localStorage.removeItem("t3code.renderMarkdown");
+    await using screen = await render(
+      <div className="flex h-150 w-240">{markdownPreview(false)}</div>,
+    );
+    await expect
+      .element(screen.getByRole("button", { name: "Show preview", exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
+    expect(screen.container.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+
   it("renders the whole file of a truncated read, read-only", async () => {
     using _settings = setup();
     state.assetUrl = {
@@ -868,11 +909,14 @@ describe("open file in preview browser", () => {
       truncated: false,
     };
     await using screen = await render(filePreview("page.html"));
-    const button = screen.getByRole("button", { name: "Open file in preview browser" });
+    const openInBrowser = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "More file actions" }));
+      await userEvent.click(page.getByRole("menuitem", { name: "Open file in preview browser" }));
+    };
 
-    await userEvent.click(button);
+    await openInBrowser();
     await vi.waitFor(() => expect(state.openedBrowserUrls).toHaveLength(1));
-    await userEvent.click(button);
+    await openInBrowser();
     await vi.waitFor(() => expect(state.openedBrowserUrls).toHaveLength(2));
 
     expect(state.openedBrowserUrls[1], "the second click reused the first signed URL").not.toBe(
@@ -1012,7 +1056,11 @@ describe("save file", () => {
     using _settings = setup();
     state.file = { relativePath: "notes.txt", contents: "notes", byteLength: 5, truncated: false };
     await using screen = await render(filePreview("notes.txt"));
-    await expect.element(screen.getByRole("button", { name: "Save file" })).toBeVisible();
+    // The redesign keeps Save file in More file actions, beside the large-file Save.
+    await userEvent.click(screen.getByRole("button", { name: "More file actions" }));
+    await expect.element(page.getByRole("menuitem", { name: "Save file" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("menuitem", { name: "Save file" })).not.toBeInTheDocument();
 
     await screen.rerender(documentPreview("mutation-1", "revision-1"));
     await expect.element(screen.getByTestId("office-preview")).toBeVisible();
@@ -1257,6 +1305,8 @@ describe("table preview select all", () => {
           screen.container.querySelector<HTMLButtonElement>('[aria-label="Table"]')!.focus(),
         );
         await userEvent.tab();
+        expect(document.activeElement?.textContent).toBe("1 row");
+        await userEvent.tab();
         expect(document.activeElement).toBe(scroller);
         await userEvent.keyboard(selectAll);
         const tabSelection = window.getSelection()?.toString() ?? "";
@@ -1371,7 +1421,7 @@ describe("Word document preview select all", () => {
         {sized(<OpenXmlOfficeViewer src="/assets/report.docx" name="report.docx" kind="docx" />)}
       </>,
     );
-    await expect.element(screen.getByText("1 page · Fit to width")).toBeVisible();
+    await expect.element(screen.getByText("1 page", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("Quarterly Engineering Brief")).toBeVisible();
 
     await userEvent.click(screen.getByText("Quarterly Engineering Brief"));
@@ -1382,7 +1432,7 @@ describe("Word document preview select all", () => {
     expect(selection).toContain("Quarterly Engineering Brief");
     expect(selection).toContain("Throughput improved after worker migration.");
     expect(selection).not.toContain("Transcript text from the chat thread.");
-    expect(selection).not.toContain("Fit to width");
+    expect(selection).not.toContain("1 page");
   });
 });
 
@@ -1449,6 +1499,47 @@ describe("rendered Markdown relative images", () => {
     expect(state.assetResources).toContainEqual(
       expect.objectContaining({ _tag: "media-file", path: expectedPath }),
     );
+  });
+});
+
+describe("file breadcrumb reveal", () => {
+  it("reveals the current breadcrumb without scrolling an ancestor strip", async () => {
+    using _settings = setup();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _style = { [Symbol.dispose]: () => style.remove() };
+    state.file = {
+      relativePath: "apps/web/src/components/files/deeply/nested/SurfaceHost.tsx",
+      contents: "export const ok = true;\n",
+      byteLength: 24,
+      truncated: false,
+    };
+    await using screen = await render(
+      <div data-ancestor-strip="" style={{ width: 400, overflowX: "auto", display: "flex" }}>
+        <div style={{ width: 700, flexShrink: 0 }} />
+        <div style={{ width: 320, flexShrink: 0 }}>
+          <PanelTabSlotsContext
+            value={{ breadcrumb: null, actions: null, registerActions: () => () => {} }}
+          >
+            <div data-right-panel-surface-content>
+              {filePreview("apps/web/src/components/files/deeply/nested/SurfaceHost.tsx")}
+            </div>
+          </PanelTabSlotsContext>
+        </div>
+      </div>,
+    );
+    const ancestor = screen.container.querySelector<HTMLElement>("[data-ancestor-strip]")!;
+    const crumbs = screen.getByRole("navigation", { name: "File path" }).element();
+    const currentCrumb = crumbs.querySelector<HTMLElement>("[aria-current='page']")!;
+    const breadcrumbViewport = crumbs.closest<HTMLElement>("[data-slot='scroll-area-viewport']")!;
+    await vi.waitFor(() => {
+      const current = currentCrumb.getBoundingClientRect();
+      const viewport = breadcrumbViewport.getBoundingClientRect();
+      expect(current.left).toBeGreaterThanOrEqual(viewport.left - 1);
+      expect(current.right).toBeLessThanOrEqual(viewport.right + 1);
+    });
+    expect(ancestor.scrollLeft).toBe(0);
   });
 });
 
@@ -2058,8 +2149,9 @@ it("highlights Jupyter kernel languages while keeping labels and raw cells plain
     const cells = (["code", "raw"] as const).map((kind) => ({ kind, source, outputs: [] }));
     const notebook = { type: "notebook" as const, language, cells };
     await using screen = await render(<NotebookPreview notebook={notebook} />);
-    expect(screen.getByRole("status").first().element().textContent).toContain(`· ${language}`);
-    expect(screen.container.querySelector("section > div")?.textContent).toBe(`${language} · 1`);
+    // The redesign shows the language in the status and cell header tooltips.
+    expect(screen.getByRole("status").first().element().textContent).toBe("2 cells");
+    expect(screen.container.querySelector("section > div")?.textContent).toBe("Cell 1");
     await vi.waitFor(() => {
       const [code, raw] = [...screen.container.querySelectorAll("diffs-container")].map((el) => {
         const spans = el.shadowRoot?.querySelectorAll("[data-line] span") ?? [];

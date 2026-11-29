@@ -260,7 +260,10 @@ it("can show test files again from the narrow Code tab empty state", async () =>
   const container = document.createElement("div");
   container.className = "h-[700px] w-[429px]";
   await using screen = await render(tab(0), { container });
-  await screen.getByRole("button", { name: "Hide test files", exact: true }).click();
+  // A narrow tab folds the test file filter into the overflow menu.
+  await screen.getByRole("button", { name: "More diff actions" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Hide test files" }).click();
+  await userEvent.keyboard("{Escape}");
 
   await expect.element(screen.getByText("1 test file hidden", { exact: true })).toBeVisible();
   await screen.getByRole("button", { name: "Show test files", exact: true }).click();
@@ -348,11 +351,15 @@ async function expectFileHeaderShown(
   container: HTMLElement,
   path: string,
 ) {
-  const header = screen.getByText(path, { exact: true }).first();
-  await expect.element(header).toBeInTheDocument();
+  await expect.element(screen.getByText(path, { exact: true }).first()).toBeInTheDocument();
   await vi.waitFor(() => {
+    const header = screen
+      .getByText(path, { exact: true })
+      .elements()
+      .find((element) => element.checkVisibility());
+    if (!header) throw new Error(`No visible file header for ${path}`);
     const bounds = container.querySelector(".diff-render-surface")!.getBoundingClientRect();
-    const { top, bottom } = header.element().getBoundingClientRect();
+    const { top, bottom } = header.getBoundingClientRect();
     expect(top).toBeGreaterThanOrEqual(bounds.top);
     expect(bottom).toBeLessThanOrEqual(bounds.bottom);
   });
@@ -375,10 +382,10 @@ it("pages forward to a file asked for that is not loaded yet, then scrolls to it
       __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
     },
   };
+  window.localStorage.setItem("t3code.diffHideTestFiles", "true");
   const container = pagedContainer();
   await using screen = await render(tab(0), { container });
-  await expect.element(screen.getByText("early-0.ts", { exact: true }).first()).toBeVisible();
-  await screen.getByRole("button", { name: "Hide test files" }).click();
+  await expectFileHeaderShown(screen, container, "early-0.ts");
 
   const url = `${detail.url}/files#diff-${bytesToHex(sha256(new TextEncoder().encode("late.test.ts")))}R4-R5`;
   const settled = vi.fn();
@@ -457,9 +464,15 @@ it("keeps an unfinished inline comment when a background refresh changes another
   const container = document.createElement("div");
   container.className = "flex h-[700px] w-[900px]";
   await using screen = await render(reviewTab(0), { container });
-  const header = screen.getByText("early-0.ts", { exact: true }).first();
-  await expect.element(header).toBeVisible();
-  const root = header.element().getRootNode() as ShadowRoot;
+  const header = await vi.waitFor(() => {
+    const shown = screen
+      .getByText("early-0.ts", { exact: true })
+      .elements()
+      .find((element) => element.checkVisibility());
+    if (!shown) throw new Error("No visible file header for early-0.ts");
+    return shown;
+  });
+  const root = header.getRootNode() as ShadowRoot;
   await userEvent.click(root.querySelector<HTMLElement>('[data-column-number="1"]')!);
   const input = () => screen.getByRole("textbox", { name: "Comment on lines early-0.ts:1" });
   await input().fill("Unsent review note");
@@ -495,9 +508,16 @@ it("keeps a source file expanded when a background refresh changes another file"
   await using screen = await render(backgroundTab(0), { container });
   await expect.element(screen.getByText("3 files", { exact: true })).toBeVisible();
   const diffToggle = async (path: string) => {
-    const header = screen.getByText(path, { exact: true }).first();
-    await expect.element(header).toBeVisible();
-    const { host } = header.element().getRootNode() as ShadowRoot;
+    // The redesign's header also carries a narrow-width basename; take the diff's own title.
+    const header = await vi.waitFor(() => {
+      const inDiff = screen
+        .getByText(path, { exact: true })
+        .elements()
+        .find((element) => element.getRootNode() instanceof ShadowRoot);
+      if (!inDiff) throw new Error(`No diff header for ${path}`);
+      return inDiff;
+    });
+    const { host } = header.getRootNode() as ShadowRoot;
     return page.elementLocator(host).getByRole("button", { name: /^(Expand|Collapse) diff$/ });
   };
   const toggle = await diffToggle("early-0.ts");
@@ -548,7 +568,12 @@ async function renderShortPages(stack: AsyncDisposableStack) {
     const scroller = container.querySelector(".diff-render-surface")!;
     const header = await vi.waitFor(() => {
       scroller.scrollTop = scroller.scrollHeight;
-      return screen.getByText(path, { exact: true }).element();
+      const visible = screen
+        .getByText(path, { exact: true })
+        .elements()
+        .find((element) => element.checkVisibility());
+      if (!visible) throw new Error(`No visible file header for ${path}`);
+      return visible;
     });
     const { host } = header.getRootNode() as ShadowRoot;
     return page.elementLocator(host).getByRole("button", { name: /^(Expand|Collapse) diff$/ });
@@ -560,7 +585,7 @@ async function renderShortPages(stack: AsyncDisposableStack) {
 it("keeps a later test file folded by hand through a refresh and bulk toggles while hidden", async () => {
   await using stack = new AsyncDisposableStack();
   const { screen, loadNextPage, diffToggle, filter } = await renderShortPages(stack);
-  await expect.element(screen.getByText("4 files", { exact: true })).toBeVisible();
+  // With viewed marks on, the strip shows the viewed count alone.
   await expect.element(screen.getByText("1 / 4", { exact: true })).toBeVisible();
   await loadNextPage();
   await expect.element(screen.getByText("1 / 4", { exact: true })).toBeVisible();
@@ -578,7 +603,7 @@ it("keeps a later test file folded by hand through a refresh and bulk toggles wh
   await loadNextPage();
   await filter.click();
 
-  await expect.element(screen.getByText("4 files", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("1 / 4", { exact: true })).toBeVisible();
   await expect.element(await diffToggle("late.test.ts")).toHaveAttribute("aria-expanded", "false");
 });
 
@@ -651,14 +676,13 @@ it("answers a commit's diff link only once that commit's diff is shown", async (
     />
   );
   await using screen = await render(scoped(null), { container });
-  await expect.element(screen.getByText("70 files", { exact: true })).toBeVisible();
+  // With viewed marks on, the strip shows the viewed count alone.
   await expect.element(screen.getByText("2 / 70", { exact: true })).toBeVisible();
 
   // The panel selects the link's commit after this tab has already seen the link.
   await screen.rerender(scoped(null, url));
   expect(settled).not.toHaveBeenCalled();
   await screen.rerender(scoped(oid, url));
-  await expect.element(screen.getByText("41 files", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("1+ / 41", { exact: true })).toBeVisible();
   await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(url));
 });
@@ -723,7 +747,7 @@ it("hides a resolved conversation behind avatars on its line until they are clic
   );
   await using screen = await render(withThread(true), { container });
   const marker = screen.getByRole("button", { name: "Resolved conversation", exact: true });
-  const card = (state: string) => screen.getByRole("button", { name: `${state} · 1 comment` });
+  const card = (state: string) => screen.getByRole("button", { name: `${state}, 1 comment` });
   const reply = () => screen.getByRole("textbox", { name: "Reply to this conversation" });
 
   await expect.element(marker).toHaveAttribute("aria-expanded", "false");
@@ -732,7 +756,8 @@ it("hides a resolved conversation behind avatars on its line until they are clic
   await marker.click();
   await expect.element(marker).toHaveAttribute("aria-expanded", "true");
   await expect.element(card("Resolved")).toHaveAttribute("aria-expanded", "true");
-  await screen.getByRole("button", { name: "Reply", exact: true }).click();
+  // The redesigned card keeps a reply field open instead of a Reply button.
+  await reply().click();
   await reply().fill("Unsent");
 
   // Hidden conversations stay mounted, so the unsent reply is still there.
@@ -807,7 +832,7 @@ it("keeps an unsent reply when the appearance switches between light and dark", 
     { container },
   );
   const reply = () => screen.getByRole("textbox", { name: "Reply to this conversation" });
-  await screen.getByRole("button", { name: "Reply", exact: true }).click();
+  await reply().click();
   await reply().fill("Unsent");
 
   setAppearanceMode("light");

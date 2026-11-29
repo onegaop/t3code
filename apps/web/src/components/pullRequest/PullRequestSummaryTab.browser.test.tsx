@@ -3,7 +3,12 @@ import {
   SourceControlProviderKind,
   type ClientSettings,
 } from "@t3tools/contracts";
-import { EnvironmentId, ProjectId, type PullRequestDetailView } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  type PullRequestDetailView,
+  type PullRequestReviewThread,
+} from "@t3tools/contracts";
 import { createRef } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -60,7 +65,7 @@ function setup() {
 
 import "~/index.css";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { act, render as renderUi } from "../../../test/render";
+import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { PullRequestCommentForm, type PullRequestQuoteRequest } from "./PullRequestCommentForm";
 import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 
@@ -149,6 +154,79 @@ async function render(value = detail) {
   });
 }
 
+it("updates comment ages without another panel render", async () => {
+  using _timers = fakeTimers({ now: new Date("2026-09-01T00:05:00Z") });
+  await using screen = await render({
+    ...detail,
+    commentCount: 1,
+    comments: [
+      {
+        id: "comment",
+        kind: "issue-comment",
+        author: detail.author,
+        body: "Review comment",
+        createdAt: detail.createdAt,
+        url: null,
+        path: null,
+        reviewState: null,
+      },
+    ],
+  });
+  const time = screen.container.querySelector("time")!;
+  expect(time.textContent).toBe("5m ago");
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(time.textContent).toBe("6m ago");
+});
+
+it("grows a collapsed description into the room a sparse summary leaves", async () => {
+  const sparse = {
+    ...detail,
+    body: Array.from({ length: 40 }, (_, index) => `Description paragraph ${index + 1}.`).join(
+      "\n\n",
+    ),
+  };
+  const sized = (value: PullRequestDetailView) => <div style={{ height: 600 }}>{tab(value)}</div>;
+  await using screen = await renderUi(sized(sparse));
+  const clip = () =>
+    screen.container.querySelector<HTMLElement>("[data-pr-description] [data-comment-clip]")!;
+  const scroller = screen.container.querySelector<HTMLElement>(
+    "[data-pull-request-summary-scroll]",
+  )!;
+  await expect
+    .element(screen.getByRole("button", { name: "Read more", exact: true }))
+    .toBeVisible();
+  await vi.waitFor(() => expect(clip().getBoundingClientRect().height).toBeGreaterThan(300));
+  expect(scroller.scrollHeight).toBeLessThanOrEqual(scroller.clientHeight);
+  await userEvent.click(screen.getByRole("button", { name: "Read more", exact: true }));
+  await expect
+    .element(screen.getByText("Description paragraph 40.", { exact: true }))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Show less", exact: true }));
+  await expect
+    .element(screen.getByRole("button", { name: "Read more", exact: true }))
+    .toBeVisible();
+  await screen.rerender(
+    sized({
+      ...sparse,
+      commentCount: 12,
+      comments: Array.from({ length: 12 }, (_, index) => ({
+        id: `comment-${index}`,
+        kind: "issue-comment",
+        author: detail.author,
+        body: `Conversation entry ${index + 1}`,
+        createdAt: detail.createdAt,
+        url: null,
+        path: null,
+        reviewState: null,
+      })),
+    }),
+  );
+  await vi.waitFor(() => expect(clip().getBoundingClientRect().height).toBe(64));
+  await expect
+    .element(screen.getByRole("button", { name: "Read more", exact: true }))
+    .toBeVisible();
+});
+
 it("keeps an unsaved description when collapsed and reopened, and after a failed save", async () => {
   setup();
   state.update.mockResolvedValue({ _tag: "Failure", cause: new Error("offline") });
@@ -176,9 +254,14 @@ it("ticks a description checkbox placed after an attachment and edits from the t
   state.update.mockReturnValueOnce(new Promise((resolve) => (finishSave = resolve)));
   const body = "Intro\n\nhttps://example.com/shot.png\n\n## Test plan\n- [ ] First\n- [ ] Second";
   const ticked = body.replace("- [ ] Second", "- [x] Second");
-  await using screen = await render({ ...detail, body, observedAt: 1 });
+  await using screen = await renderUi(
+    <div style={{ height: 1000 }}>{tab({ ...detail, body, observedAt: 1 })}</div>,
+  );
   const boxes = () => screen.container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
   expect([...boxes()].map((box) => box.disabled)).toEqual([false, false]);
+  // A collapsed description clips the list that follows the attachment.
+  const readMore = screen.getByRole("button", { name: "Read more" });
+  if (readMore.query()) await userEvent.click(readMore);
 
   await userEvent.click(boxes()[1]!);
   expect(state.update).toHaveBeenCalledWith({
@@ -243,11 +326,12 @@ it("keeps an unsent reply when a resolved conversation is collapsed and reopened
       },
     ],
   });
-  const status = screen.getByRole("button", { name: "Resolved" });
+  const status = screen.getByRole("button", { name: /^Resolved thread on src\/a\.ts:3/ });
+  const reply = () => screen.getByRole("textbox", { name: "Reply to this conversation" });
 
-  await userEvent.click(status);
-  await userEvent.click(screen.getByRole("button", { name: "Reply" }));
-  await userEvent.type(screen.getByLabelText("Reply to this conversation"), "Unsent reply");
+  await status.click();
+  await reply().click();
+  await reply().fill("Unsent reply");
   await userEvent.click(status);
   await expect.element(screen.getByLabelText("Reply to this conversation")).not.toBeVisible();
   await userEvent.click(status);
@@ -327,6 +411,142 @@ it("shows a comment's exact time in the chosen 24-hour clock", async () => {
   );
 });
 
+function openThread(id: string, bot = false): PullRequestReviewThread {
+  return {
+    id,
+    path: `src/${id}.ts`,
+    line: 1,
+    side: "right",
+    isResolved: false,
+    isOutdated: false,
+    comments: [
+      {
+        id: `${id}-comment`,
+        author: { ...detail.author!, isBot: bot },
+        body: `Finding ${id}`,
+        createdAt: detail.createdAt,
+        url: null,
+      },
+    ],
+  };
+}
+
+it.each(["review", "issue-comment", "resolved-reply"] as const)(
+  "reveals a linked %s in the summary conversation",
+  async (kind) => {
+    setup();
+    const url = `${detail.url}#${kind === "review" ? "pullrequestreview-123" : kind === "issue-comment" ? "issuecomment-123" : "discussion_r123"}`;
+    const linkedDetail: PullRequestDetailView = {
+      ...detail,
+      comments:
+        kind === "resolved-reply"
+          ? []
+          : [
+              {
+                id: "linked",
+                kind,
+                author: detail.author,
+                body: "Linked reply",
+                createdAt: "2026-10-01T00:00:00Z",
+                url,
+                path: null,
+                reviewState: kind === "review" ? "CHANGES_REQUESTED" : null,
+              },
+            ],
+      reviewThreads:
+        kind !== "resolved-reply"
+          ? []
+          : [
+              {
+                id: "thread",
+                path: "src/test.ts",
+                line: 5,
+                side: "right",
+                isResolved: true,
+                isOutdated: false,
+                comments: [
+                  {
+                    id: "root",
+                    author: detail.author,
+                    body: "Root comment",
+                    createdAt: "2026-10-01T00:00:00Z",
+                    url: `${detail.url}#discussion_r122`,
+                  },
+                  {
+                    id: "reply",
+                    author: detail.author,
+                    body: "Linked reply",
+                    createdAt: "2026-10-01T00:01:00Z",
+                    url,
+                  },
+                ],
+              },
+            ],
+    };
+    const settled = vi.fn();
+    await using screen = await renderUi(
+      <div style={{ height: 600 }}>
+        <PullRequestSummaryTab
+          scrollerRef={() => {}}
+          detail={linkedDetail}
+          observedAt={linkedDetail.observedAt}
+          environmentId={EnvironmentId.make("environment")}
+          reference={detail}
+          threadRef={null}
+          activityPending={false}
+          activityError={null}
+          onRefresh={() => {}}
+          revealUrl={url}
+          onRevealSettled={settled}
+        />
+      </div>,
+    );
+    await expect.element(screen.getByText("Linked reply", { exact: true })).toBeVisible();
+    await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(url));
+    await screen.rerender(
+      <div style={{ height: 600 }}>
+        <PullRequestSummaryTab
+          scrollerRef={() => {}}
+          detail={linkedDetail}
+          observedAt={linkedDetail.observedAt}
+          environmentId={EnvironmentId.make("environment")}
+          reference={detail}
+          threadRef={null}
+          activityPending={false}
+          activityError={null}
+          onRefresh={() => {}}
+          onRevealSettled={settled}
+        />
+      </div>,
+    );
+    await expect.element(screen.getByText("Linked reply", { exact: true })).toBeVisible();
+  },
+);
+
+it("adds promoted review conversations to chat without requiring review permissions", async () => {
+  setup();
+  localStorage.removeItem("t3code:pull-request-comment-filter:v1");
+  const thread = openThread("finding");
+  const onAddToChat = vi.fn();
+  const value = { ...detail, reviewThreads: [thread] };
+  await using screen = await renderUi(
+    <PullRequestSummaryTab
+      scrollerRef={() => {}}
+      environmentId={EnvironmentId.make("environment")}
+      threadRef={null}
+      reference={value}
+      detail={value}
+      observedAt={value.observedAt}
+      activityPending={false}
+      activityError={null}
+      onRefresh={() => {}}
+      onAddToChat={onAddToChat}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Add to chat", exact: true }));
+  expect(onAddToChat).toHaveBeenCalledWith({ kind: "thread", thread });
+});
+
 it("keeps the chosen comment order when the right panel remounts the tab", async () => {
   setup();
   const comment = (id: string, createdAt: string) => ({
@@ -360,8 +580,23 @@ it("keeps the chosen comment order when the right panel remounts the tab", async
 
 it("comes back at the scroll position it left when the right panel remounts the tab", async () => {
   setup();
-  const body = Array.from({ length: 80 }, (_, index) => `Paragraph ${index}`).join("\n\n");
-  const value = { ...detail, body, url: "https://github.com/owner/repo/pull/2" };
+  const body = Array.from({ length: 6 }, (_, index) => `Paragraph ${index}`).join("\n\n");
+  const comments = Array.from({ length: 10 }, (_, index) => ({
+    id: `comment-${index}`,
+    kind: "issue-comment" as const,
+    body,
+    author: detail.author,
+    createdAt: `2026-09-01T00:${String(index).padStart(2, "0")}:00Z`,
+    url: null,
+    path: null,
+    reviewState: null,
+  }));
+  const value = {
+    ...detail,
+    comments,
+    commentCount: comments.length,
+    url: "https://github.com/owner/repo/pull/2",
+  };
   const mount = async (shown = value) => {
     const container = document.createElement("div");
     container.className = "flex h-[300px]";
@@ -376,7 +611,7 @@ it("comes back at the scroll position it left when the right panel remounts the 
     await act(async () => screen.scroller.dispatchEvent(new Event("scroll")));
   }
   // The tab can come back before the content that reached that position has loaded.
-  await using screen = await mount({ ...value, body: "Paragraph 0" });
+  await using screen = await mount({ ...value, comments: [], commentCount: 0 });
   await screen.rerender(tab(value));
   await vi.waitFor(() => expect(screen.scroller.scrollTop).toBe(500));
   await screen.unmount();
@@ -397,6 +632,8 @@ it("scrolls from the keyboard after a click inside it", async () => {
     { container },
   );
   const scroller = container.querySelector<HTMLElement>("[data-pull-request-summary-scroll]")!;
+  // The description starts collapsed; read all of it so the summary has something to scroll.
+  await userEvent.click(screen.getByRole("button", { name: "Read more" }));
   await userEvent.click(screen.getByText("Paragraph 0", { exact: true }));
   await userEvent.keyboard("{PageDown}");
   await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0));
@@ -404,6 +641,7 @@ it("scrolls from the keyboard after a click inside it", async () => {
 
 it("adds a quote that arrives as posting settles along with the ones queued before it", async () => {
   setup();
+  const textareaRef = createRef<HTMLTextAreaElement>();
   const form = (actionPending: boolean, quoteRequest: PullRequestQuoteRequest) => (
     <PullRequestCommentForm
       environmentId={EnvironmentId.make("environment")}
@@ -411,7 +649,7 @@ it("adds a quote that arrives as posting settles along with the ones queued befo
       reference={detail}
       detail={detail}
       actionPending={actionPending}
-      textareaRef={createRef()}
+      textareaRef={textareaRef}
       quoteRequest={quoteRequest}
       onCommentAction={vi.fn()}
       onCommented={vi.fn()}

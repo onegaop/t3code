@@ -1,12 +1,21 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@t3tools/contracts";
-import { MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
+/** Comment and review drafts stay separate across verdict switches and dock dismissal. */
+import type {
+  EnvironmentId,
+  PullRequestDetailView,
+  PullRequestRef,
+  PullRequestReviewVerdict,
+} from "@t3tools/contracts";
+import { MessageSquareTextIcon } from "lucide-react";
 import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
 
-import { Button } from "../ui/button";
-import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
+import { PopoverTitle } from "../ui/popover";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import {
+  WorkItemComposerClose,
+  WorkItemComposerPopover,
+} from "../workItem/WorkItemComposerPopover";
 import { PullRequestCommentForm, type PullRequestQuoteRequest } from "./PullRequestCommentForm";
 import { PullRequestReviewForm } from "./PullRequestReviewForm";
 import {
@@ -47,13 +56,15 @@ export function PullRequestComposer({
 }) {
   const gt = useGT();
   const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
-  const [open, setOpen] = useState(false);
+  // "review" is open from a review request, which offers the review over a plain comment.
+  const [popover, setPopover] = useState<"closed" | "open" | "review">("closed");
+  const open = popover !== "closed";
+  const reviewRequested = popover === "review";
   const [reviewPending, setReviewPending] = useState(false);
-  const [requestedMode, setRequestedMode] = useState<"comment" | "review">("comment");
+  const [requestedMode, setRequestedMode] = useState<PullRequestReviewVerdict>("comment");
   const commentRef = useRef<HTMLTextAreaElement>(null);
   const reviewRef = useRef<HTMLTextAreaElement>(null);
   const pendingComments = usePendingReviewComments(reference);
-  const clearComments = usePullRequestReviewStore((store) => store.clear);
   // Unsent summaries outlive the popover; select a boolean to avoid per-keystroke renders.
   const reviewKey = pullRequestReviewKey(reference);
   const summaryStarted = usePullRequestReviewStore(
@@ -63,14 +74,15 @@ export function PullRequestComposer({
   const [answeredOpenRequest, setAnsweredOpenRequest] = useState(openReviewRequest);
   if (openReviewRequest !== answeredOpenRequest) {
     setAnsweredOpenRequest(openReviewRequest);
-    setRequestedMode("review");
-    setOpen(true);
+    setPopover("review");
   }
   const [answeredQuoteRequest, setAnsweredQuoteRequest] = useState(quoteRequest);
+  const [quotePending, setQuotePending] = useState(false);
   if (quoteRequest !== answeredQuoteRequest) {
     setAnsweredQuoteRequest(quoteRequest);
     setRequestedMode("comment");
-    setOpen(true);
+    setQuotePending(true);
+    setPopover("open");
   }
 
   const canComment = detail.capabilities.comment && detail.viewerPermissions.comment;
@@ -79,158 +91,174 @@ export function PullRequestComposer({
   );
   if (!canComment && verdicts.length === 0) return null;
 
-  const mode = canComment ? (verdicts.length === 0 ? "comment" : requestedMode) : "review";
+  // Comment is offered wherever a plain remark or a commented review can be sent.
+  const modes = (["comment", "approve", "request-changes"] as const).filter((mode) =>
+    mode === "comment"
+      ? (!reviewRequested && canComment) || verdicts.includes("comment")
+      : verdicts.includes(mode),
+  );
+  const mode = modes.includes(requestedMode) ? requestedMode : (modes[0] ?? "comment");
+  // A review is what is sent when line comments or a summary have been started.
+  const sendsReview =
+    mode !== "comment" ||
+    !canComment ||
+    (verdicts.includes("comment") && ((reviewStarted && !quotePending) || reviewRequested));
+
+  const close = <WorkItemComposerClose />;
+  const modePicker =
+    modes.length > 1 ? (
+      <ToggleGroup
+        aria-label={gt("Composer mode")}
+        variant="segmented"
+        value={[mode]}
+        onValueChange={(next) => {
+          const value = modes.find((candidate) => candidate === next[0]);
+          if (value) {
+            setRequestedMode(value);
+            setQuotePending(false);
+          }
+        }}
+      >
+        {modes.map((value) => (
+          <Toggle key={value} value={value}>
+            {value === "comment"
+              ? gt("Comment", { $context: "review verdict" })
+              : value === "approve"
+                ? gt("Approve", { $context: "review verdict" })
+                : gt("Request changes")}
+          </Toggle>
+        ))}
+      </ToggleGroup>
+    ) : null;
 
   return (
-    <Popover
+    <WorkItemComposerPopover
       open={open}
       onOpenChange={(next) => {
-        if (next) setRequestedMode(reviewStarted ? "review" : "comment");
-        setOpen(next);
+        // The last mode is kept: line comments waiting already turn Comment into the review.
+        setPopover((current) => (!next ? "closed" : current === "closed" ? "open" : current));
       }}
-    >
-      <PopoverTrigger
-        render={<Button size="icon" variant="glass" />}
-        aria-label={
-          pendingComments.length > 0
+      triggerLabel={
+        pendingComments.length > 0
+          ? gt(
+              "{count, plural, one {Review {term, select, mr {merge request} cr {change request} other {pull request}}, {count} comment pending} other {Review {term, select, mr {merge request} cr {change request} other {pull request}}, {count} comments pending}}",
+              { count: pendingComments.length, term },
+            )
+          : reviewStarted || !canComment
             ? gt(
-                "{count, plural, one {Review {term, select, mr {merge request} cr {change request} other {pull request}}, {count} comment pending} other {Review {term, select, mr {merge request} cr {change request} other {pull request}}, {count} comments pending}}",
-                { count: pendingComments.length, term },
+                "Review {term, select, mr {merge request} cr {change request} other {pull request}}",
+                { term },
               )
-            : reviewStarted || !canComment
-              ? gt(
-                  "Review {term, select, mr {merge request} cr {change request} other {pull request}}",
-                  { term },
-                )
-              : gt(
-                  "Comment on {term, select, mr {merge request} cr {change request} other {pull request}}",
-                  { term },
-                )
-        }
-      >
-        <MessageSquareIcon className="size-4" />
-        {pendingComments.length > 0 ? (
+            : gt(
+                "Comment on {term, select, mr {merge request} cr {change request} other {pull request}}",
+                { term },
+              )
+      }
+      badge={
+        pendingComments.length > 0 ? (
           <span
             aria-hidden
-            className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
+            className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info/15 px-1 text-micro tabular-nums text-info-foreground"
           >
             {pendingComments.length}
           </span>
-        ) : null}
-      </PopoverTrigger>
-      <PopoverPopup
-        keepMounted
-        side="top"
-        align="end"
-        sideOffset={8}
-        width="lg"
-        initialFocus={mode === "review" ? reviewRef : commentRef}
-        aria-label={gt(
-          "{term, select, mr {Merge request} cr {Change request} other {Pull request}} composer",
-          { term },
-        )}
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          {canComment && verdicts.length > 0 ? (
-            <ToggleGroup
-              aria-label={gt("Composer mode")}
-              variant="segmented"
-              value={[mode]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (value === "comment" || value === "review") setRequestedMode(value);
-              }}
-            >
-              <Toggle value="comment">
-                <T context="noun, composer mode">Comment</T>
-              </Toggle>
-              <Toggle value="review">
-                {pendingComments.length > 0
-                  ? gt("Review ({count})", { count: pendingComments.length })
-                  : gt("Review", { $context: "noun, composer mode" })}
-              </Toggle>
-            </ToggleGroup>
-          ) : (
-            <PopoverTitle>
-              {mode === "review"
-                ? gt(
-                    "Review {term, select, mr {merge request} cr {change request} other {pull request}}",
-                    { term },
-                  )
-                : gt(
-                    "Comment on {term, select, mr {merge request} cr {change request} other {pull request}}",
-                    { term },
-                  )}
-            </PopoverTitle>
-          )}
-          <div className="flex items-center gap-1">
-            {mode === "review" && pendingComments.length > 0 ? (
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={gt("Discard pending line comments")}
-                title={gt("Discard pending line comments")}
-                disabled={reviewPending}
-                onClick={() => clearComments(reviewKey)}
-              >
-                <Trash2Icon className="size-3.5" />
-              </Button>
-            ) : null}
-            <PopoverClose
-              render={<Button size="icon-xs" variant="ghost" />}
-              aria-label={gt("Close composer")}
-            >
-              <XIcon className="size-3.5" />
-            </PopoverClose>
+        ) : null
+      }
+      initialFocus={sendsReview ? reviewRef : commentRef}
+      popupLabel={gt(
+        "{term, select, mr {Merge request} cr {Change request} other {Pull request}} composer",
+        { term },
+      )}
+      header={
+        // With line comments waiting, the review header takes the title row and the verdicts
+        // sit under it; otherwise the verdicts, or the plain title, share the row with close.
+        pendingComments.length > 0 ? (
+          <>
+            <div className="mb-2 flex items-center gap-2 text-body">
+              <MessageSquareTextIcon aria-hidden className="size-4 text-muted-foreground" />
+              <PopoverTitle>
+                <T>Your review</T>
+              </PopoverTitle>
+              <span className="min-w-0 flex-1 truncate text-meta text-muted-foreground">
+                {gt(
+                  "{count, plural, one {{count} pending comment} other {{count} pending comments}}",
+                  { count: pendingComments.length },
+                )}
+              </span>
+              {close}
+            </div>
+            {modePicker ? <div className="mb-3">{modePicker}</div> : null}
+          </>
+        ) : (
+          <div className="mb-3 flex items-center justify-between gap-2">
+            {modePicker ?? (
+              <PopoverTitle>
+                {sendsReview
+                  ? gt(
+                      "Review {term, select, mr {merge request} cr {change request} other {pull request}}",
+                      { term },
+                    )
+                  : gt(
+                      "Comment on {term, select, mr {merge request} cr {change request} other {pull request}}",
+                      { term },
+                    )}
+              </PopoverTitle>
+            )}
+            {close}
           </div>
+        )
+      }
+    >
+      {/* Keep forms mounted to preserve drafts and submit guards across dismissal. */}
+      {verdicts.length > 0 ? (
+        <div hidden={!sendsReview}>
+          <PullRequestReviewForm
+            active={open && sendsReview}
+            environmentId={environmentId}
+            reference={reference}
+            headSha={shownHeadSha}
+            completionScope={pullRequestCompletionScope(detail, environmentId, reference)}
+            verdict={mode}
+            term={term}
+            requestChangesSummaryRequired={sourceControlClients
+              .get(detail.provider)
+              .reviewSummaryRequired("request-changes")}
+            textareaRef={reviewRef}
+            pending={reviewPending}
+            onPendingChange={setReviewPending}
+            onSubmitted={() => {
+              setPopover("closed");
+              onReviewSubmitted();
+            }}
+            // A refusal usually means new commits, so show what the host has now.
+            onRefused={onReviewSubmitted}
+          />
         </div>
-        {/* Keep forms mounted to preserve drafts and submit guards across dismissal. */}
-        {verdicts.length > 0 ? (
-          <div hidden={mode !== "review"}>
-            <PullRequestReviewForm
-              active={open && mode === "review"}
-              environmentId={environmentId}
-              reference={reference}
-              headSha={shownHeadSha}
-              completionScope={pullRequestCompletionScope(detail, environmentId, reference)}
-              term={term}
-              verdicts={verdicts}
-              requestChangesSummaryRequired={sourceControlClients
-                .get(detail.provider)
-                .reviewSummaryRequired("request-changes")}
-              textareaRef={reviewRef}
-              pending={reviewPending}
-              onPendingChange={setReviewPending}
-              onSubmitted={() => {
-                setOpen(false);
-                onReviewSubmitted();
-              }}
-              // A refusal usually means new commits, so show what the host has now.
-              onRefused={onReviewSubmitted}
-            />
-          </div>
-        ) : null}
-        {canComment ? (
-          <div hidden={mode !== "comment"}>
-            <PullRequestCommentForm
-              active={open && mode === "comment"}
-              environmentId={environmentId}
-              reference={reference}
-              detail={detail}
-              actionPending={actionPending}
-              textareaRef={commentRef}
-              quoteRequest={quoteRequest}
-              onCommentAction={onCommentAction}
-              onCommented={onCommented}
-              onClose={() => setOpen(false)}
-              onQuoted={() => {
-                setRequestedMode("comment");
-                setOpen(true);
-              }}
-            />
-          </div>
-        ) : null}
-      </PopoverPopup>
-    </Popover>
+      ) : null}
+      {canComment ? (
+        <div hidden={sendsReview}>
+          <PullRequestCommentForm
+            active={open && mode === "comment"}
+            environmentId={environmentId}
+            reference={reference}
+            detail={detail}
+            actionPending={actionPending}
+            textareaRef={commentRef}
+            quoteRequest={quoteRequest}
+            onCommentAction={onCommentAction}
+            onCommented={onCommented}
+            onClose={() => {
+              setQuotePending(false);
+              setPopover("closed");
+            }}
+            onQuoted={() => {
+              setRequestedMode("comment");
+              setQuotePending(true);
+              setPopover("open");
+            }}
+          />
+        </div>
+      ) : null}
+    </WorkItemComposerPopover>
   );
 }

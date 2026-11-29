@@ -1,6 +1,6 @@
 import type { EnvironmentId, UnifiedSettings } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
-import { PlusIcon } from "lucide-react";
+import { GaugeIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
@@ -14,9 +14,10 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AddUsageLimitSourceDialog } from "./AddUsageLimitSourceDialog";
 import { useSearchableSetting } from "./settingsSearch";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmptyState, SettingsRow, SettingsSection } from "./settingsLayout";
 
 const CLI_PROXY_NAME = "CLI Proxy";
 
@@ -44,11 +45,11 @@ export function UsageProviderSettings({
         headerAction={
           !readOnly ? (
             <div className="flex gap-2">
-              <Button size="xs" variant="outline" onClick={() => setAdding("cliproxy")}>
+              <Button size="xs" variant="secondary" onClick={() => setAdding("cliproxy")}>
                 <PlusIcon className="size-3" aria-hidden />
                 <T>Add hub</T>
               </Button>
-              <Button size="xs" variant="outline" onClick={() => setAdding("http")}>
+              <Button size="xs" variant="secondary" onClick={() => setAdding("http")}>
                 <PlusIcon className="size-3" aria-hidden />
                 <T>Add HTTP source</T>
               </Button>
@@ -57,7 +58,15 @@ export function UsageProviderSettings({
         }
       >
         {entries.length === 0 ? (
-          <SettingsRow title={gt("No usage sources configured.")} />
+          <div className="py-8">
+            <SettingsEmptyState
+              icon={<GaugeIcon />}
+              title={gt("No usage sources configured.")}
+              description={gt(
+                "Add a CLIProxyAPI hub or HTTP quota source to show extra quota next to your providers.",
+              )}
+            />
+          </div>
         ) : (
           entries.map(([id, source]) => {
             const kindLabel = source.kind === "http" ? gt("HTTP quota source") : CLI_PROXY_NAME;
@@ -65,12 +74,17 @@ export function UsageProviderSettings({
             return (
               <SettingsRow
                 key={id}
-                title={label}
+                title={
+                  <Tooltip>
+                    <TooltipTrigger render={<span tabIndex={0} />}>{label}</TooltipTrigger>
+                    <TooltipPopup>
+                      <span className="block">{kindLabel}</span>
+                      {label !== source.url ? <span className="block">{source.url}</span> : null}
+                    </TooltipPopup>
+                  </Tooltip>
+                }
                 description={
-                  <span className="break-all">
-                    {source.enabled ? kindLabel : gt("{name} · Disabled", { name: kindLabel })}
-                    {label !== source.url ? ` · ${source.url}` : ""}
-                  </span>
+                  source.enabled ? kindLabel : gt("Disabled", { $context: "provider status" })
                 }
                 control={
                   !readOnly ? (
@@ -127,7 +141,7 @@ function RemoveUsageProviderButton({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose render={<Button variant="secondary" />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button

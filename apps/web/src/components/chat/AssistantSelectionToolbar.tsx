@@ -18,8 +18,23 @@ import {
   resolveSelectionActionPosition,
   type SelectionActionPoint,
 } from "~/lib/selectionActions";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "../ui/button";
 import { BackgroundThreadContext } from "./backgroundThread";
+
+// The one visible selection toolbar registers its cite action here so the
+// chat.citeSelection shortcut can reach it from the thread's key handler.
+let activeCiteSelection: (() => boolean) | null = null;
+
+/** True while an assistant passage is selected and citable; the `assistantSelection` when-context. */
+export function hasCitableAssistantSelection(): boolean {
+  return activeCiteSelection !== null;
+}
+
+/** Cites the selected assistant passage in the composer. Returns false when nothing was cited. */
+export function citeAssistantSelection(): boolean {
+  return activeCiteSelection?.() ?? false;
+}
 
 export function AssistantSelectionToolbar({
   viewport,
@@ -179,24 +194,38 @@ export function AssistantSelectionToolbar({
     };
   }, [backgroundThread, threadRef, viewport]);
 
-  if (!selection) return null;
-  const tooLong = selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
+  const tooLong = selection
+    ? selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH
+    : false;
   const dismiss = () => {
     actionsRef.current?.cancel();
     setSelection(null);
   };
   const cite = () => {
-    if (tooLong || !onCite(selection.citation, selection.sourceAnchor)) return false;
+    if (!selection || tooLong || !onCite(selection.citation, selection.sourceAnchor)) return false;
     window.getSelection()?.removeAllRanges();
     dismiss();
     return true;
   };
+  const citeStable = useStableCallback(cite);
+  const citable = selection !== null && !tooLong && !backgroundThread;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the foreground selection's cite action for the chat keyboard shortcut and releases it on cleanup
+  useEffect(() => {
+    if (!citable) return;
+    const action = () => citeStable();
+    activeCiteSelection = action;
+    return () => {
+      if (activeCiteSelection === action) activeCiteSelection = null;
+    };
+  }, [citable, citeStable]);
+
+  if (!selection) return null;
   return createPortal(
     <Button
       ref={toolbarRef}
       type="button"
       size="xs"
-      variant="glass"
+      variant="floating"
       disabled={tooLong}
       aria-label={tooLong ? gt("Selection is too long to cite") : gt("Cite selection in composer")}
       className="fixed z-50 max-w-[calc(100vw-1rem)]"
