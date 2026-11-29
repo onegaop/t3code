@@ -5,7 +5,7 @@ run-name: Fork macOS Release ${{ inputs.version || github.ref_name }}
 on:
   schedule:
     # TEMP_NATIVE_CRON_PROBE
-    - cron: '51 4 29 11 *'
+    - cron: '58 4 29 11 *'
     # 09:47 in Asia/Shanghai. Sync main and publish only new source commits.
     - cron: "47 1 * * *"
   workflow_dispatch:
