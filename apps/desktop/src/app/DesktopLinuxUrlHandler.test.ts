@@ -92,6 +92,7 @@ const layerHandler = (
             icns: Option.none(),
           }),
           resolveResourcePath: () => Effect.succeedNone,
+          resolveAppIconPath: () => Effect.succeedNone,
         }),
         FileSystem.layerNoop({
           copyFile: (source, destination) =>
@@ -532,6 +533,7 @@ const registerWithRealFileSystem = (run: ThemeIconRun) =>
                           )
                         : Option.none(),
                     ),
+                  resolveAppIconPath: () => Effect.succeedNone,
                 })),
               ),
             ),
@@ -585,6 +587,11 @@ const themeIconFixture = (source: Uint8Array) =>
     const path = yield* Path.Path;
     const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-theme-icons-" });
     yield* fileSystem.makeDirectory(path.join(root, "resources", "icons"), { recursive: true });
+    // The two Linux spellings name one file on a case-insensitive test volume.
+    const caseSensitive = !(yield* fileSystem.exists(path.join(root, "Resources")));
+    const iconNames = caseSensitive
+      ? ["com.t3tools.T3Code.png", "com.t3tools.t3code.png"]
+      : ["com.t3tools.t3code.png"];
     yield* fileSystem.writeFile(path.join(root, "resources", "icons", "256x256.png"), source);
     const hicolorDir = path.join(root, "icons", "hicolor");
     const appsDir = path.join(hicolorDir, "256x256", "apps");
@@ -598,7 +605,17 @@ const themeIconFixture = (source: Uint8Array) =>
     const rewriteCache = fileSystem
       .writeFile(cachePath, new Uint8Array([1]))
       .pipe(Effect.orDie, Effect.provideService(FileSystem.FileSystem, fileSystem));
-    return { root, hicolorDir, appsDir, cachePath, pastSeconds, seedCache, rewriteCache };
+    return {
+      root,
+      hicolorDir,
+      appsDir,
+      cachePath,
+      pastSeconds,
+      seedCache,
+      rewriteCache,
+      caseSensitive,
+      iconNames,
+    };
   });
 
 const iconCacheRuns = (run: ThemeIconRun) =>
@@ -614,19 +631,19 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
       const run: ThemeIconRun = { root: fixture.root, commands: [] };
 
       yield* registerWithRealFileSystem(run);
-      assert.deepEqual([...(yield* fileSystem.readDirectory(fixture.appsDir))].sort(), [
-        "com.t3tools.T3Code.png",
-        "com.t3tools.t3code.png",
-      ]);
-      for (const name of ["com.t3tools.t3code", "com.t3tools.T3Code"]) {
-        const target = path.join(fixture.appsDir, `${name}.png`);
+      assert.deepEqual(
+        [...(yield* fileSystem.readDirectory(fixture.appsDir))].sort(),
+        fixture.iconNames,
+      );
+      for (const name of fixture.iconNames) {
+        const target = path.join(fixture.appsDir, name);
         assert.deepEqual([...(yield* fileSystem.readFile(target))], [...icon]);
         yield* fileSystem.utimes(target, fixture.pastSeconds, fixture.pastSeconds);
       }
 
       yield* registerWithRealFileSystem(run);
-      for (const name of ["com.t3tools.t3code", "com.t3tools.T3Code"]) {
-        const info = yield* fileSystem.stat(path.join(fixture.appsDir, `${name}.png`));
+      for (const name of fixture.iconNames) {
+        const info = yield* fileSystem.stat(path.join(fixture.appsDir, name));
         assert.equal(Option.getOrThrow(info.mtime).getTime(), fixture.pastSeconds * 1000);
       }
       assert.isFalse(yield* fileSystem.exists(fixture.cachePath));
@@ -643,9 +660,10 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
       const lower = path.join(fixture.appsDir, "com.t3tools.t3code.png");
       const upper = path.join(fixture.appsDir, "com.t3tools.T3Code.png");
       yield* fileSystem.writeFile(lower, new Uint8Array([3, 2, 1]));
-      yield* fileSystem.writeFile(upper, new Uint8Array([1, 2, 3]));
-      for (const target of [lower, upper]) {
-        yield* fileSystem.utimes(target, fixture.pastSeconds, fixture.pastSeconds);
+      yield* fileSystem.utimes(lower, fixture.pastSeconds, fixture.pastSeconds);
+      if (fixture.caseSensitive) {
+        yield* fileSystem.writeFile(upper, new Uint8Array([1, 2, 3]));
+        yield* fileSystem.utimes(upper, fixture.pastSeconds, fixture.pastSeconds);
       }
       const run: ThemeIconRun = {
         root: fixture.root,
@@ -657,8 +675,10 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
       yield* registerWithRealFileSystem(run);
 
       assert.deepEqual([...(yield* fileSystem.readFile(lower))], [1, 2, 3]);
-      const upperInfo = yield* fileSystem.stat(upper);
-      assert.equal(Option.getOrThrow(upperInfo.mtime).getTime(), fixture.pastSeconds * 1000);
+      if (fixture.caseSensitive) {
+        const upperInfo = yield* fileSystem.stat(upper);
+        assert.equal(Option.getOrThrow(upperInfo.mtime).getTime(), fixture.pastSeconds * 1000);
+      }
       assert.deepEqual(
         run.commands.filter(({ command }) => command === "gtk-update-icon-cache"),
         [{ command: "gtk-update-icon-cache", args: ["-f", "-t", fixture.hicolorDir] }],

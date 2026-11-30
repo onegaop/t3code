@@ -23,6 +23,7 @@ import {
   pullRequestListHead,
   pullRequestListInput,
   scopedPullRequestListKey,
+  selectedPullRequestProjectRefs,
   shownPullRequestListPages,
   pullRequestListRowsAreEqual,
   withAnsweredPullRequestStats,
@@ -259,6 +260,23 @@ describe("all-environment PR list", () => {
         merged.localSearchHosts,
       ).map((row) => row.environmentId),
     ).toEqual([mbp]);
+    expect(
+      filterPullRequestList(
+        [
+          ...merged.entries,
+          { ...entry(3, { projectId: ProjectId.make("unrelated") }), environmentId: mbp },
+        ],
+        { ...DEFAULT_PR_LIST_CONTROLS, projectId: "project", projectEnvironmentId: mbp },
+        merged.viewers,
+        "",
+        merged.localSearchHosts,
+        undefined,
+        [cups, mbp].map((environmentId) => ({
+          environmentId,
+          projectId: ProjectId.make("project"),
+        })),
+      ).map((row) => row.environmentId),
+    ).toEqual([mbp, cups]);
   });
 });
 
@@ -462,18 +480,20 @@ describe("pullRequestProjectChoices", () => {
     pullRequestProjectChoices(projects, {
       environmentId: null,
       controls: { ...DEFAULT_PR_LIST_CONTROLS, ...scope },
-      environmentLabels: new Map([
-        [laptop, "laptop"],
-        [desktop, "desktop"],
-      ]),
+      groups: [
+        {
+          label: "t3code",
+          memberProjectRefs: projects.map((project) => ({
+            environmentId: project.environmentId,
+            projectId: project.id,
+          })),
+        },
+      ],
       servesPullRequests,
     }).map(({ id, environmentId, title }) => ({ id, environmentId, title }));
 
-  it("lists each repository once per environment that serves pull requests", () => {
-    expect(choices(() => true)).toEqual([
-      { id: "main", environmentId: desktop, title: "t3code · desktop" },
-      { id: "main", environmentId: laptop, title: "t3code · laptop" },
-    ]);
+  it("lists one sidebar group across environments that serve pull requests", () => {
+    expect(choices(() => true)).toEqual([{ id: "main", environmentId: laptop, title: "t3code" }]);
     expect(choices((environmentId) => environmentId === desktop)).toEqual([
       { id: "main", environmentId: desktop, title: "t3code" },
     ]);
@@ -482,12 +502,61 @@ describe("pullRequestProjectChoices", () => {
   it("keeps the saved scope when its environment stops serving or has not loaded", () => {
     const scope = { projectId: "worktree", projectEnvironmentId: laptop };
     expect(choices((environmentId) => environmentId === desktop, scope)).toEqual([
-      { id: "main", environmentId: desktop, title: "t3code · desktop" },
-      { id: "worktree", environmentId: laptop, title: "t3code · laptop" },
+      { id: "worktree", environmentId: laptop, title: "t3code" },
     ]);
     expect(choices(() => false, scope)).toEqual([
       { id: "worktree", environmentId: laptop, title: "t3code" },
     ]);
+  });
+
+  it("retains a project-only saved selection without an environment", () => {
+    const scope = { projectId: "worktree" };
+    const matched = pullRequestProjectChoices(projects, {
+      environmentId: null,
+      controls: { ...DEFAULT_PR_LIST_CONTROLS, ...scope },
+      groups: [
+        {
+          label: "t3code",
+          memberProjectRefs: projects.map((project) => ({
+            environmentId: project.environmentId,
+            projectId: project.id,
+          })),
+        },
+      ],
+      servesPullRequests: () => true,
+    });
+    const refs = selectedPullRequestProjectRefs(matched, { id: "worktree" });
+    expect(refs).toHaveLength(3);
+    const filtered = filterPullRequestList(
+      [
+        { ...entry(1, { projectId: ProjectId.make("worktree") }), environmentId: laptop },
+        { ...entry(2, { projectId: ProjectId.make("other") }), environmentId: laptop },
+      ],
+      { ...DEFAULT_PR_LIST_CONTROLS, ...scope },
+      {},
+      "",
+      new Set(),
+      undefined,
+      refs,
+    );
+    expect(filtered.map((row) => row.number)).toEqual([1]);
+
+    // Before groups load, a project-only selection still falls back to matching by projectId.
+    const fallbackRefs = selectedPullRequestProjectRefs([], { id: "worktree" });
+    expect(fallbackRefs).toBeUndefined();
+    const fallbackFiltered = filterPullRequestList(
+      [
+        { ...entry(1, { projectId: ProjectId.make("worktree") }), environmentId: laptop },
+        { ...entry(2, { projectId: ProjectId.make("other") }), environmentId: laptop },
+      ],
+      { ...DEFAULT_PR_LIST_CONTROLS, ...scope },
+      {},
+      "",
+      new Set(),
+      undefined,
+      fallbackRefs,
+    );
+    expect(fallbackFiltered.map((row) => row.number)).toEqual([1]);
   });
 });
 

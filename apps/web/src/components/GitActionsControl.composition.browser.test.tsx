@@ -12,7 +12,9 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
-import { GitActionsControl, PublishRepositoryDialog } from "./GitActionsControl";
+import { GitActionsControl } from "./GitActionsControl";
+import { PublishRepositoryDialog } from "./PublishRepositoryDialog";
+import { SharedTooltipProvider } from "./ui/shared-tooltip";
 
 const publish = vi.hoisted(() => ({ run: vi.fn() }));
 const commit = vi.hoisted(() => ({
@@ -82,9 +84,10 @@ it("keeps composition Enter in the repository path from publishing", async () =>
       offeredProviders={undefined}
     />,
   );
-  await page.getByRole("button", { name: "Next" }).click();
+  // The redesigned dialog asks for the owner and the name on one page.
+  await page.getByPlaceholder("owner").fill("octo");
   const path = page.getByRole("textbox", { name: "Repository" });
-  await path.fill("octo/repo");
+  await path.fill("repo");
 
   for (const nativeEvent of [{ isComposing: true }, { keyCode: 229 }]) {
     const event = new KeyboardEvent("keydown", {
@@ -147,14 +150,16 @@ it("keeps edits to a retry selection when branch status arrives after the failur
   await using screen = await render(ui());
   const openCommit = async () => {
     await page.getByRole("button", { name: "Git action options" }).click();
-    await page.getByRole("menuitem", { name: "Commit", exact: true }).click();
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    // The menu item shows how many files it commits.
+    await page.getByRole("menuitem", { name: /^Commit\d/ }).click();
   };
   await openCommit();
   await page.getByRole("checkbox", { name: "Include later.txt", exact: true }).click();
+  await page.getByRole("combobox", { name: "Branch" }).click();
+  await page.getByRole("option", { name: /^New branch/ }).click();
   await act(() => {
     page
-      .getByRole("button", { name: "Commit on new branch", exact: true })
+      .getByRole("button", { name: /^Commit on new branch/ })
       .element()
       .dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
@@ -171,4 +176,75 @@ it("keeps edits to a retry selection when branch status arrives after the failur
   await expect
     .element(page.getByRole("checkbox", { name: "Include also-later.txt" }))
     .not.toBeChecked();
+});
+
+it("shows one tooltip at a time on the panel Changes row across label hover, row hover, and focus", async () => {
+  setup();
+  commit.status = {
+    isRepo: true,
+    hasPrimaryRemote: false,
+    isDefaultRef: true,
+    refName: "main",
+    hasWorkingTreeChanges: true,
+    workingTree: {
+      files: [{ path: "src/app.ts", insertions: 12, deletions: 3 }],
+      insertions: 12,
+      deletions: 3,
+    },
+    hasUpstream: false,
+    aheadCount: 0,
+    behindCount: 0,
+    pr: null,
+  };
+  await using _screen = await render(
+    <SharedTooltipProvider>
+      <div className="p-16">
+        <GitActionsControl
+          threadRef={{ environmentId: EnvironmentId.make("test"), threadId: ThreadId.make("test") }}
+          target={{ key: "repo", cwd: "/repo", name: "Repo" }}
+          displayMode="panel"
+          showActions={false}
+          showChanges
+          onOpenChanges={() => {}}
+        />
+        <button type="button">Outside</button>
+      </div>
+    </SharedTooltipProvider>,
+  );
+
+  const label = page.getByText("Uncommitted");
+  const count = page.getByText("+12");
+  const outside = page.getByRole("button", { name: "Outside" });
+
+  await userEvent.hover(label);
+  await vi.waitFor(() => {
+    const popups = [...document.querySelectorAll('[data-slot="tooltip-popup"]')].map((el) =>
+      el.textContent?.trim(),
+    );
+    expect(popups).toEqual(["Uncommitted"]);
+  });
+
+  await userEvent.hover(count);
+  await vi.waitFor(() => {
+    const popups = [...document.querySelectorAll('[data-slot="tooltip-popup"]')].map((el) =>
+      el.textContent?.trim(),
+    );
+    expect(popups).toHaveLength(1);
+    expect(popups[0]).toContain("Code");
+    expect(popups[0]).toContain("Total");
+  });
+
+  await userEvent.hover(outside);
+  await vi.waitFor(() => {
+    expect(document.querySelectorAll('[data-slot="tooltip-popup"]')).toHaveLength(0);
+  });
+
+  await userEvent.keyboard("{Tab}");
+  await vi.waitFor(() => {
+    const popups = [...document.querySelectorAll('[data-slot="tooltip-popup"]')].map((el) =>
+      el.textContent?.trim(),
+    );
+    expect(popups).toHaveLength(1);
+    expect(popups[0]).toContain("Total");
+  });
 });

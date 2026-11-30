@@ -16,6 +16,7 @@ import { flushSync } from "react-dom";
 
 import { cn } from "~/lib/utils";
 
+import { isReturningFocus } from "./focus-return";
 import { Tooltip, TooltipPopup, TooltipTrigger, useTooltipScrollTracker } from "./tooltip";
 
 // Base UI's tooltip timing: open after a rest, reopen at once right after another closed.
@@ -32,7 +33,7 @@ interface SharedTooltipContent {
   readonly align?: "start" | "center" | "end";
   readonly sideOffset?: number;
   readonly holdPositionOnExit?: boolean;
-  readonly variant?: "default" | "glass" | "code";
+  readonly variant?: "default" | "glass" | "popover" | "code" | "thread";
   readonly className?: string;
 }
 
@@ -250,7 +251,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
             side={state.side ?? "top"}
             align={state.align ?? "center"}
             sideOffset={state.sideOffset ?? 4}
-            variant={state.variant ?? "default"}
+            variant={state.variant === "glass" ? "popover" : (state.variant ?? "default")}
             className={cn("pointer-events-auto", state.className)}
             onMouseEnter={() => api.holdOpen()}
             onMouseLeave={(event) => {
@@ -304,7 +305,7 @@ export function useSharedTooltip(
   return {
     // Touch never opens it, as Base UI's mouseOnly trigger; taps also send compatibility mouse events.
     onPointerEnter: (event) => {
-      if (event.pointerType === "touch" || !enabled) return;
+      if (event.pointerType === "touch" || !enabled || scrollTracker?.suppressHover()) return;
       const trigger = event.currentTarget;
       anchorRef.current = trigger;
       // Scrolling the timeline closes it, as it does a TooltipTrigger's.
@@ -315,6 +316,7 @@ export function useSharedTooltip(
     onPointerLeave: (event) => api.leave(event.currentTarget, event.relatedTarget),
     // Keyboard focus shows it at once, as Base UI does.
     onFocus: (event) => {
+      if (isReturningFocus(event.currentTarget.ownerDocument)) return;
       // A wrapper's handler sees focus bubble from the control inside it, so check the focused element.
       const focused = event.target instanceof Element ? event.target : event.currentTarget;
       if (enabled && focused.matches(":focus-visible")) {
@@ -406,7 +408,7 @@ export function SharedTooltipTrigger({
         side={side}
         {...(align ? { align } : {})}
         {...(sideOffset === undefined ? {} : { sideOffset })}
-        {...(variant ? { variant } : {})}
+        {...(variant ? { variant: variant === "glass" ? "popover" : variant } : {})}
         {...(className ? { className } : {})}
       >
         {label}

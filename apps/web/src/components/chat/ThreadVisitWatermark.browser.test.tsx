@@ -1,11 +1,15 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { claimThreadOpen } from "@t3tools/client-runtime/state/thread-search";
 import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
-import { fakeTimers, render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
+import { LayoutPaneContext, useLayoutPane } from "../../layout/layoutPaneContext";
+import { createLayoutState, selectFocusedTab } from "../../layout/layoutModel";
+import { useLayoutStore } from "../../layout/layoutStore";
 
 const mocks = vi.hoisted(() => ({
   visitRun: vi.fn(),
@@ -54,6 +58,84 @@ function visitedThreadIds() {
   );
 }
 
+function TabVisit({ tabId, threadRef = threadA }: { tabId: string; threadRef?: ScopedThreadRef }) {
+  const pane = useLayoutPane();
+  return (
+    <AppAtomRegistryProvider>
+      <LayoutPaneContext value={{ ...pane, tabId }}>
+        <ThreadVisitWatermark threadRef={threadRef} />
+      </LayoutPaneContext>
+    </AppAtomRegistryProvider>
+  );
+}
+
+it("visits a layout tab only on screen and retains visits across render eviction", async () => {
+  mocks.visitRun.mockReset().mockReturnValue(Effect.void);
+  setShell(threadA, "2026-01-02T00:00:00.000Z");
+  using _focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  using _timers = fakeTimers();
+  vi.setSystemTime(NOW);
+  useLayoutStore.setState({ layout: createLayoutState(), onScreenThreadKeys: new Set() });
+  useLayoutStore.getState().openTab({
+    kind: "chat",
+    target: { kind: "server", threadRef: threadA },
+  });
+  const tab = selectFocusedTab(useLayoutStore.getState().layout)!;
+  await using screen = await render(<TabVisit tabId={tab.id} />);
+  expect(visitedThreadIds()).toEqual([]);
+
+  await act(() =>
+    useLayoutStore.getState().setOnScreenThreadKeys(new Set([scopedThreadKey(threadA)])),
+  );
+  expect(visitedThreadIds()).toEqual(["a"]);
+
+  await screen.rerender(<>{null}</>);
+  await screen.rerender(<TabVisit tabId={tab.id} />);
+  expect(visitedThreadIds()).toEqual(["a"]);
+
+  await screen.rerender(<>{null}</>);
+  await act(() => useLayoutStore.getState().closeTab(tab.id));
+  useLayoutStore.getState().openTab({
+    kind: "chat",
+    target: { kind: "server", threadRef: threadA },
+  });
+  const reopened = selectFocusedTab(useLayoutStore.getState().layout)!;
+  await screen.rerender(<TabVisit tabId={reopened.id} />);
+  expect(visitedThreadIds()).toEqual(["a", "a"]);
+});
+
+it("sends one visit when a tab switches threads", async () => {
+  mocks.visitRun.mockReset().mockReturnValue(Effect.void);
+  setShell(threadA, "2026-01-02T00:00:00.000Z");
+  setShell(threadB, "2026-01-03T00:00:00.000Z");
+  using _focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  using _timers = fakeTimers();
+  vi.setSystemTime(NOW);
+  useLayoutStore.setState({
+    layout: createLayoutState(),
+    onScreenThreadKeys: new Set([scopedThreadKey(threadA)]),
+  });
+  useLayoutStore.getState().openTab({
+    kind: "chat",
+    target: { kind: "server", threadRef: threadA },
+  });
+  const tab = selectFocusedTab(useLayoutStore.getState().layout)!;
+  await using screen = await render(<TabVisit tabId={tab.id} />);
+  expect(visitedThreadIds()).toEqual(["a"]);
+
+  // The route renders the next thread before the layout store commits it into the same tab.
+  await screen.rerender(<TabVisit tabId={tab.id} threadRef={threadB} />);
+  expect(visitedThreadIds()).toEqual(["a", "b"]);
+  await act(() => {
+    useLayoutStore
+      .getState()
+      .replaceTabContent(tab.id, { kind: "chat", target: { kind: "server", threadRef: threadB } });
+    useLayoutStore.getState().setOnScreenThreadKeys(new Set([scopedThreadKey(threadB)]));
+  });
+  expect(selectFocusedTab(useLayoutStore.getState().layout)?.id).toBe(tab.id);
+  expect(visitedThreadIds()).toEqual(["a", "b"]);
+});
+
 it("records the visit of the next thread at once after switching threads", async () => {
   mocks.visitRun.mockReset();
   mocks.visitRun.mockReturnValue(Effect.void);
@@ -80,6 +162,14 @@ it("records the visit of the next thread at once after switching threads", async
 
   // Thread A's throttle must not hold back B's first watermark: leaving B
   // within the throttle window would otherwise keep it unread.
+  expect(visitedThreadIds()).toEqual(["a", "b"]);
+
+  await screen.rerender(<AppAtomRegistryProvider>{null}</AppAtomRegistryProvider>);
+  await screen.rerender(
+    <AppAtomRegistryProvider>
+      <ThreadVisitWatermark threadRef={threadB} />
+    </AppAtomRegistryProvider>,
+  );
   expect(visitedThreadIds()).toEqual(["a", "b"]);
 });
 

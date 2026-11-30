@@ -15,6 +15,7 @@ import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
+import * as NodeOS from "node:os";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 
@@ -97,6 +98,7 @@ import {
   ProviderSetupError,
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
+  type AgentSessionImportProgressEvent,
   type ServerConfig as ClientServerConfig,
   type ServerConfigStreamEvent,
   type ServerLifecycleStreamEvent,
@@ -104,6 +106,8 @@ import {
   serverProviderDeltas,
   type FilesystemBrowseFailure,
   FilesystemBrowseError,
+  FilesystemCreateDirectoryError,
+  type FilesystemCreateDirectoryFailure,
   AssetWorkspaceContextNotFoundError,
   AssetWorkspaceContextResolutionError,
   SOURCE_CONTROL_MEDIA_ASSET,
@@ -187,7 +191,7 @@ import {
   projectDomainEventForWire,
   projectThreadProjectionForWire,
   threadStreamEventItem,
-} from "./orchestration-v2/WireProjection.ts";
+} from "@t3tools/shared/wireProjection";
 import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
@@ -694,6 +698,31 @@ function filesystemBrowseFailureContext(error: WorkspaceEntries.WorkspaceEntries
       };
     default:
       return unexpectedCompatibilityError(error);
+  }
+}
+
+function filesystemCreateDirectoryFailureContext(
+  error: WorkspaceEntries.WorkspaceEntriesCreateDirectoryError,
+): {
+  readonly failure: FilesystemCreateDirectoryFailure;
+  readonly message: string;
+  readonly parentPath?: string;
+  readonly platform?: string;
+} {
+  switch (error._tag) {
+    case "WorkspaceEntriesWindowsPathUnsupportedError":
+      return {
+        failure: "windows_path_unsupported",
+        message: error.message,
+        platform: error.platform,
+      };
+    case "WorkspaceEntriesCurrentProjectRequiredError":
+      return {
+        failure: "current_project_required",
+        message: "Choose a current project to create a folder at a relative path.",
+      };
+    case "WorkspaceEntriesCreateDirectoryFailedError":
+      return { failure: error.failure, parentPath: error.parentPath, message: error.message };
   }
 }
 
@@ -1987,6 +2016,7 @@ export const layerWsRpc = (
           newProjectsRoot: managedFolders.namedProjectsRoot,
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
+          homeDirectory: NodeOS.homedir(),
         };
       });
 
@@ -2002,11 +2032,15 @@ export const layerWsRpc = (
           listProjects: projectStore.listShells(),
           latestSequence: applicationEvents.latestApplicationSequence,
         });
+        const messageCountByThread = yield* threadManagement.countArchivedThreadMessages();
         return {
           schemaVersion: threads.schemaVersion,
           snapshotSequence,
           projects,
-          threads: threads.archivedThreads,
+          threads: threads.archivedThreads.map((thread) => ({
+            ...thread,
+            messageCount: messageCountByThread.get(thread.id) ?? 0,
+          })),
         } as const;
       }).pipe(
         Effect.flatMap((snapshot) =>
@@ -3291,6 +3325,29 @@ export const layerWsRpc = (
                 }),
             ),
           ),
+        [WS_METHODS.filesystemPlaces]: () => workspaceEntries.places,
+        [WS_METHODS.filesystemSearchDirectories]: (input) =>
+          workspaceEntries.searchDirectories(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new FilesystemBrowseError({
+                  partialPath: input.rootPath,
+                  ...filesystemBrowseFailureContext(cause),
+                  cause,
+                }),
+            ),
+          ),
+        [WS_METHODS.filesystemCreateDirectory]: (input) =>
+          workspaceEntries.createDirectory(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new FilesystemCreateDirectoryError({
+                  ...input,
+                  ...filesystemCreateDirectoryFailureContext(cause),
+                  cause,
+                }),
+            ),
+          ),
         [WS_METHODS.workspaceListFolders]: (input) => workspaceFolders.list(input),
         [WS_METHODS.workspaceScanFolders]: (input) => workspaceFolders.scan(input),
         [WS_METHODS.workspaceTaskFolder]: (input) =>
@@ -3311,6 +3368,22 @@ export const layerWsRpc = (
         [WS_METHODS.agentSessionsScan]: () => agentSessionScanner.scan,
         [WS_METHODS.agentSessionsImport]: (input) =>
           agentSessionImporter.importRecentAgentThreads(input),
+        [WS_METHODS.agentSessionsImportWithProgress]: (input) =>
+          Stream.callback<
+            AgentSessionImportProgressEvent,
+            Effect.Error<ReturnType<typeof agentSessionImporter.importRecentAgentThreads>>
+          >((queue) => {
+            const reportProgress = (processedCount: number) =>
+              Queue.offer(queue, { type: "progress", processedCount }).pipe(Effect.asVoid);
+            return agentSessionImporter.importRecentAgentThreads(input, reportProgress).pipe(
+              Effect.flatMap((result) => Queue.offer(queue, { type: "complete", result })),
+              Effect.matchCauseEffect({
+                onFailure: (cause) => Queue.failCause(queue, cause),
+                onSuccess: () => Queue.end(queue),
+              }),
+              Effect.forkScoped,
+            );
+          }),
         [WS_METHODS.assetsCreateUrl]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {

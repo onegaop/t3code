@@ -246,6 +246,7 @@ function summarizeThreadRun(
           ? {}
           : providerStarting(run, session, phase, providers)
         : { turnEnded: true }),
+    ...(run.workspacePreparation?.type === "worktree" ? { preparedWorktree: true as const } : {}),
     ...(run.sourcePlanRef === undefined ? {} : { sourcePlanRef: run.sourcePlanRef }),
   };
 }
@@ -330,6 +331,7 @@ export const REASONING_EFFORT_OPTION_IDS: ReadonlyArray<string> = [
   "variant",
   "reasoning_effort",
   "thinking_level",
+  "thinking",
   "thought_level",
 ];
 

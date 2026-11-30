@@ -116,6 +116,7 @@ vi.mock("./diffs/DiffFileTree", () => ({ DiffFileTree: () => null }));
 vi.mock("./DiffFilePathCopyButton", () => ({ DiffFilePathCopyButton: () => null }));
 
 import DiffPanel from "./DiffPanel";
+import { PanelTabSlotsContext } from "./PanelTabBreadcrumb";
 import { useDiffPanelSessionStore, useDiffPanelStore } from "~/diffPanelStore";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 
@@ -241,16 +242,25 @@ it.each([
     using context = setup(failedBaseRef);
     await using screen = await render(
       <RegistryContext.Provider value={context.registry}>
-        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+        <PanelTabSlotsContext
+          value={{ breadcrumb: null, actions: null, registerActions: () => () => {} }}
+        >
+          <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+        </PanelTabSlotsContext>
       </RegistryContext.Provider>,
     );
     await expect.element(screen.getByText(errorMessage, { exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Diff scope: Branch changes" }))
+      .toBeVisible();
     const selector = screen.getByRole("combobox", { name: /Change comparison target/ });
     await vi.waitFor(() => expect(selector.query()).not.toBeNull());
     await userEvent.click(selector);
     await expect.element(page.getByRole("option", { name: "main", exact: true })).toBeVisible();
     await userEvent.click(page.getByRole("option", { name: recovery, exact: true }));
-    await expect.element(screen.getByText("No net changes in this selection.")).toBeVisible();
+    await expect
+      .element(screen.getByText("This branch has no changes against its base."))
+      .toBeVisible();
     await expect.element(screen.getByText(errorMessage, { exact: true })).not.toBeInTheDocument();
     const key = scopedThreadKey(context.threadRef);
     await vi.waitFor(() => {
@@ -284,7 +294,8 @@ it("opens a repository-relative file from a nested project without a remote", as
       <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
     </RegistryContext.Provider>,
   );
-  await userEvent.click(screen.getByText(path, { exact: true }));
+  // A narrow header shows the redesign's basename, which carries the full path.
+  await userEvent.click(screen.getByText("back\\slash.txt", { exact: true }));
   expect(
     selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, context.threadRef),
   ).toMatchObject({ activeSurfaceId: "file:back\\slash.txt" });
@@ -312,12 +323,15 @@ it("explains a branch diff whose only changes are hidden test files", async () =
       </div>
     </RegistryContext.Provider>,
   );
-  await expect.element(screen.getByText(path, { exact: true })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Hide test files", exact: true }));
+  await expect.element(screen.getByText(path, { exact: true }).first()).toBeVisible();
+  // The panel folds the test file filter into the overflow menu below its widest layout.
+  await userEvent.click(screen.getByRole("button", { name: "More diff actions" }));
+  await userEvent.click(page.getByRole("menuitemcheckbox", { name: "Hide test files" }));
+  await userEvent.keyboard("{Escape}");
   await expect.element(screen.getByText(path, { exact: true })).not.toBeInTheDocument();
   await expect.element(screen.getByText("1 test file hidden", { exact: true })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Show test files", exact: true }));
-  await expect.element(screen.getByText(path, { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(path, { exact: true }).first()).toBeVisible();
 });
 
 it.each([false, true])(
@@ -561,7 +575,8 @@ it("opens a file from a tool call's diff by the path its agent recorded", async 
       </div>
     </RegistryContext.Provider>,
   );
-  await userEvent.click(screen.getByText("src/a.ts", { exact: true }));
+  // A narrow header shows the redesign's basename, which carries the full path.
+  await userEvent.click(screen.getByText("a.ts", { exact: true }));
   await vi.waitFor(() =>
     expect(
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, context.threadRef),

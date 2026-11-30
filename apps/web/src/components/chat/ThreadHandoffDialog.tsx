@@ -161,7 +161,7 @@ function ThreadHandoffDialog({
           {project.picker}
         </DialogPanel>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             <T>Cancel</T>
           </Button>
           <Button

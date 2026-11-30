@@ -136,6 +136,7 @@ const message = (
     readonly streaming?: boolean;
     readonly createdBy?: "user" | "agent";
     readonly runId?: RunId;
+    readonly retryOfRunId?: RunId;
   } = {},
 ): OrchestrationV2DomainEvent => ({
   id: EventId.make(`message:${id}`),
@@ -154,6 +155,7 @@ const message = (
     text,
     attachments: [],
     streaming: options.streaming ?? false,
+    ...(options.retryOfRunId === undefined ? {} : { retryOfRunId: options.retryOfRunId }),
     createdAt: at(options.minute ?? 1),
     updatedAt: at(options.minute ?? 1),
   },
@@ -809,7 +811,7 @@ it.layer(layerTest)("ThreadSearch filters before it ranks", (it) => {
     }),
   );
 
-  it.effect("leaves out answers in their question card and turns the thread hides", () =>
+  it.effect("leaves out question answers, retried prompts and turns the thread hides", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const search = yield* ThreadSearch.ThreadSearch;
@@ -886,6 +888,9 @@ it.layer(layerTest)("ThreadSearch filters before it ranks", (it) => {
         [
           thread(asked, project),
           message(asked, "async-answer:request-1", "user", "use the albatross drive"),
+          message(asked, "retried", "user", "fix the albatross", {
+            retryOfRunId: RunId.make("run:failed"),
+          }),
           thread(rewound, project),
           run(rewound, "rolled_back"),
           message(rewound, "rewound-reply", "assistant", "the albatross drive is ready", {

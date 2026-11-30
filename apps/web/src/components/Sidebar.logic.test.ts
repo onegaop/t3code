@@ -62,6 +62,7 @@ import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures
 import {
   completeSidebarRouteReveal,
   pendingSidebarRouteReveal,
+  observeSidebarDraftPromotion,
   resolveSidebarRouteReveal,
 } from "./sidebar/routeReveal";
 
@@ -558,7 +559,7 @@ describe("resolveThreadStatusPill", () => {
         },
       }),
     ).toMatchObject({
-      label: "Waiting",
+      label: "Monitoring",
       colorClass: "text-sidebar-muted-foreground",
       dotClass: "bg-sidebar-muted-foreground",
       pulse: false,
@@ -1087,7 +1088,7 @@ describe("unseen completion with background work", () => {
       task: { kind: "command", awaited: true },
       status: "waiting",
       receded: true,
-      pill: "Waiting",
+      pill: "Monitoring",
     },
   ] as const)("presents a completed thread with a $roster roster", (expected) => {
     const thread = presentThreadShell(localEnvironmentId, {
@@ -1669,6 +1670,22 @@ describe("resolveSidebarRouteReveal", () => {
     ).toEqual({ pendingKey: null, widensScope: false });
   });
 
+  it("never reveals the thread an open draft became", () => {
+    const reveal = { observedKey: "environment-test:other", pendingKey: null };
+    observeSidebarDraftPromotion(reveal, hiddenKey);
+    expect(
+      resolveSidebarRouteReveal({
+        reveal,
+        routeKey: hiddenKey,
+        routeKeyInPlace: false,
+        isSearching: false,
+        scopedProjectKeys,
+        delegatedUnderParent: new Set(),
+        findThread,
+      }),
+    ).toEqual({ pendingKey: null, widensScope: false });
+  });
+
   it("widens again for a thread reopened before the thread between them listed its row", () => {
     // The user scoped away from the open thread, then went to a thread whose row
     // never mounted, then came back.
@@ -1902,53 +1919,53 @@ describe("filterSidebarProjectScopeItems", () => {
 });
 
 describe("filterSidebarV2VisibleThreads", () => {
-  it("lists a moved thread once, where it continues", () => {
+  it("lists a moved thread where it continues and keeps the source when the destination is hidden", () => {
     const here = EnvironmentId.make("environment-here");
     const there = EnvironmentId.make("environment-there");
-    const thread = (environmentId: EnvironmentId, id: string) => ({
+    const elsewhere = EnvironmentId.make("environment-elsewhere");
+    const id = ThreadId.make("thread");
+    const thread = (environmentId: EnvironmentId) => ({
       environmentId,
-      id: ThreadId.make(id),
+      id,
       projectId: "project",
       archivedAt: null,
       lineage: {
-        rootThreadId: ThreadId.make(id),
+        rootThreadId: id,
         parentThreadId: null,
         relationshipToParent: null,
       },
     });
-    const visible = filterSidebarV2VisibleThreads(
-      [
-        {
-          ...thread(here, "thread-left-behind"),
-          handoff: {
-            state: "departed" as const,
-            environmentId: there,
-            handoffId: "handoff-1",
-            label: "There",
-            threadId: ThreadId.make("thread-continues"),
-          },
-        },
-        thread(there, "thread-continues"),
-      ],
-      null,
-      new Set(),
-    );
-    expect(visible.map((entry) => entry.id)).toEqual(["thread-continues"]);
-
-    // An archived continuation is not listed, so the copy left behind still is.
-    const left = {
-      ...thread(here, "thread-left"),
+    const source = {
+      ...thread(here),
       handoff: {
         state: "departed" as const,
         environmentId: there,
-        handoffId: "handoff-2",
+        handoffId: "handoff-1",
         label: "There",
-        threadId: ThreadId.make("thread-archived-there"),
+        threadId: id,
       },
     };
-    const archived = { ...thread(there, "thread-archived-there"), archivedAt: "2026-01-01" };
+    const target = thread(there);
+    const other = thread(elsewhere);
+    const delegated = new Set<string>();
+
+    expect(filterSidebarV2VisibleThreads([source, target, other], null, delegated)).toEqual([
+      target,
+      other,
+    ]);
+    expect(filterSidebarV2VisibleThreads([source, other], null, delegated)).toEqual([
+      source,
+      other,
+    ]);
     expect(
-      filterSidebarV2VisibleThreads([left, archived], null, new Set()).map((entry) => entry.id),
-    ).toEqual(["thread-left"]);
+      filterSidebarV2VisibleThreads([source, target], new Set([`${here}:project`]), delegated),
+    ).toEqual([source]);
+    expect(
+      filterSidebarV2VisibleThreads(
+        [source, { ...target, archivedAt: "2026-11-28T00:00:00.000Z" }],
+        null,
+        delegated,
+      ),
+    ).toEqual([source]);
   });
 });

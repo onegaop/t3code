@@ -1,7 +1,10 @@
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
+import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import {
+  useEffect,
   useLayoutEffect,
+  useRef,
   useState,
   type MouseEventHandler,
   type ReactNode,
@@ -15,26 +18,62 @@ import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore
 import { useChatCanvas } from "./ChatCanvasContext";
 import {
   THREAD_DETAILS_CARD_GAP,
-  resolveThreadDetailsCardDensity,
+  THREAD_DETAILS_CUT_ORDER,
+  resolveThreadDetailsCut,
+  type ThreadDetailsCutUnit,
 } from "./threadDetailsCardLayout";
+import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
+
+export interface ThreadDetailsCardLayout {
+  /** Sections a squeezed card hides whole; they carry `data-thread-details-unit`. */
+  readonly cut: ReadonlySet<ThreadDetailsCutUnit>;
+  /** The row that shows or hides the cut sections, placed last in the workspace tray. */
+  readonly reveal: ReactNode;
+}
+
+type Slots = Partial<Record<ThreadDetailsCutUnit, number>>;
+
+const isCutUnit = (value: string | undefined): value is ThreadDetailsCutUnit =>
+  THREAD_DETAILS_CUT_ORDER.some((unit) => unit === value);
+
+// A `contents` wrapper has no box, so its slot is its cards plus the stack gap before each.
+const unitHeight = (unit: HTMLElement) => {
+  if (getComputedStyle(unit).display !== "contents") {
+    const gap =
+      unit.dataset.threadDetailsUnit === "cards" && unit.parentElement
+        ? parseFloat(getComputedStyle(unit.parentElement).rowGap) || 0
+        : 0;
+    return unit.offsetHeight > 0 ? unit.offsetHeight + gap : 0;
+  }
+  const gap = unit.parentElement ? parseFloat(getComputedStyle(unit.parentElement).rowGap) || 0 : 0;
+  let height = 0;
+  for (const child of unit.children) {
+    if (child instanceof HTMLElement && child.offsetHeight > 0) height += child.offsetHeight + gap;
+  }
+  return height;
+};
+
+const sameSlots = (a: Slots, b: Slots) =>
+  THREAD_DETAILS_CUT_ORDER.every((unit) => a[unit] === b[unit]);
 
 export function ThreadDetailsCard({
   threadRef,
   anchor,
   handle,
-  contentKey,
+  contentKey = "",
   onContextMenu,
+  onFocusRequest,
   children,
 }: {
   threadRef: ScopedThreadRef;
   anchor: RefObject<Element | null>;
   handle: ReturnType<typeof PopoverCreateHandle>;
-  /** Changes when the set of rendered items changes, so cached heights are measured again. */
-  contentKey: string;
+  contentKey?: string;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
-  children: (density: "full" | "compact" | "essential") => ReactNode;
+  onFocusRequest?: () => boolean;
+  children: (layout: ThreadDetailsCardLayout) => ReactNode;
 }) {
   const gt = useGT();
   const detailsArea = workspaceAreaProps("details", 3, gt("Thread details"));
@@ -49,17 +88,47 @@ export function ThreadDetailsCard({
   const popoverOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "popover"),
   );
-  const measurementKey = `${threadRef.environmentId}:${threadRef.threadId}:${preferredPlacement?.width ?? "popup"}:${contentKey}`;
-  const [measurements, setMeasurements] = useState({
-    key: measurementKey,
-    heights: { full: 0, compact: 0 },
-  });
-  const contentHeights =
-    measurements.key === measurementKey ? measurements.heights : { full: 0, compact: 0 };
   const height = placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - 52);
-  const density = resolveThreadDetailsCardDensity(height, contentHeights);
   const measureDetailsCard = canvas?.measureDetailsCard;
   const cardWidth = preferredPlacement?.width;
+  const { environmentId, threadId } = threadRef;
+  const fitKey = `${environmentId}:${threadId}:${cardWidth ?? "popup"}:${contentKey}`;
+  const [fit, setFit] = useState({ key: fitKey, full: 0, slots: {} as Slots, reveal: 0 });
+  // Last measured height of each section, kept while the section is cut and has no box.
+  const slotCache = useRef<{ key: string; slots: Slots }>({ key: fitKey, slots: {} });
+  const neededCut =
+    mode === "inline" && fit.key === fitKey && fit.full > 0
+      ? resolveThreadDetailsCut(height, fit)
+      : 0;
+  // Expanding holds for the height it was asked at; a moved or closed preview brings back the short card.
+  const expandKey = `${fitKey}:${height}`;
+  const [expandedAt, setExpandedAt] = useState<string | null>(null);
+  const expanded = neededCut > 0 && expandedAt === expandKey;
+  const cutCount = expanded ? 0 : neededCut;
+  const cut = new Set(THREAD_DETAILS_CUT_ORDER.slice(0, cutCount));
+  const asideRef = useRef<HTMLElement>(null);
+  const revealRef = useRef<HTMLButtonElement>(null);
+  const collapse = (refocus: boolean) => {
+    setExpandedAt(null);
+    if (refocus) revealRef.current?.focus();
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a document listener collapses the expanded card on a press outside it
+  useEffect(() => {
+    if (!expanded) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        asideRef.current?.contains(target) ||
+        // Menus the card opens portal out of it.
+        target.closest('[data-slot$="-popup"], [data-slot$="-positioner"]')
+      )
+        return;
+      setExpandedAt(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [expanded]);
   // The mode derives from canvas measurements, the preview frame and the
   // inline flag, which live in three stores, so no single write site sees the
   // card leave popover mode. A flag left set would reopen the popover unasked
@@ -70,63 +139,106 @@ export function ThreadDetailsCard({
       useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", false);
   }, [mode, popoverOpen, threadRef]);
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
-  const { environmentId, threadId } = threadRef;
-  // Re-measures when the density or measurement key changes, so each density's
-  // height is measured once it renders.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the card's DOM height via ResizeObserver and reports it to the canvas
   useLayoutEffect(() => {
     const element = contentElement;
-    if (!element || density === "essential") return;
+    if (!element) return;
     const measure = () => {
-      const frame = element.closest<HTMLElement>("[data-thread-details-card]");
-      const next = element.offsetHeight + (frame ? frame.offsetHeight - frame.clientHeight : 0);
-      // PR and issue lists, servers, repositories, tasks, lineage, side chats and automations scroll as they grow.
-      // Counting them toward density would hide the section and workspace controls when the user asks to see more.
-      const lists = element.querySelectorAll<HTMLElement>(
-        "[data-thread-relationships-panel], [data-thread-side-chats-panel], [data-thread-details-pr-list], [data-thread-details-issue-list], [data-thread-automations-panel], [data-thread-details-server-overflow], [data-thread-details-repository-overflow], [data-thread-details-task-list]",
-      );
-      const fittingHeight =
-        next - Array.from(lists).reduce((sum, list) => sum + list.offsetHeight, 0);
-      setMeasurements((current) => {
-        const heights = current.key === measurementKey ? current.heights : { full: 0, compact: 0 };
-        return current.key === measurementKey && heights[density] === fittingHeight
+      const frame = element.closest<HTMLElement>("[data-thread-details-frame]");
+      const cached = slotCache.current.key === fitKey ? slotCache.current.slots : {};
+      const slots: Slots = {};
+      const hidden = new Set<ThreadDetailsCutUnit>();
+      for (const unit of element.querySelectorAll<HTMLElement>("[data-thread-details-unit]")) {
+        const name = unit.dataset.threadDetailsUnit;
+        if (!isCutUnit(name)) continue;
+        if (unit.hidden) hidden.add(name);
+        else slots[name] = (slots[name] ?? 0) + unitHeight(unit);
+      }
+      let hiddenHeight = 0;
+      for (const name of hidden) {
+        slots[name] = cached[name] ?? 0;
+        hiddenHeight += slots[name];
+      }
+      slotCache.current = { key: fitKey, slots };
+      const revealElement = element.querySelector<HTMLElement>("[data-thread-details-reveal]");
+      // Before the row first shows, its size is its padding plus one 1.75rem row.
+      const reveal =
+        revealElement?.offsetHeight ||
+        parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.875;
+      // The full height counts cut sections, so the canvas and the cut never chase each other.
+      const full =
+        element.offsetHeight -
+        (revealElement?.offsetHeight ?? 0) +
+        hiddenHeight +
+        (frame ? frame.offsetHeight - frame.clientHeight : 0);
+      setFit((current) =>
+        current.key === fitKey &&
+        current.full === full &&
+        current.reveal === reveal &&
+        sameSlots(current.slots, slots)
           ? current
-          : { key: measurementKey, heights: { ...heights, [density]: fittingHeight } };
-      });
+          : { key: fitKey, full, slots, reveal },
+      );
       // Only the laid-out DOM knows the full card height, and the canvas keeps preview
       // frames clear of it, so it is reported from this measure effect.
-      if (density === "full" && cardWidth !== undefined) {
+      if (cardWidth !== undefined) {
         measureDetailsCard?.({
           threadRef: { environmentId, threadId },
           width: cardWidth,
-          fullContentHeight: next,
+          fullContentHeight: full,
         });
       }
     };
     measure();
     return observeResize(element, measure);
-  }, [
-    contentElement,
-    density,
-    measurementKey,
-    cardWidth,
-    measureDetailsCard,
-    environmentId,
-    threadId,
-  ]);
+  }, [contentElement, cardWidth, measureDetailsCard, environmentId, threadId, fitKey]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves DOM focus off a row the squeeze just hid, before the browser drops it to the page
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (cutCount > 0 && active && contentElement?.contains(active) && active.closest("[hidden]"))
+      revealRef.current?.focus();
+  }, [cutCount, contentElement]);
+  const reveal =
+    neededCut > 0 ? (
+      <div className="px-0.5 pt-0.5" data-thread-details-reveal>
+        <ThreadDetailsControl
+          ref={revealRef}
+          variant="ghost"
+          size="sm"
+          tone="muted"
+          aria-expanded={expanded}
+          onClick={() => (expanded ? collapse(false) : setExpandedAt(expandKey))}
+          className="w-full active:scale-100"
+        >
+          {expanded ? (
+            <ChevronUpIcon aria-hidden className="size-4 shrink-0" />
+          ) : (
+            <ChevronDownIcon aria-hidden className="size-4 shrink-0" />
+          )}
+          {expanded ? <T>Show fewer</T> : <T>Show all details</T>}
+        </ThreadDetailsControl>
+      </div>
+    ) : null;
+  const fullHeight = preferredPlacement?.height ?? height;
   const card = (
     <div
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
+        "isolate grid min-w-0 max-h-full grid-rows-[minmax(0,1fr)]",
         mode === "popover" &&
           "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
+        // Over the preview, the gaps between cards get a fill; no rim, so rows keep their width.
+        expanded && "rounded-pane border-0 surface-popover",
       )}
-      style={placement ? { maxHeight: height } : undefined}
+      // Expanded, the card is only as tall as its content so the preview below stays reachable.
+      style={expanded ? { maxHeight: fullHeight } : { height }}
       onContextMenu={onContextMenu}
-      data-thread-details-card
+      data-thread-details-frame
+      data-thread-details-squeezed={cutCount > 0 || undefined}
     >
-      <ScrollArea scrollFade className="min-h-0">
-        <div ref={setContentElement}>{children(density)}</div>
+      <ScrollArea orientation="vertical" className="min-h-0 min-w-0">
+        <div ref={setContentElement} className="min-w-0 overflow-x-clip">
+          {children({ cut, reveal: mode === "inline" ? reveal : null })}
+        </div>
       </ScrollArea>
     </div>
   );
@@ -162,20 +274,28 @@ export function ThreadDetailsCard({
       {placement && inlineOpen ? (
         <aside
           {...detailsArea}
+          ref={asideRef}
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
           // Skip the return transition to avoid overlapping the rising preview.
           className={cn(
-            "absolute z-20",
+            // Expanded, the card covers the floating preview (z-47 to z-49).
+            expanded ? "absolute z-50" : "absolute z-20",
             topInset > 0 && "transition-[top] duration-150 ease-out motion-reduce:transition-none",
           )}
           style={{
             right: placement.right,
             top: placement.y,
             width: placement.width,
-            maxHeight: height,
+            maxHeight: expanded ? fullHeight : height,
           }}
-          data-density={density}
+          onKeyDown={(event) => {
+            if (!expanded || event.key !== "Escape" || event.defaultPrevented) return;
+            event.preventDefault();
+            event.stopPropagation();
+            collapse(true);
+          }}
           data-thread-details-panel="inline"
+          data-sidebar-slide-track="end"
         >
           {card}
         </aside>
@@ -188,6 +308,7 @@ export function ThreadDetailsCard({
         role="dialog"
         data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
         initialFocus={() => {
+          if (onFocusRequest?.()) return false;
           requestWorkspaceFocus({ area: "details" });
           return false;
         }}
@@ -201,11 +322,7 @@ export function ThreadDetailsCard({
         variant="panel"
         padding="none"
       >
-        {mode === "popover" ? (
-          <div data-density={density} data-thread-details-panel="popover">
-            {card}
-          </div>
-        ) : null}
+        {mode === "popover" ? <div data-thread-details-panel="popover">{card}</div> : null}
       </PopoverPopup>
     </Popover>
   );

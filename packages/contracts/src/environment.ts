@@ -178,6 +178,10 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   desktopAppChannelSwitch: Schema.optionalKey(Schema.Boolean),
   /** Subscribe to command output only when advertised; older servers never send it. */
   commandOutputStreaming: Schema.optionalKey(Schema.Boolean),
+  /** Server streams conversation counts while importing agent history
+      (`agentSessions.importWithProgress`). Absent on older servers, where
+      clients must use the unary `agentSessions.import`. */
+  agentSessionImportProgress: Schema.optionalKey(Schema.Boolean),
   /** Hosts headless Chromium tabs streamed over /api/preview-stream for clients without a local runtime. */
   serverBrowser: Schema.optionalKey(Schema.Boolean),
   /** Server links to other environments (`PeerLink`) and its agents can work
@@ -232,6 +236,14 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   issueLinkedThreads: Schema.optionalKey(Schema.Boolean),
   /** Keeps more than one account per standalone issue tracker; older servers keep one. */
   issueTrackerAccounts: Schema.optionalKey(Schema.Boolean),
+  /** Answers the filesystem.createDirectory RPC. */
+  filesystemCreateDirectory: Schema.optionalKey(Schema.Boolean),
+  /** Honors parentPath on the projects.createNew RPC. */
+  newProjectParentPath: Schema.optionalKey(Schema.Boolean),
+  /** Answers the filesystem.places RPC: home folders and mounted volumes. */
+  filesystemPlaces: Schema.optionalKey(Schema.Boolean),
+  /** Answers the filesystem.searchDirectories RPC: folder names under a directory. */
+  filesystemSearchDirectories: Schema.optionalKey(Schema.Boolean),
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 

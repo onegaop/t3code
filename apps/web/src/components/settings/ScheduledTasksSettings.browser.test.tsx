@@ -282,6 +282,47 @@ describe("ScheduledTasksSettings", () => {
     );
   });
 
+  it("opens templates on a permitted secondary environment", async () => {
+    setup();
+    state.secondary = true;
+    state.tasksLoaded = false;
+    const registry = AtomRegistry.make();
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    registry.set(permissions.get(environmentId)!, false);
+    registry.set(taskList(environmentId), AsyncResult.success({ tasks: [], timeZone: "UTC" }));
+    registry.set(taskList(secondaryId), AsyncResult.success({ tasks: [], timeZone: "UTC" }));
+    await using screen = await render(
+      <RegistryContext.Provider value={registry}>
+        <ScheduledTasksSettings />
+      </RegistryContext.Provider>,
+    );
+    await screen.getByRole("button", { name: "Use template" }).first().click();
+    await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Secondary");
+  });
+
+  it.each([false, true])(
+    "hides templates when creation is denied with secondary=%s",
+    async (secondary) => {
+      setup();
+      state.secondary = secondary;
+      state.tasksLoaded = false;
+      const registry = AtomRegistry.make();
+      using _registry = { [Symbol.dispose]: () => registry.dispose() };
+      registry.set(permissions.get(environmentId)!, false);
+      registry.set(permissions.get(secondaryId)!, false);
+      registry.set(taskList(environmentId), AsyncResult.success({ tasks: [], timeZone: "UTC" }));
+      registry.set(taskList(secondaryId), AsyncResult.success({ tasks: [], timeZone: "UTC" }));
+      await using screen = await render(
+        <RegistryContext.Provider value={registry}>
+          <ScheduledTasksSettings />
+        </RegistryContext.Provider>,
+      );
+      await expect
+        .element(screen.getByRole("button", { name: "Use template" }))
+        .not.toBeInTheDocument();
+    },
+  );
+
   it.each([false, true])(
     "keeps model options when the same model is reselected (existing task: %s)",
     async (editing) => {
@@ -291,14 +332,14 @@ describe("ScheduledTasksSettings", () => {
       );
       if (!editing) {
         await screen.getByRole("button", { name: "New task" }).click();
-        await page.getByRole("combobox", { name: "Workspace" }).click();
-        await page.getByRole("option", { name: "Use the project checkout" }).click();
+        await page.getByRole("button", { name: "Project checkout" }).click();
       }
       await fillTitleAndPrompt();
       await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
       await page.getByRole("option", { name: /GPT-5.4/ }).click();
       await expect.element(page.getByRole("button", { name: "High", exact: true })).toBeVisible();
-      await page.getByRole("button", { name: editing ? "Save task" : "Create task" }).click();
+      // The submit button also shows its shortcut.
+      await page.getByRole("button", { name: editing ? /^Save task/ : /^Create task/ }).click();
       await vi.waitFor(() =>
         expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
           environmentId,
@@ -315,7 +356,7 @@ describe("ScheduledTasksSettings", () => {
     await page.getByRole("button", { name: "High", exact: true }).click();
     await page.getByRole("menuitemradio", { name: /^Low/ }).click();
     await expect.element(page.getByRole("button", { name: "Low", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Save task" }).click();
+    await page.getByRole("button", { name: /^Save task/ }).click();
     await vi.waitFor(() =>
       expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
         environmentId,
@@ -333,7 +374,7 @@ describe("ScheduledTasksSettings", () => {
     await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
     await page.getByRole("option", { name: /Plain model/ }).click();
     expect(page.getByRole("button", { name: "High", exact: true }).query()).toBeNull();
-    await page.getByRole("button", { name: "Save task" }).click();
+    await page.getByRole("button", { name: /^Save task/ }).click();
     await vi.waitFor(() =>
       expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
         environmentId,
@@ -453,7 +494,9 @@ describe("ScheduledTasksSettings", () => {
     state.tasksLoaded = true;
     await screen.rerender(<ScheduledTasksSettings taskId={task.id} />);
 
-    await expect.element(dialog.getByRole("heading", { name: "New task" })).toBeInTheDocument();
+    await expect
+      .element(dialog.getByRole("heading", { name: "New scheduled task" }))
+      .toBeInTheDocument();
     await expect.element(name).toHaveValue("My draft");
   });
 

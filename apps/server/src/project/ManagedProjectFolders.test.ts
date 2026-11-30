@@ -3,6 +3,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
+  GitCommandError,
   ProjectId,
   ThreadId,
   VcsProcessSpawnError,
@@ -20,6 +21,7 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import { ChildProcessSpawner } from "effect/process";
 import * as Scope from "effect/Scope";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
 import * as GitManager from "../git/GitManager.ts";
@@ -61,6 +63,7 @@ const layerEnrichment = ProjectEnrichmentService.layer.pipe(
 const layerRealGit = GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer));
 
 interface HarnessOptions {
+  readonly fileSystem?: (real: FileSystem.FileSystem) => FileSystem.FileSystem;
   readonly vcsProcess?: Layer.Layer<VcsProcess.VcsProcess>;
   readonly git?: typeof layerRealGit;
   readonly projects?: (
@@ -70,6 +73,14 @@ interface HarnessOptions {
 
 const layer = (baseDir: string, options?: HarnessOptions) =>
   ManagedProjectFolders.layer.pipe(
+    Layer.provide(
+      options?.fileSystem === undefined
+        ? Layer.empty
+        : Layer.effect(
+            FileSystem.FileSystem,
+            FileSystem.FileSystem.pipe(Effect.map(options.fileSystem)),
+          ),
+    ),
     Layer.provide(
       options?.projects === undefined
         ? Layer.empty
@@ -368,7 +379,7 @@ it.effect("still knows No project when its folder is the target of a symlinked S
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* requireRoot;
-      const target = path.join(baseDir, "visible-chats");
+      const target = path.join(yield* fileSystem.realPath(baseDir), "visible-chats");
       yield* fileSystem.makeDirectory(target);
       yield* fileSystem.symlink(target, root);
       const { projectId } = yield* scratch.ensureScratchProject;
@@ -472,6 +483,179 @@ it.effect("starts a named project as a committed repository, and suffixes a take
         assert.equal(yield* gitOutput(first.workspaceRoot, ["status", "--porcelain"]), "");
       }),
     ),
+  ),
+);
+
+it.effect("scaffolds and registers a named project inside the chosen parent", () =>
+  withScratch(({ baseDir }) =>
+    withGitEnv(
+      TEST_IDENTITY,
+      Effect.gen(function* () {
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const projects = yield* ProjectService.ProjectService;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const parent = path.join(baseDir, "Development");
+        yield* fileSystem.makeDirectory(parent);
+        yield* fileSystem.makeDirectory(path.join(parent, "custom-app"));
+
+        const result = yield* folders
+          .createNamedProject({ name: "Custom App", parentPath: "~/Development" })
+          .pipe(Effect.provideService(HostProcess.HomeDirectory, baseDir));
+
+        assert.equal(
+          result.workspaceRoot,
+          path.join(yield* fileSystem.realPath(parent), "custom-app-2"),
+        );
+        assert.equal(
+          Option.getOrThrow(yield* projects.getById(result.projectId)).workspaceRoot,
+          result.workspaceRoot,
+        );
+        assert.equal(
+          yield* gitOutput(result.workspaceRoot, ["log", "--format=%s"]),
+          "Initial commit",
+        );
+        assert.isFalse(yield* fileSystem.exists(folders.namedProjectsRoot));
+      }),
+    ),
+  ),
+);
+
+it.effect("places a project under the canonical directory behind a parent symlink", () =>
+  withScratch(({ baseDir }) =>
+    withGitEnv(
+      TEST_IDENTITY,
+      Effect.gen(function* () {
+        if ((yield* HostProcess.Platform) === "win32") return;
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const target = path.join(baseDir, "target");
+        const parentPath = path.join(baseDir, "link");
+        yield* fileSystem.makeDirectory(target);
+        yield* fileSystem.symlink(target, parentPath);
+
+        const result = yield* folders.createNamedProject({ name: "Linked App", parentPath });
+
+        assert.equal(
+          result.workspaceRoot,
+          path.join(yield* fileSystem.realPath(target), "linked-app"),
+        );
+      }),
+    ),
+  ),
+);
+
+it.effect("rejects relative paths for the named project's parent", () =>
+  withScratch(
+    () =>
+      Effect.gen(function* () {
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+
+        for (const parentPath of [".", "./dev", "dev"]) {
+          const error = yield* Effect.flip(
+            folders.createNamedProject({ name: "Relative", parentPath }),
+          );
+          assert.equal(
+            error._tag === "NamedProjectFolderError" && error.parentFailure,
+            "relative_path",
+          );
+        }
+      }),
+    {
+      fileSystem: (real) => ({
+        ...real,
+        makeDirectory: () => Effect.die("A relative parent must be rejected before mkdir"),
+      }),
+    },
+  ),
+);
+
+it.effect("rejects a named project parent that resolves to a network path", () =>
+  withScratch(
+    ({ baseDir }) =>
+      Effect.gen(function* () {
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const error = yield* Effect.flip(
+          folders.createNamedProject({
+            name: "Via Network",
+            parentPath: baseDir,
+          }),
+        );
+
+        assert.equal(
+          error._tag === "NamedProjectFolderError" && error.parentFailure,
+          "network_path",
+        );
+      }),
+    {
+      fileSystem: (real) => ({ ...real, realPath: () => Effect.succeed("//server/share") }),
+    },
+  ),
+);
+
+it.effect("rejects a UNC target behind an ancestor junction before following it", () =>
+  withScratch(
+    ({ baseDir }) =>
+      Effect.gen(function* () {
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const junction = path.join(baseDir, "junction");
+        yield* fileSystem.makeDirectory(junction);
+        const error = yield* folders
+          .createNamedProject({ name: "Via Network", parentPath: path.join(junction, "child") })
+          .pipe(Effect.flip);
+
+        assert.equal(
+          error._tag === "NamedProjectFolderError" && error.parentFailure,
+          "network_path",
+        );
+      }),
+    {
+      fileSystem: (real) => ({
+        ...real,
+        lstat: (folder) =>
+          real
+            .lstat(folder)
+            .pipe(
+              Effect.map((info) =>
+                /[/\\]junction$/.test(folder) ? { ...info, type: "SymbolicLink" } : info,
+              ),
+            ),
+        readLink: () => Effect.succeed(String.raw`\\server\share`),
+        stat: () => Effect.die("A network junction must be rejected before stat"),
+        realPath: () => Effect.die("A network junction must be rejected before realPath"),
+      }),
+    },
+  ),
+);
+
+it.effect("rejects missing, non-directory, network, and foreign Windows project parents", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const missing = path.join(baseDir, "missing");
+      const file = path.join(baseDir, "file");
+      yield* fileSystem.writeFileString(file, "");
+
+      for (const [parentPath, message] of [
+        [missing, "does not exist"],
+        [file, "is not a directory"],
+        ["//server/share", "Network paths"],
+        ["C:\\Code", "Windows-style paths"],
+      ] as const) {
+        const error = yield* folders
+          .createNamedProject({ name: "Custom App", parentPath })
+          .pipe(Effect.provideService(HostProcess.Platform, "darwin"), Effect.flip);
+        assert.equal(error._tag, "NamedProjectFolderError");
+        assert.include(error.message, message);
+      }
+      assert.isFalse(yield* fileSystem.exists(missing));
+      assert.isFalse(yield* fileSystem.exists(folders.namedProjectsRoot));
+    }),
   ),
 );
 
@@ -598,69 +782,310 @@ it.effect("keeps a folder that another project owns when the create conflicts", 
   ),
 );
 
-it.effect("removes the folder when the project create is rejected for another reason", () =>
-  withScratch(
-    ({ baseDir }) =>
-      withGitEnv(
-        TEST_IDENTITY,
-        Effect.gen(function* () {
-          const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
-          const fileSystem = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
+it.effect.each(["ordinary", "symlinked"] as const)(
+  "rolls back a rejected create through the physical key under a %s projects root",
+  (rootKind) =>
+    Effect.gen(function* () {
+      if (rootKind === "symlinked" && (yield* HostProcess.Platform) === "win32") return;
+      const lockKeys: string[] = [];
+      const ownerKeys: string[] = [];
+      yield* withScratch(
+        ({ baseDir }) =>
+          withGitEnv(
+            TEST_IDENTITY,
+            Effect.gen(function* () {
+              const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+              const fileSystem = yield* FileSystem.FileSystem;
+              const path = yield* Path.Path;
+              if (rootKind === "symlinked") {
+                const physicalParent = path.join(yield* fileSystem.realPath(baseDir), "physical");
+                yield* fileSystem.makeDirectory(physicalParent);
+                yield* fileSystem.symlink(physicalParent, folders.namedProjectsRoot);
+              }
 
-          const failure = yield* Effect.flip(folders.createNamedProject({ name: "Rejected" }));
+              const failure = yield* Effect.flip(folders.createNamedProject({ name: "Rejected" }));
+              const physicalParent = yield* fileSystem.realPath(folders.namedProjectsRoot);
+              const physicalKey = path.join(physicalParent, "rejected");
 
-          assert.equal(failure._tag, "NamedProjectCreateError");
-          assert.deepEqual(yield* fileSystem.readDirectory(path.resolve(baseDir, "projects")), []);
-        }),
-      ),
-    {
-      projects: (real) =>
-        ProjectService.ProjectService.of({
-          ...real,
-          create: (input) =>
-            Effect.fail(
-              new ProjectService.ProjectOperationError({
-                operation: "dispatch-project-command",
-                projectId: input.projectId,
-                cause: "store unavailable",
-              }),
-            ),
-        }),
-    },
-  ),
+              assert.equal(failure._tag, "NamedProjectCreateError");
+              const alias = path.join(folders.namedProjectsRoot, "rejected");
+              const expectedKeys = alias === physicalKey ? [physicalKey] : [physicalKey, alias];
+              assert.deepEqual(lockKeys, expectedKeys);
+              assert.deepEqual(ownerKeys, expectedKeys);
+              assert.deepEqual(yield* fileSystem.readDirectory(physicalParent), []);
+            }),
+          ),
+        {
+          projects: (real) =>
+            ProjectService.ProjectService.of({
+              ...real,
+              create: (input) =>
+                Effect.fail(
+                  new ProjectService.ProjectOperationError({
+                    operation: "dispatch-project-command",
+                    projectId: input.projectId,
+                    cause: "store unavailable",
+                  }),
+                ),
+              withWorkspaceLock: (key, operation) => {
+                lockKeys.push(key);
+                return real.withWorkspaceLock(key, operation);
+              },
+              getByWorkspaceRoot: (key) => {
+                ownerKeys.push(key);
+                return real.getByWorkspaceRoot(key);
+              },
+            }),
+        },
+      );
+    }),
 );
 
-it.effect("removes the folder when the create is cancelled before the project exists", () =>
-  Effect.gen(function* () {
-    const scaffolding = yield* Deferred.make<void>();
-    yield* withScratch(
-      ({ baseDir }) =>
-        Effect.gen(function* () {
-          const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
-          const projects = yield* ProjectService.ProjectService;
-          const fileSystem = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
+it.effect.each(["ordinary", "physical", "alias", "different symlink"] as const)(
+  "preserves a folder registered through the %s path while scaffolding fails",
+  (ownerPath) =>
+    Effect.gen(function* () {
+      if (ownerPath !== "ordinary" && (yield* HostProcess.Platform) === "win32") return;
+      const scaffolding = yield* Deferred.make<void>();
+      const failScaffold = yield* Deferred.make<void>();
+      yield* withScratch(
+        ({ baseDir }) =>
+          Effect.gen(function* () {
+            const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+            const projects = yield* ProjectService.ProjectService;
+            const fileSystem = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            const physicalParent = path.join(yield* fileSystem.realPath(baseDir), "physical");
+            if (ownerPath !== "ordinary") {
+              yield* fileSystem.makeDirectory(physicalParent);
+              yield* fileSystem.symlink(physicalParent, folders.namedProjectsRoot);
+            }
+            const workspaceRoot = path.join(folders.namedProjectsRoot, "claimed");
+            const file = path.join(workspaceRoot, "keep.txt");
+            const fiber = yield* folders
+              .createNamedProject({ name: "Claimed" })
+              .pipe(Effect.flip, Effect.forkChild);
+            yield* Deferred.await(scaffolding);
+            const ownerParent =
+              ownerPath === "physical" ? physicalParent : folders.namedProjectsRoot;
+            const otherAlias = path.join(baseDir, "other-alias");
+            if (ownerPath === "different symlink") {
+              yield* fileSystem.symlink(physicalParent, otherAlias);
+            }
+            const ownerRoot = path.join(
+              ownerPath === "different symlink" ? otherAlias : ownerParent,
+              "claimed",
+            );
+            const owner = yield* projects.create({
+              commandId: CommandId.make("command:scaffold-owner"),
+              projectId: ProjectId.make("project:scaffold-owner"),
+              title: "Owner",
+              workspaceRoot: ownerRoot,
+            });
+            assert.equal(owner.workspaceRoot, ownerRoot);
+            yield* fileSystem.writeFileString(file, "keep");
+            yield* Deferred.succeed(failScaffold, undefined);
 
-          const fiber = yield* folders
-            .createNamedProject({ name: "Cancelled" })
-            .pipe(Effect.forkChild);
-          yield* Deferred.await(scaffolding);
-          assert.deepEqual(yield* fileSystem.readDirectory(path.resolve(baseDir, "projects")), [
-            "cancelled",
-          ]);
-          yield* Fiber.interrupt(fiber);
+            assert.equal((yield* Fiber.join(fiber))._tag, "NamedProjectFolderError");
+            assert.equal(yield* fileSystem.readFileString(file), "keep");
+          }),
+        {
+          git: Layer.mock(GitVcsDriver.GitVcsDriver)({
+            readConfigValue: () => Effect.succeed(null),
+            execute: ({ cwd, operation }) =>
+              Deferred.succeed(scaffolding, undefined).pipe(
+                Effect.andThen(Deferred.await(failScaffold)),
+                Effect.andThen(
+                  Effect.fail(
+                    new GitCommandError({ command: "git", cwd, operation, detail: "init failed" }),
+                  ),
+                ),
+              ),
+          }),
+        },
+      );
+    }),
+);
 
-          assert.deepEqual(yield* fileSystem.readDirectory(path.resolve(baseDir, "projects")), []);
-          assert.deepEqual((yield* projects.snapshot).projects, []);
-        }),
-      {
-        git: Layer.mock(GitVcsDriver.GitVcsDriver)({
-          readConfigValue: () => Effect.succeed(null),
-          execute: () =>
-            Deferred.succeed(scaffolding, undefined).pipe(Effect.andThen(Effect.never)),
-        }),
-      },
-    );
-  }),
+it.effect.each(["stalls", "fails"] as const)(
+  "keeps the folder and returns the error when another project's root probe %s",
+  (probe) =>
+    Effect.gen(function* () {
+      const probed = yield* Deferred.make<void>();
+      yield* withScratch(
+        ({ baseDir }) =>
+          Effect.gen(function* () {
+            const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+            const projects = yield* ProjectService.ProjectService;
+            const fileSystem = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            yield* projects.create({
+              commandId: CommandId.make("command:hung-owner"),
+              projectId: ProjectId.make("project:hung-owner"),
+              title: "Elsewhere",
+              workspaceRoot: path.join(baseDir, "hung"),
+              createWorkspaceRootIfMissing: true,
+            });
+
+            const fiber = yield* folders
+              .createNamedProject({ name: "Kept" })
+              .pipe(Effect.flip, Effect.forkChild);
+            yield* Deferred.await(probed);
+            yield* TestClock.adjust("2 seconds");
+
+            assert.equal((yield* Fiber.join(fiber))._tag, "NamedProjectFolderError");
+            assert.deepEqual(yield* fileSystem.readDirectory(folders.namedProjectsRoot), ["kept"]);
+          }),
+        {
+          fileSystem: (real) => {
+            const hung = /[/\\]hung$/;
+            const stall = (target: string) =>
+              Deferred.succeed(probed, undefined).pipe(
+                Effect.andThen(
+                  probe === "stalls"
+                    ? Effect.never
+                    : Effect.fail(
+                        PlatformError.systemError({
+                          _tag: "PermissionDenied",
+                          module: "FileSystem",
+                          method: "lstat",
+                          pathOrDescriptor: target,
+                        }),
+                      ),
+                ),
+              );
+            return {
+              ...real,
+              lstat: (target) => (hung.test(target) ? stall(target) : real.lstat(target)),
+              realPath: (target) => (hung.test(target) ? stall(target) : real.realPath(target)),
+            };
+          },
+          git: Layer.mock(GitVcsDriver.GitVcsDriver)({
+            readConfigValue: () => Effect.succeed(null),
+            execute: ({ cwd, operation }) =>
+              Effect.fail(
+                new GitCommandError({ command: "git", cwd, operation, detail: "init failed" }),
+              ),
+          }),
+        },
+      );
+    }),
+);
+
+it.effect.each(["directory", "symlink"] as const)(
+  "preserves a replacement %s when rolling back a cancelled create",
+  (replacement) =>
+    Effect.gen(function* () {
+      if (replacement === "symlink" && (yield* HostProcess.Platform) === "win32") return;
+      const scaffolding = yield* Deferred.make<void>();
+      yield* withScratch(
+        ({ baseDir }) =>
+          Effect.gen(function* () {
+            const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+            const fileSystem = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            const workspaceRoot = path.join(folders.namedProjectsRoot, "replaced");
+            const original = path.join(baseDir, "original");
+            const fiber = yield* folders
+              .createNamedProject({ name: "Replaced" })
+              .pipe(Effect.forkChild);
+            yield* Deferred.await(scaffolding);
+
+            yield* fileSystem.rename(workspaceRoot, original);
+            if (replacement === "symlink") {
+              yield* fileSystem.symlink(original, workspaceRoot);
+            } else {
+              yield* fileSystem.makeDirectory(workspaceRoot);
+            }
+            const valuableFile = path.join(workspaceRoot, "keep.txt");
+            yield* fileSystem.writeFileString(valuableFile, "keep");
+            yield* Fiber.interrupt(fiber);
+
+            assert.equal(yield* fileSystem.readFileString(valuableFile), "keep");
+          }),
+        {
+          git: Layer.mock(GitVcsDriver.GitVcsDriver)({
+            readConfigValue: () => Effect.succeed(null),
+            execute: () =>
+              Deferred.succeed(scaffolding, undefined).pipe(Effect.andThen(Effect.never)),
+          }),
+        },
+      );
+    }),
+);
+
+it.effect.each(["claiming", "scaffolding", "registering", "registered"] as const)(
+  "rolls back a cancelled named project only if it has no owner (%s)",
+  (stage) =>
+    Effect.gen(function* () {
+      const reachedStage = yield* Deferred.make<void>();
+      const finishClaim = yield* Deferred.make<void>();
+      const pause = Deferred.succeed(reachedStage, undefined).pipe(Effect.andThen(Effect.never));
+      yield* withScratch(
+        () =>
+          withGitEnv(
+            TEST_IDENTITY,
+            Effect.gen(function* () {
+              const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+              const projects = yield* ProjectService.ProjectService;
+              const fileSystem = yield* FileSystem.FileSystem;
+              const fiber = yield* folders
+                .createNamedProject({ name: "Cancelled" })
+                .pipe(Effect.forkChild);
+              yield* Deferred.await(reachedStage);
+              assert.deepEqual(yield* fileSystem.readDirectory(folders.namedProjectsRoot), [
+                "cancelled",
+              ]);
+
+              const interruption = yield* Effect.forkChild(Fiber.interrupt(fiber), {
+                startImmediately: true,
+              });
+              yield* Deferred.succeed(finishClaim, undefined);
+              yield* Fiber.join(interruption);
+
+              const owned = stage === "registered";
+              assert.deepEqual(
+                yield* fileSystem.readDirectory(folders.namedProjectsRoot),
+                owned ? ["cancelled"] : [],
+              );
+              assert.lengthOf((yield* projects.snapshot).projects, owned ? 1 : 0);
+            }),
+          ),
+        stage === "claiming"
+          ? {
+              fileSystem: (real) => ({
+                ...real,
+                lstat: (target) =>
+                  /[/\\]cancelled$/.test(target)
+                    ? real
+                        .lstat(target)
+                        .pipe(
+                          Effect.tap(() =>
+                            Deferred.succeed(reachedStage, undefined).pipe(
+                              Effect.andThen(Deferred.await(finishClaim)),
+                            ),
+                          ),
+                        )
+                    : real.lstat(target),
+              }),
+            }
+          : stage === "scaffolding"
+            ? {
+                git: Layer.mock(GitVcsDriver.GitVcsDriver)({
+                  readConfigValue: () => Effect.succeed(null),
+                  execute: () => pause,
+                }),
+              }
+            : {
+                projects: (real) =>
+                  ProjectService.ProjectService.of({
+                    ...real,
+                    create: (input) =>
+                      stage === "registering"
+                        ? pause
+                        : real.create(input).pipe(Effect.andThen(pause)),
+                  }),
+              },
+      );
+    }),
 );

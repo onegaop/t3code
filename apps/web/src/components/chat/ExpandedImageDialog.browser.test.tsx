@@ -135,6 +135,12 @@ describe("ExpandedImageDialog", () => {
     const viewport = viewportLocator.element() as HTMLElement;
     const image = screen.getByRole("img", { name: "large.png" }).element() as HTMLElement;
     await vi.waitFor(() => expect(image.style.width).not.toBe(""));
+    await vi.waitFor(() => {
+      const dialog = image.closest('[role="dialog"]')!;
+      expect(dialog.getAnimations().some((animation) => animation.playState === "running")).toBe(
+        false,
+      );
+    });
     const fitWidth = image.getBoundingClientRect().width;
     const wheels: { ctrlKey: boolean; canceled: boolean }[] = [];
     const recordWheel = (event: WheelEvent) =>
@@ -216,15 +222,21 @@ describe("ExpandedImageDialog", () => {
     await expect.element(image).toBeVisible();
     const rects = () =>
       [image, caption].map((locator) => locator.element().getBoundingClientRect().toJSON());
+    // The redesign's dialog scales in; measure once it has settled.
+    await Promise.all(document.getAnimations().map((animation) => animation.finished));
     const before = rects();
 
     await userEvent.click(screen.getByRole("button", { name: "Draw on image" }));
     await expect.element(screen.getByRole("button", { name: "Done" })).toHaveFocus();
-    expect(rects()).toEqual(before);
+    expect(image.element().getBoundingClientRect().toJSON()).toEqual(before[0]);
+    // The drawing tools take the toolbar's place: one toolbar, Back stays.
+    await expect.element(caption).not.toBeInTheDocument();
     await expect
       .element(screen.getByRole("button", { name: "Draw on image" }))
-      .toHaveAttribute("aria-pressed", "true");
-    await expect.element(screen.getByRole("button", { name: "Next media" })).toBeEnabled();
+      .not.toBeInTheDocument();
+    expect(document.querySelectorAll("[role=toolbar]")).toHaveLength(1);
+    // The redesign moves between media with its thumbnail strip.
+    await expect.element(screen.getByRole("option", { name: "other.png (2/2)" })).toBeEnabled();
 
     // The close button cancels the drawing and keeps the preview open.
     await userEvent.click(screen.getByRole("button", { name: "Cancel drawing" }));

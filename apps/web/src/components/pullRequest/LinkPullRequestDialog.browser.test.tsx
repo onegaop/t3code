@@ -95,9 +95,8 @@ it.each([{ isComposing: true }, { keyCode: 229 }, { repeat: true }])(
     await using dialog = await openDialog();
 
     await act(() => dialog.input.element().dispatchEvent(enterEvent(ignoredEnter)));
-    await expect
-      .element(page.getByText("Paste a pull request URL or enter 123 / #123."))
-      .not.toBeInTheDocument();
+    // The description repeats this hint, so only a validation alert would show the Enter landed.
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
     expect(linking.changeLink).not.toHaveBeenCalled();
 
     await dialog.input.fill(PR_URL);
@@ -143,4 +142,23 @@ it("shows the number error in the UI language when the thread has no repository"
   expect(page.getByText(/this thread has no repository/).query()).toBeNull();
   initializeI18n(() => {});
   appAtomRegistry.reset();
+});
+
+it("opens one dialog when another thread's chat view is retained", async () => {
+  const threadRef = {
+    environmentId: EnvironmentId.make("environment"),
+    threadId: ThreadId.make("thread"),
+  };
+  await using _screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <LinkPullRequestDialogHost hostThreadRef={threadRef} />
+      <LinkPullRequestDialogHost
+        hostThreadRef={{ ...threadRef, threadId: ThreadId.make("other") }}
+      />
+    </RegistryContext.Provider>,
+  );
+  await act(() => openLinkPullRequestDialog(threadRef));
+
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await expect.element(page.getByPlaceholder("Pull request URL or #42")).toHaveFocus();
 });

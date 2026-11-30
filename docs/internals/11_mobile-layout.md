@@ -19,9 +19,13 @@ screen never asks which platform or window width it is on.
 2. **Workspace shell.** [`features/layout`](../../apps/mobile/src/features/layout/) owns placement
    and widths, from the width class in [`layout.ts`](../../apps/mobile/src/lib/layout.ts):
    - _Expanded_: sidebar, content and inspector columns.
-   - _Medium_ (600–720pt wide): the sidebar sits beside a list and floats over a page.
+   - _Medium_ (600–720pt wide): the sidebar sits beside a list, floats over a standalone page, and
+     joins the sliding strip when an inspector is open.
    - _Compact_ (under 600pt either way): the sidebar is the root, and pages push.
-   - Where the inspector column does not fit, the inspector is a sheet.
+   - Where the inspector column fits beside the page but all three columns cannot fit at once
+     (JS/Android split layouts such as unfolded foldables), sidebar, content, and inspector form one
+     sliding strip with a tappable peek edge for the tucked column. On compact screens or native
+     split views where the inspector column does not fit, the inspector is a sheet.
 
    The workspace tabs, dock and toolbars live in `features/layout/workspace`. Stacks nested in a
    sheet or popover, and screens rendered under a route of their own, also come from here.
@@ -47,6 +51,11 @@ Platform splits live in layers 1, 2 and 4, as `.ios` and `.android` files.
 
 - iPadOS 18–25 runs the JS columns, and the iOS deployment target is 18. Code that looks
   Android-only in the JS column path is still live on those iPads.
+- The JS workspace remembers the page and inspector's share of their combined width. The
+  carousel's sidebar end uses the list pane's own width. During a JS divider drag, translate the
+  handle and guide on the UI thread and keep the feeds at their committed widths. Commit both
+  pane widths and save the fraction when the user releases the divider. A physical hinge gap
+  fixes that boundary.
 - Android renders `Home` twice: in the sidebar column and as the root of the content stack. The
   sidebar copy is never the focused route, so hooks that gate on focus (such as Back handling)
   must also accept `usePaneRole() === "sidebar"`.

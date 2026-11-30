@@ -1,3 +1,4 @@
+import { useLayoutPane } from "../../layout/layoutPaneContext";
 import { useAtomMount } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-visits";
@@ -8,6 +9,8 @@ import { environmentCatalog } from "../../connection/catalog";
 import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
 import { useUiStateStore } from "../../uiStateStore";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
+import { findLayoutTab, type LayoutTab } from "../../layout/layoutModel";
+import { useLayoutStore } from "../../layout/layoutStore";
 
 const isDocumentViewed = () => {
   const activity = getDocumentActivity();
@@ -19,19 +22,52 @@ const documentViewedAtom = Atom.make((get) => {
   return isDocumentViewed();
 }).pipe(Atom.withLabel("document-viewed"));
 
-const threadVisitTracker = createThreadVisitTracker({
-  threadShellAtom: environmentThreadShells.threadShellAtom,
-  sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
-  visit: threadEnvironment.visit,
-  markLocalVisit: (ref, visitedAt) =>
-    useUiStateStore.getState().markThreadVisited(scopedThreadKey(ref), visitedAt),
-  viewingAtom: documentViewedAtom,
-});
+function makeVisitTracker() {
+  return createThreadVisitTracker({
+    dispatchedVisits: new Map(),
+    threadShellAtom: environmentThreadShells.threadShellAtom,
+    sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
+    visit: threadEnvironment.visit,
+    markLocalVisit: (ref, visitedAt) =>
+      useUiStateStore.getState().markThreadVisited(scopedThreadKey(ref), visitedAt),
+    viewingAtom: documentViewedAtom,
+  });
+}
+
+// By id: switching threads replaces the tab object, and a tracker per object sent each visit twice.
+const trackersByTabId = new Map<string, ReturnType<typeof makeVisitTracker>>();
+const loneTracker = makeVisitTracker();
+function trackerForTab(tabId: string | null) {
+  if (tabId === null) return loneTracker;
+  let tracker = trackersByTabId.get(tabId);
+  if (!tracker) {
+    tracker = makeVisitTracker();
+    trackersByTabId.set(tabId, tracker);
+  }
+  return tracker;
+}
+
+function layoutTabThreadKey(tab: LayoutTab) {
+  const content = tab.content;
+  if (content.kind === "surface") return scopedThreadKey(content.threadRef);
+  if (content.kind === "chat" && content.target.kind === "server") {
+    return scopedThreadKey(content.target.threadRef);
+  }
+  return null;
+}
 
 // The visit watermark is the one part of the chat view that follows the
 // shell's updatedAt, which ticks while a run streams. The tracker subscribes to
 // it outside React, so ChatView keeps reading the quiet shell.
 export function ThreadVisitWatermark(props: { readonly threadRef: ScopedThreadRef }) {
-  useAtomMount(threadVisitTracker(props.threadRef));
+  const { visible, tabId } = useLayoutPane();
+  const tab = useLayoutStore(
+    (state) => findLayoutTab(state.layout, (candidate) => candidate.id === tabId)?.tab ?? null,
+  );
+  const tabThreadKey = tab ? layoutTabThreadKey(tab) : null;
+  const onScreen = useLayoutStore(
+    (state) => tabThreadKey === null || state.onScreenThreadKeys.has(tabThreadKey),
+  );
+  useAtomMount(trackerForTab(tabId)(visible && onScreen ? props.threadRef : null));
   return null;
 }

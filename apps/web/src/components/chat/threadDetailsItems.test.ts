@@ -5,6 +5,7 @@ import {
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   setThreadDetailsItem,
+  shouldShowComposerWorkspace,
   THREAD_DETAILS_ITEMS,
 } from "./threadDetailsItems";
 
@@ -44,15 +45,15 @@ describe("thread details items", () => {
     ).toEqual([
       "relationships",
       "tasks",
-      "usage",
-      "context",
-      "machineLoad",
       "environment",
       "openIn",
-      "scripts",
       "branch",
       "git",
       "repositories",
+      "scripts",
+      "usage",
+      "context",
+      "machineLoad",
       "servers",
       "automations",
     ]);
@@ -66,7 +67,7 @@ describe("thread details items", () => {
       moveThreadDetailsBlock(
         resolveThreadDetailsOrder({ threadDetailsOrder: moved }),
         "usage",
-        "tasks",
+        "scripts",
       ),
     ).toEqual([]);
     expect(moveThreadDetailsBlock(order, "environment", "openIn").slice(0, 2)).toEqual([
@@ -74,4 +75,19 @@ describe("thread details items", () => {
       "environment",
     ]);
   });
+});
+
+it.each([
+  { started: false, embedded: false, items: {}, show: true },
+  { started: true, embedded: false, items: {}, show: false },
+  { started: true, embedded: true, items: {}, show: true },
+  { started: true, embedded: false, items: { branch: false }, show: true },
+  { started: true, embedded: false, items: { environment: false }, show: true },
+  { started: true, embedded: false, items: { branch: false, environment: false }, show: true },
+])("keeps workspace actions reachable: %o", ({ started, embedded, items, show }) => {
+  const visibility = resolveThreadDetailsVisibility({
+    threadDetailsItems: items,
+    threadDetailsUsageEnabled: false,
+  });
+  expect(shouldShowComposerWorkspace({ isServerThread: started, embedded, visibility })).toBe(show);
 });

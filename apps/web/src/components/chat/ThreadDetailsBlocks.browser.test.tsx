@@ -19,7 +19,6 @@ const blocks = { environment: row("Environment"), scripts: row("Scripts") };
 const card = (open: boolean, order = ["environment", "openIn", "scripts"]) => (
   <ThreadDetailsBlocks
     order={order as never}
-    density="full"
     blocks={{ ...blocks, openIn: open && row("Open") } as never}
   />
 );

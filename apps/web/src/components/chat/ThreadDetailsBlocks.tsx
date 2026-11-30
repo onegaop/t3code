@@ -17,7 +17,8 @@ import { createPortal } from "react-dom";
 
 import { updateClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { Button } from "../ui/button";
+import type { ThreadDetailsCutUnit } from "./threadDetailsCardLayout";
 import { THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS } from "./threadDetailsPanelStyles";
 import {
   moveThreadDetailsBlock,
@@ -43,7 +44,8 @@ function sameIdsAsBefore(ids: string[]) {
 export function ThreadDetailsBlocks(props: {
   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
-  readonly density: "full" | "compact" | "essential";
+  readonly cut?: ReadonlySet<ThreadDetailsCutUnit>;
+  readonly reveal?: ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -57,13 +59,13 @@ export function ThreadDetailsBlocks(props: {
   const shown = props.order
     .filter((id) => props.blocks[id] !== null)
     .map((id) => THREAD_DETAILS_BLOCKS.find((block) => block.id === id)!);
-  // Neighbors of one group share a section, as the card laid them out before blocks could move.
-  const runs: Block[][] = [];
+  const runs: { readonly workspace: boolean; readonly blocks: Block[] }[] = [];
   for (const block of shown) {
     const last = runs.at(-1);
-    if (last && block.group !== null && last[0]!.group === block.group) last.push(block);
-    else runs.push([block]);
+    if (block.group !== null && last?.workspace) last.blocks.push(block);
+    else runs.push({ workspace: block.group !== null, blocks: [block] });
   }
+  const firstWorkspace = runs.findIndex((run) => run.workspace);
   // A block that renders nothing is hidden by CSS. Left in the list, its zero-size box throws
   // its neighbors' drag offsets off the card, so a drag skips it. Content can come and go mid-drag.
   const syncHiddenBlocks = () => {
@@ -89,7 +91,6 @@ export function ThreadDetailsBlocks(props: {
       ),
     });
   };
-  const groupTitles = { workspace: gt("Workspace"), versionControl: gt("Version Control") };
   const sortableIds = sameIdsAsBefore(
     shown.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
   );
@@ -149,54 +150,73 @@ export function ThreadDetailsBlocks(props: {
         // shifting blocks across sections cannot show. A line marks where the block lands.
         strategy={() => null}
       >
-        <div ref={listRef} className="contents">
+        <div ref={listRef} className="flex flex-col gap-1">
           {runs.map((run, index) => {
-            const group = run[0]!.group;
-            const rows = run.map((block) => (
-              // Plain DOM around the block: a wrapper component would re-render with every card render,
-              // since the block's content is a new element each time. Only the grip uses the drag state.
-              <div
-                key={block.id}
-                data-thread-details-block-id={block.id}
-                className="group/block relative has-[>div:last-child:empty]:hidden has-[>button[data-dragging]]:opacity-40"
-              >
-                <BlockGrip
-                  block={block}
-                  inset={group === null ? "section" : "row"}
-                  disabled={hiddenWhileDragging.has(block.id)}
-                />
-                <div data-thread-details-block>{props.blocks[block.id]}</div>
-              </div>
-            ));
+            const renderBlock = (block: Block) => {
+              const unit =
+                block.id === "scripts" || block.id === "repositories"
+                  ? block.id
+                  : block.group === null && firstWorkspace !== -1
+                    ? "cards"
+                    : undefined;
+              return (
+                <div
+                  key={block.id}
+                  data-thread-details-block-id={block.id}
+                  data-thread-details-unit={unit}
+                  hidden={unit !== undefined && props.cut?.has(unit)}
+                  className="group/block relative has-[>div:last-child:empty]:hidden has-[>div[data-dragging]]:opacity-40"
+                >
+                  <BlockGrip
+                    block={block}
+                    inset={block.group === null ? "section" : "row"}
+                    disabled={hiddenWhileDragging.has(block.id)}
+                  />
+                  <div data-thread-details-block>{props.blocks[block.id]}</div>
+                </div>
+              );
+            };
+            if (!run.workspace) return run.blocks.map(renderBlock);
+            const groups: { kind: NonNullable<Block["group"]>; key: string; blocks: Block[] }[] =
+              [];
+            for (const block of run.blocks) {
+              if (block.group === null) continue;
+              const last = groups.at(-1);
+              if (last?.kind === block.group) last.blocks.push(block);
+              else {
+                const previous = groups.filter((group) => group.kind === block.group).length;
+                groups.push({
+                  kind: block.group,
+                  key: `${block.group}-${previous}`,
+                  blocks: [block],
+                });
+              }
+            }
             return (
-              <div
-                // Stable while blocks move within a run, so the section keeps its children's state.
-                key={
-                  group === null
-                    ? run[0]!.id
-                    : `${group}-${runs.slice(0, index).filter((other) => other[0]!.group === group).length}`
-                }
-                data-thread-details-unit
-                // A unit hides when its blocks render nothing; a divider follows only a unit that shows.
-                className={cn(
-                  "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
-                  (group !== "versionControl" || props.density === "full") &&
-                    "border-border/65 [[data-thread-details-unit]:has([data-thread-details-block]:not(:empty))~&]:border-t",
-                )}
+              <section
+                key={index === firstWorkspace ? "workspace" : run.blocks[0]!.id}
+                aria-label={gt("Workspace")}
+                data-thread-details-card
+                className="surface-tray rounded-pane p-1"
               >
-                {group === null ? (
-                  rows
-                ) : (
-                  <ThreadDetailsSection
-                    headingId={`thread-details-${run[0]!.id}-group-heading`}
-                    title={groupTitles[group]}
-                    showHeading={false}
-                    separated={false}
-                  >
-                    <div className="flex flex-col">{rows}</div>
-                  </ThreadDetailsSection>
+                {groups.map((group) =>
+                  group.kind === "usage" ? (
+                    <div
+                      key={group.key}
+                      className="flex flex-col gap-1.5 px-0.5 pt-1.5 pb-0.5 [&>[data-thread-details-block-id]~[data-thread-details-block-id]]:border-t [&>[data-thread-details-block-id]~[data-thread-details-block-id]]:border-divider [&>[data-thread-details-block-id]~[data-thread-details-block-id]]:pt-1.5"
+                      data-thread-details-unit="usage"
+                      hidden={props.cut?.has("usage")}
+                    >
+                      {group.blocks.map(renderBlock)}
+                    </div>
+                  ) : (
+                    <div key={group.key} className="surface-composer rounded-card p-0.5">
+                      {group.blocks.map(renderBlock)}
+                    </div>
+                  ),
                 )}
-              </div>
+                {index === firstWorkspace ? props.reveal : null}
+              </section>
             );
           })}
         </div>
@@ -208,7 +228,7 @@ export function ThreadDetailsBlocks(props: {
             <div
               className={cn(
                 THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
-                "flex w-fit items-center border-border/65 bg-popover shadow-md",
+                "surface-floating flex w-fit items-center",
               )}
             >
               <GripVerticalIcon className="size-3 text-muted-foreground" aria-hidden />
@@ -256,27 +276,30 @@ const BlockGrip = memo(function BlockGrip(props: {
           )}
         />
       ) : null}
-      <button
-        type="button"
-        ref={(node) => {
-          setActivatorNodeRef(node);
-          // The block moves as a whole, so the sortable node is the block around the grip.
-          setNodeRef(node?.parentElement ?? null);
-        }}
+      <div
         data-dragging={isDragging || undefined}
-        // Inline: the grip must stay out of flow even without styles, or it skews the card's measured height.
         style={{ position: "absolute" }}
-        {...attributes}
-        {...listeners}
-        aria-label={gt("Move {name}", { name: m(props.block.label) })}
         className={cn(
-          "z-10 flex h-8 w-2.5 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/block:opacity-100 active:cursor-grabbing pointer-coarse:hidden",
-          props.inset === "section" ? "start-0 top-2" : "-start-2 top-0",
+          "z-10 opacity-0 group-hover/block:opacity-100 focus-within:opacity-100 pointer-coarse:hidden",
+          props.inset === "section" ? "start-0 top-1" : "-start-2 top-0.5",
           isDragging && "opacity-100",
         )}
       >
-        <GripVerticalIcon className="size-3" aria-hidden />
-      </button>
+        <Button
+          size="icon-micro"
+          variant="ghost-muted"
+          ref={(node) => {
+            setActivatorNodeRef(node);
+            setNodeRef(node?.closest<HTMLElement>("[data-thread-details-block-id]") ?? null);
+          }}
+          {...attributes}
+          {...listeners}
+          aria-label={gt("Move {name}", { name: m(props.block.label) })}
+          className="cursor-grab touch-none active:cursor-grabbing"
+        >
+          <GripVerticalIcon aria-hidden />
+        </Button>
+      </div>
     </>
   );
 });

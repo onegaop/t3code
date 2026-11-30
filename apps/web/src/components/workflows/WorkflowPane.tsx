@@ -4,10 +4,12 @@ import { EnvironmentId, ThreadId, type WorkflowRunReference } from "@t3tools/con
 import { useGT } from "gt-react";
 import { BotIcon, Maximize2Icon, XIcon } from "lucide-react";
 
+import { useLayoutPane } from "../../layout/layoutPaneContext";
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../ui/button";
+import { PanelFrame } from "../ui/panel-frame";
 import {
   activeWorkflowPaneIndex,
   closeWorkflowPaneTab,
@@ -44,6 +46,7 @@ export default function WorkflowPane({
   readonly electron?: boolean;
 }) {
   const gt = useGT();
+  const { trailingEdge } = useLayoutPane();
   const detail = useEnvironmentQuery(
     runId === null ? null : serverEnvironment.workflowRun({ environmentId, input: { runId } }),
   );
@@ -85,84 +88,90 @@ export default function WorkflowPane({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div
-        className={cn(
-          "flex h-(--workspace-topbar-height) shrink-0 items-center gap-1 border-b ps-2 pe-2",
-          electron && "drag-region wco:pr-(--workspace-native-controls-inset)",
-        )}
-      >
+      <PanelFrame.Toolbar density="compact" className="h-(--workspace-topbar-height)">
         <div
-          role="tablist"
-          aria-label={gt("Open beside the run")}
           className={cn(
-            "me-auto flex min-w-0 gap-0.5 overflow-x-auto",
-            electron && "[-webkit-app-region:no-drag]",
+            "flex min-w-0 flex-1 items-center gap-1.5 self-stretch",
+            electron && "drag-region",
+            electron && trailingEdge && "wco:pr-(--workspace-native-controls-inset)",
           )}
         >
-          {tabs.map((tab, index) => (
-            <div
-              key={
-                "thread" in tab ? `thread:${tab.env ?? ""}:${tab.thread}` : `${tab.kind}:${tab.key}`
-              }
-              className={cn(
-                "flex max-w-56 min-w-0 shrink-0 items-center rounded-md text-xs",
-                index === activeIndex
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={index === activeIndex}
-                className="flex min-w-0 cursor-pointer items-center gap-1.5 py-1 ps-2 pe-1"
-                onClick={() => onChange(openWorkflowPaneTab(state, tab))}
-              >
-                {"thread" in tab ? (
-                  <>
-                    <BotIcon aria-hidden className="size-3 shrink-0" />
-                    <span className="truncate">
-                      <WorkflowThreadTabLabel threadRef={threadOf(tab)} />
-                    </span>
-                  </>
-                ) : (
-                  <ReferenceTabLabel reference={referenceOf(tab)} fallback={tab.kind} />
+          <div
+            role="tablist"
+            aria-label={gt("Open beside the run")}
+            className={cn(
+              "me-auto flex min-w-0 gap-1 overflow-x-auto",
+              electron && "[-webkit-app-region:no-drag]",
+            )}
+          >
+            {tabs.map((tab, index) => (
+              <div
+                key={
+                  "thread" in tab
+                    ? `thread:${tab.env ?? ""}:${tab.thread}`
+                    : `${tab.kind}:${tab.key}`
+                }
+                className={cn(
+                  "flex max-w-56 min-w-0 shrink-0 items-center rounded-control text-meta",
+                  index === activeIndex
+                    ? "surface-selected text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
-              </button>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={gt("Close tab")}
-                onClick={() => onChange(closeWorkflowPaneTab(state, index))}
               >
-                <XIcon />
-              </Button>
-            </div>
-          ))}
-        </div>
-        {openFull === null ? null : (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  role="tab"
+                  aria-selected={index === activeIndex}
+                  className="min-w-0"
+                  onClick={() => onChange(openWorkflowPaneTab(state, tab))}
+                >
+                  {"thread" in tab ? (
+                    <>
+                      <BotIcon aria-hidden className="size-3 shrink-0" />
+                      <span className="truncate">
+                        <WorkflowThreadTabLabel threadRef={threadOf(tab)} />
+                      </span>
+                    </>
+                  ) : (
+                    <ReferenceTabLabel reference={referenceOf(tab)} fallback={tab.kind} />
+                  )}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={gt("Close tab")}
+                  onClick={() => onChange(closeWorkflowPaneTab(state, index))}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+            ))}
+          </div>
+          {openFull === null ? null : (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={
+                active !== undefined && "thread" in active
+                  ? gt("Open as a full thread")
+                  : gt("Open on its own page")
+              }
+              onClick={openFull}
+            >
+              <Maximize2Icon />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={
-              active !== undefined && "thread" in active
-                ? gt("Open as a full thread")
-                : gt("Open on its own page")
-            }
-            onClick={openFull}
+            aria-label={gt("Close the pane")}
+            onClick={() => onChange({})}
           >
-            <Maximize2Icon />
+            <XIcon />
           </Button>
-        )}
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={gt("Close the pane")}
-          onClick={() => onChange({})}
-        >
-          <XIcon />
-        </Button>
-      </div>
+        </div>
+      </PanelFrame.Toolbar>
       <div role="tabpanel" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {active === undefined ? null : "thread" in active ? (
           <WorkflowThreadPane
@@ -177,7 +186,7 @@ export default function WorkflowPane({
             reference={activeReference}
           />
         ) : (
-          <p className="p-3 text-xs text-muted-foreground" role="status">
+          <p className="p-3 text-meta text-muted-foreground" role="status">
             {detail.data === null ? gt("Loading…") : gt("This run no longer lists it.")}
           </p>
         )}

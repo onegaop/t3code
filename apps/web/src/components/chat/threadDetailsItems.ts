@@ -82,10 +82,17 @@ export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibi
 export const THREAD_DETAILS_BLOCKS = [
   { id: "environment", group: "workspace", label: msg("Environment and worktree") },
   { id: "openIn", group: "workspace", label: msg("Open in editor") },
+  { id: "branch", group: "workspace", label: msg("Branch and pull request") },
+  { id: "git", group: "workspace", label: msg("Git actions") },
+  { id: "repositories", group: "workspace", label: msg("Repositories") },
   { id: "scripts", group: "workspace", label: msg("Project scripts") },
-  { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
-  { id: "git", group: "versionControl", label: msg("Git actions") },
-  { id: "repositories", group: "versionControl", label: msg("Repositories") },
+  { id: "usage", group: "usage", label: msg("Usage limits") },
+  { id: "context", group: "usage", label: msg("Context window") },
+  {
+    id: "machineLoad",
+    group: "usage",
+    label: msg("Machine load", { $context: "thread details item: CPU, memory and disk use" }),
+  },
   {
     id: "servers",
     group: null,
@@ -94,13 +101,6 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
-  { id: "usage", group: null, label: msg("Usage limits") },
-  { id: "context", group: null, label: msg("Context window") },
-  {
-    id: "machineLoad",
-    group: null,
-    label: msg("Machine load", { $context: "thread details item: CPU, memory and disk use" }),
-  },
 ] as const;
 
 export type ThreadDetailsBlockId = (typeof THREAD_DETAILS_BLOCKS)[number]["id"];
@@ -140,9 +140,21 @@ export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBl
   return order.join() === DEFAULT_BLOCK_ORDER.join();
 }
 
-/** Also clears the retired Labs flag, so Usage and Context return to off. */
+/** Restore the canvas defaults and clear the retired Labs flag. */
 export const RESET_THREAD_DETAILS_ITEMS = {
   threadDetailsItems: {},
   threadDetailsOrder: [],
   threadDetailsUsageEnabled: false,
 } satisfies Partial<ClientSettings>;
+
+export function shouldShowComposerWorkspace({
+  isServerThread,
+  embedded,
+  visibility,
+}: {
+  isServerThread: boolean;
+  embedded: boolean;
+  visibility: ThreadDetailsVisibility;
+}) {
+  return !isServerThread || embedded || !visibility.branch || !visibility.environment;
+}

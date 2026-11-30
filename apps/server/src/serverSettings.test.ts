@@ -5,6 +5,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   globalIdleCompaction,
   type ManagedPolicyDocument,
+  DEFAULT_LAYOUT_SETTINGS,
   ModelSelection,
   ProjectId,
   ProjectScript,
@@ -13,6 +14,7 @@ import {
   ProviderInstanceId,
   resolveProviderInstanceEnabled,
   SecretProviderId,
+  ServerConfig as ServerConfigContract,
   ServerSettings,
   ServerSettingsPatch,
   UsageLimitSourceConfig,
@@ -56,7 +58,10 @@ const decodePreHttpUsageLimitSources = Schema.decodeUnknownSync(
 
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 const decodeServerSettingsJson = Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings));
-const decodeServerSettingsPatch = Schema.decodeUnknownEffect(ServerSettingsPatch);
+const decodeClientConfigSettings = Schema.decodeEffect(
+  Schema.toType(ServerConfigContract.fields.settings),
+);
+const decodeSettingsPatch = Schema.decodeUnknownEffect(ServerSettingsPatch);
 
 const layerServerSettings = (policy?: ManagedPolicyDocument) =>
   ServerSettingsModule.layer.pipe(
@@ -232,6 +237,86 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }),
     ).pipe(Effect.provide(layerServerSettings())),
   );
+  it.effect("retains layout only for client migration across unrelated saves and restarts", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const legacyLayout = { ...DEFAULT_LAYOUT_SETTINGS, terminalPlacement: "new-column" as const };
+      yield* fs.writeFileString(
+        config.settingsPath,
+        JSON.stringify({
+          layout: legacyLayout,
+          responseStreamingMode: "turn",
+          projectSettingsOverrides: {
+            legacy: { layout: { template: "retired-shape" }, defaultAutoPull: true },
+          },
+        }),
+      );
+
+      const settings = yield* service.getSettings;
+      const clientSettings = yield* decodeClientConfigSettings(
+        ServerSettingsModule.redactServerSettingsForClient(settings, { secretReferences: true }),
+      );
+      assert.deepEqual(clientSettings.layout, legacyLayout);
+      const projectSettingsOverrides: unknown = settings.projectSettingsOverrides;
+      assert.deepEqual(projectSettingsOverrides, {
+        [ProjectId.make("legacy")]: {
+          layout: { template: "retired-shape" },
+          defaultAutoPull: true,
+        },
+      });
+      yield* service.updateSettings(
+        yield* decodeSettingsPatch({
+          responseStreamingMode: "paragraph",
+          layout: { ...legacyLayout, newTabPosition: "end" },
+        }),
+      );
+      const persisted = JSON.parse(yield* fs.readFileString(config.settingsPath));
+      assert.deepEqual(persisted.layout, legacyLayout);
+      assert.notProperty(persisted, "legacyLayout");
+      assert.deepEqual(persisted.projectSettingsOverrides, {
+        legacy: { layout: { template: "retired-shape" }, defaultAutoPull: true },
+      });
+
+      const restarted = yield* Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        return yield* service.getSettings;
+      }).pipe(
+        Effect.provide(
+          Layer.fresh(ServerSettingsModule.layer).pipe(Layer.provide(ManagedPolicy.layerTest())),
+        ),
+      );
+      assert.deepEqual(
+        (yield* decodeClientConfigSettings(
+          ServerSettingsModule.redactServerSettingsForClient(restarted, { secretReferences: true }),
+        )).layout,
+        legacyLayout,
+      );
+      assert.equal(restarted.responseStreamingMode, "paragraph");
+    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
+  );
+
+  it.effect("ignores malformed retired layout without resetting other server settings", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      yield* fs.writeFileString(
+        config.settingsPath,
+        JSON.stringify({
+          layout: { template: "retired-shape" },
+          responseStreamingMode: "turn",
+          enableAgentBrowserAccess: false,
+        }),
+      );
+      const settings = yield* service.getSettings;
+      assert.notProperty(settings, "layout");
+      assert.equal(settings.responseStreamingMode, "turn");
+      assert.isFalse(settings.enableAgentBrowserAccess);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("migrates saved token delivery to paragraph buffering without resetting settings", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
@@ -339,7 +424,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
       const write = (entry: unknown) =>
-        decodeServerSettingsPatch({ secretProviders: { personal: entry } }).pipe(
+        decodeSettingsPatch({ secretProviders: { personal: entry } }).pipe(
           Effect.flatMap(service.updateSettings),
           Effect.flip,
         );
@@ -1986,7 +2071,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         settings.textGenerators[router]?.apiKey,
       ];
       const kept = (secret: SettingsSecretValue) => [secret, secret, secret];
-      yield* decodeServerSettingsPatch({
+      yield* decodeSettingsPatch({
         secretProviders: {
           personal: { kind: "one_password", label: "Personal", config: { account: "my" } },
         },
@@ -2072,7 +2157,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const work = { provider: SecretProviderId.make("work"), reference: "op://Work/token" };
       const instanceId = ProviderInstanceId.make("antigravity_refs");
       const hub = UsageLimitSourceId.make("hub");
-      yield* decodeServerSettingsPatch({
+      yield* decodeSettingsPatch({
         secretProviders: {
           personal: { kind: "one_password", label: "Personal", config: { account: "my" } },
           work: { kind: "one_password", label: "Work", config: { account: "work" } },
@@ -3699,7 +3784,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           reference: "op://Private/Anthropic/key",
         };
         yield* withPolicy(undefined, (service) =>
-          decodeServerSettingsPatch({
+          decodeSettingsPatch({
             secretProviders: {
               personal: { kind: "one_password", label: "Personal", config: { account: "my" } },
             },

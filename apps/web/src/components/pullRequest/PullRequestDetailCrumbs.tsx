@@ -1,13 +1,15 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { T, useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 
+import { resolvePullRequestState } from "./pullRequestPresentation";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";
-import { Button } from "../ui/button";
+import { Badge } from "../ui/badge";
+import { Button, InlineButton } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { openOnHostLabel, showPullRequestLinkContextMenu } from "./pullRequestLinkContextMenu";
 
@@ -18,203 +20,250 @@ interface CrumbsPullRequest {
   readonly provider: string;
   readonly number: number;
   readonly repository: string;
-  readonly title: string;
+  readonly state: "open" | "merged" | "closed";
+  readonly isDraft: boolean;
 }
 
-const openNumberContextMenu = (event: ReactMouseEvent, detail: CrumbsPullRequest): void => {
+/** What a detail's crumbs name: where it lives, and its own key linking to the host. */
+export interface WorkItemCrumbsSubject {
+  readonly url: string;
+  /** The repository or tracker scope, such as `owner/repo` or a Linear team. */
+  readonly scope: string;
+  readonly scopeUrl: string | null;
+  /** `#123`, or a tracker's own key. */
+  readonly keyLabel: string;
+  readonly keyAriaLabel: string;
+  /** The host's name in "Open on GitHub" and the link's context menu. */
+  readonly openLabel: string;
+}
+
+const openKeyContextMenu = (event: ReactMouseEvent, subject: WorkItemCrumbsSubject): void => {
   event.preventDefault();
   event.stopPropagation();
   void showPullRequestLinkContextMenu({
-    url: detail.url,
-    openLabel: openOnHostLabel(sourceControlClients.get(detail.provider)),
+    url: subject.url,
+    openLabel: subject.openLabel,
     position: { x: event.clientX, y: event.clientY },
     source: contextMenuSourceOf(event),
   });
 };
 
-const ROW_CLASS_NAME =
-  "col-start-1 row-start-1 flex min-w-0 items-center gap-1 text-sm text-muted-foreground transition-[opacity,transform] ease-out motion-reduce:transform-none motion-reduce:transition-none sm:text-xs";
-
-function BackButton({ onBack, focusable }: { onBack: () => void; focusable: boolean }) {
-  const gt = useGT();
+function BackButton({
+  onBack,
+  label,
+  tooltip,
+}: {
+  onBack: () => void;
+  label: string;
+  tooltip: string;
+}) {
   return (
     <SharedTooltipTrigger
       render={
         <Button
-          size="icon-micro"
+          size="icon-xs"
           variant="ghost-muted"
-          {...(focusable ? {} : { tabIndex: -1 })}
           onClick={onBack}
-          className="-ml-1.5"
-          aria-label={gt("Back to this thread's pull requests")}
+          className="-ms-1.25"
+          aria-label={label}
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" />
         </Button>
       }
-      label={
-        <>
-          <T>Back to pull requests</T>
-        </>
-      }
+      label={tooltip}
     />
   );
 }
 
-function NumberLink({
-  detail,
-  threadRef,
+function KeyLink({
+  subject,
+  threadRef = null,
   toneClassName,
   openOnHostText,
-  focusable,
 }: {
-  detail: CrumbsPullRequest;
-  threadRef: ScopedThreadRef | null;
+  subject: WorkItemCrumbsSubject;
+  threadRef?: ScopedThreadRef | null;
   toneClassName: string;
   openOnHostText: string;
-  focusable: boolean;
 }) {
-  const gt = useGT();
   const openLink = useOpenLink(threadRef);
   return (
-    <SharedTooltipTrigger
-      render={
-        <button
-          type="button"
-          {...(focusable ? {} : { tabIndex: -1 })}
-          onClick={(event) => void openLink(detail.url, { event }).catch(console.error)}
-          onAuxClick={(event) => {
-            if (event.button === 1) void openLink(detail.url, { event }).catch(console.error);
-          }}
-          onContextMenu={(event) => openNumberContextMenu(event, detail)}
-          className={cn(
-            "inline-flex shrink-0 cursor-pointer items-center gap-0.5 font-medium underline-offset-2 hover:underline",
-            toneClassName,
-          )}
-          aria-label={gt(
-            "Open {term, select, mr {merge request} cr {change request} other {pull request}} #{number} on host",
-            {
-              term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest),
-              number: detail.number,
-            },
-          )}
-        >
-          #{detail.number}
-          <ExternalLinkIcon aria-hidden className="size-2.5" />
-        </button>
-      }
-      label={openOnHostText}
-    />
+    <span className={cn("inline-flex shrink-0", toneClassName)}>
+      <SharedTooltipTrigger
+        render={
+          <InlineButton
+            tone={null}
+            onClick={(event) => void openLink(subject.url, { event }).catch(console.error)}
+            onAuxClick={(event) => {
+              if (event.button === 1) void openLink(subject.url, { event }).catch(console.error);
+            }}
+            onContextMenu={(event) => openKeyContextMenu(event, subject)}
+            aria-label={subject.keyAriaLabel}
+          >
+            {subject.keyLabel}
+            <ExternalLinkIcon aria-hidden className="size-[13px]" />
+          </InlineButton>
+        }
+        label={openOnHostText}
+      />
+    </span>
   );
 }
 
 /**
- * The repository and number above the title, swapped for the number and title once the reader has
- * scrolled the title away.
+ * A detail's first line, shared by pull requests and issues: back, the scope, the key in its
+ * state's ink, and a badge for any state but open.
  */
-export function PullRequestDetailCrumbs({
-  detail,
-  threadRef,
+export function WorkItemDetailCrumbs({
+  subject,
+  threadRef = null,
   toneClassName,
-  condensed,
-  repositoryUrl,
   openOnHostText,
-  onBack,
+  badge,
+  back,
+  children,
 }: {
-  detail: CrumbsPullRequest | null;
-  threadRef: ScopedThreadRef | null;
+  subject: WorkItemCrumbsSubject | null;
+  threadRef?: ScopedThreadRef | null;
   toneClassName: string | null;
-  condensed: boolean;
-  repositoryUrl: string | null;
   openOnHostText: string;
-  onBack: (() => void) | undefined;
+  badge?: ReactNode;
+  back?: { readonly onBack: () => void; readonly label: string; readonly tooltip: string };
+  children?: ReactNode;
 }) {
   const gt = useGT();
   const openLink = useOpenLink(threadRef);
-  const ready = detail !== null && toneClassName !== null;
   return (
-    <div className="pl-4 grid h-7 min-w-0 items-center overflow-hidden">
-      <div
-        aria-hidden={condensed}
-        inert={condensed}
-        data-workspace-scroll-swap
-        className={cn(
-          ROW_CLASS_NAME,
-          condensed
-            ? "pointer-events-none -translate-y-1 opacity-0 duration-100"
-            : "translate-y-0 opacity-100 delay-50 duration-150",
-        )}
-      >
-        {ready ? (
-          <>
-            {onBack ? <BackButton onBack={onBack} focusable /> : null}
+    <div className="mt-2 flex min-h-6 min-w-0 items-center gap-1.5 pl-4 text-label text-muted-foreground">
+      {subject && toneClassName ? (
+        <>
+          {back ? <BackButton {...back} /> : null}
+          {/* Reversed, key first: once the scope no longer fits at its minimum width beside the key
+              and what follows it, it wraps onto a clipped second line. */}
+          <div className="flex h-6 min-w-0 grow flex-row-reverse flex-wrap items-center gap-x-1.5 gap-y-1 overflow-clip [overflow-clip-margin:2px]">
             <SharedTooltipTrigger
               render={
-                repositoryUrl ? (
-                  <button
-                    type="button"
-                    onClick={(event) =>
-                      void openLink(repositoryUrl, { event }).catch(console.error)
-                    }
-                    onAuxClick={(event) => {
-                      if (event.button === 1)
-                        void openLink(repositoryUrl, { event }).catch(console.error);
+                subject.scopeUrl ? (
+                  <InlineButton
+                    tone="muted"
+                    className="min-w-16 max-w-max grow-1000 basis-16"
+                    onClick={(event) => {
+                      if (subject.scopeUrl)
+                        void openLink(subject.scopeUrl, { event }).catch(console.error);
                     }}
-                    className="min-w-0 cursor-pointer truncate text-left font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    onAuxClick={(event) => {
+                      if (event.button === 1 && subject.scopeUrl)
+                        void openLink(subject.scopeUrl, { event }).catch(console.error);
+                    }}
                   >
-                    {detail.repository}
-                  </button>
+                    <span className="truncate">{subject.scope}</span>
+                  </InlineButton>
                 ) : (
-                  <span className="min-w-0 truncate font-medium text-muted-foreground">
-                    {detail.repository}
+                  <span className="min-w-16 max-w-max grow-1000 basis-16 truncate">
+                    {subject.scope}
                   </span>
                 )
               }
               label={
-                repositoryUrl
-                  ? gt("Open {repository} repository", { repository: detail.repository })
-                  : detail.repository
+                subject.scopeUrl
+                  ? gt("Open {repository} repository", { repository: subject.scope })
+                  : subject.scope
               }
             />
-            <NumberLink
-              detail={detail}
-              threadRef={threadRef}
-              toneClassName={toneClassName}
-              openOnHostText={openOnHostText}
-              focusable
-            />
-          </>
-        ) : null}
-      </div>
-      <div
-        aria-hidden={!condensed}
-        inert={!condensed}
-        data-workspace-scroll-swap
-        className={cn(
-          ROW_CLASS_NAME,
-          condensed
-            ? "translate-y-0 opacity-100 delay-50 duration-150"
-            : "pointer-events-none translate-y-1 opacity-0 duration-100",
-        )}
-      >
-        {ready ? (
-          <>
-            {onBack ? <BackButton onBack={onBack} focusable={condensed} /> : null}
-            <NumberLink
-              detail={detail}
-              threadRef={threadRef}
-              toneClassName={toneClassName}
-              openOnHostText={openOnHostText}
-              focusable={condensed}
-            />
-            <SharedTooltipTrigger
-              render={
-                <span className="min-w-0 truncate font-medium text-foreground">{detail.title}</span>
-              }
-              label={detail.title}
-            />
-          </>
-        ) : null}
-      </div>
+            <span className="order-first flex h-full min-w-0 grow items-center gap-1.5">
+              <KeyLink
+                subject={subject}
+                threadRef={threadRef}
+                toneClassName={toneClassName}
+                openOnHostText={openOnHostText}
+              />
+              {badge}
+              {children}
+            </span>
+          </div>
+        </>
+      ) : null}
     </div>
+  );
+}
+
+export function PullRequestDetailCrumbs({
+  detail,
+  threadRef = null,
+  toneClassName,
+  repositoryUrl,
+  openOnHostText,
+  onBack,
+  children,
+}: {
+  detail: CrumbsPullRequest | null;
+  threadRef?: ScopedThreadRef | null;
+  toneClassName: string | null;
+  repositoryUrl: string | null;
+  openOnHostText: string;
+  onBack: (() => void) | undefined;
+  children?: ReactNode;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const state = detail ? resolvePullRequestState(detail, messages) : null;
+  const term = detail
+    ? changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest)
+    : null;
+  return (
+    <WorkItemDetailCrumbs
+      threadRef={threadRef}
+      subject={
+        detail && term
+          ? {
+              url: detail.url,
+              scope: detail.repository,
+              scopeUrl: repositoryUrl,
+              keyLabel: `#${detail.number}`,
+              keyAriaLabel: gt(
+                "Open {term, select, mr {merge request} cr {change request} other {pull request}} #{number} on host",
+                { term, number: detail.number },
+              ),
+              openLabel: openOnHostLabel(sourceControlClients.get(detail.provider)),
+            }
+          : null
+      }
+      toneClassName={state ? toneClassName : null}
+      openOnHostText={openOnHostText}
+      {...(onBack && term
+        ? {
+            back: {
+              onBack,
+              label: gt(
+                "Back to this thread's {term, select, mr {merge requests} cr {change requests} other {pull requests}}",
+                { term },
+              ),
+              tooltip: gt(
+                "Back to {term, select, mr {merge requests} cr {change requests} other {pull requests}}",
+                { term },
+              ),
+            },
+          }
+        : {})}
+      badge={
+        detail && state && (detail.state !== "open" || detail.isDraft) ? (
+          <Badge
+            size="status"
+            variant={
+              detail.state === "merged"
+                ? "merged"
+                : detail.state === "closed"
+                  ? "error"
+                  : "secondary"
+            }
+          >
+            <state.Icon aria-hidden />
+            <span className="@max-sm/pr-header:sr-only">{state.label}</span>
+          </Badge>
+        ) : null
+      }
+    >
+      {children}
+    </WorkItemDetailCrumbs>
   );
 }

@@ -87,8 +87,9 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
         {/* Same default as mobile's swipe; the popover still offers every duration. */}
         <span className="absolute inset-y-0 right-1 flex items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/host-pressure:opacity-100 pointer-coarse:opacity-100">
           <Button
-            variant="ghost-warning"
-            size="icon-tiny"
+            variant="ghost"
+            className="text-warning-foreground/64 hover:text-warning-foreground"
+            size="icon-micro"
             aria-label={gt("Dismiss notice")}
             onClick={() => hide(canHideUntilClear ? "untilClear" : "hour")}
           >
@@ -109,7 +110,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
             <AgentList environmentId={only.environmentId} pressure={only.pressure} />
           </>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 pt-2 text-xs">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-divider pt-2 text-caption">
           <span className="text-muted-foreground">
             <T>Dismiss notice</T>
           </span>
@@ -197,7 +198,7 @@ function KindExplanations(props: {
       {startsTitleGroup(props.kinds, index) ? (
         <PopoverTitle>{kindTitle(gt, kind, props.machineName)}</PopoverTitle>
       ) : null}
-      <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
+      <p className="mt-1 max-w-64 text-caption text-muted-foreground">
         {kindExplanation(gt, kind, props.pressure)}
       </p>
     </div>
@@ -214,12 +215,14 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
     <>
       <KindExplanations kinds={kinds} pressure={null} machineName={null} />
       {props.strained.map((entry) => (
-        <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
-          <p className="truncate text-xs font-medium">{entry.label}</p>
+        <section key={entry.environmentId} className="mt-3 border-t border-divider pt-2">
+          <p className="truncate text-caption">{entry.label}</p>
           {kinds.length > 1 ? (
-            <p className="mt-0.5 text-2xs text-muted-foreground">
-              {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].join(" · ")}
-            </p>
+            <div className="mt-0.5 text-caption text-muted-foreground">
+              {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].map((label) => (
+                <p key={label}>{label}</p>
+              ))}
+            </div>
           ) : null}
           <AgentList environmentId={entry.environmentId} pressure={entry.pressure} />
         </section>
@@ -274,7 +277,7 @@ function HostPressureAgentRow(props: {
     thread?.title ??
     (threadId === null ? gt("{agent} (shared)", { agent: props.agent.agent }) : props.agent.agent);
   return (
-    <li className="flex min-w-0 items-center gap-2 text-xs">
+    <li className="flex min-w-0 items-center gap-2 text-caption">
       {threadRef === null ? (
         <span className="min-w-0 flex-1 truncate">{name}</span>
       ) : (
