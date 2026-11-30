@@ -351,8 +351,8 @@ function SidebarRowLayoutEditor() {
         </section>
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">
-              <T>Layout · drag items to move them</T>
+            <span className="text-meta text-muted-foreground">
+              <T>Drag items to rearrange the layout.</T>
             </span>
             <Button
               type="button"
@@ -384,7 +384,7 @@ function SidebarRowLayoutEditor() {
             ))}
           </div>
         </section>
-        <p className="-mt-3 text-muted-foreground text-xs">
+        <p className="-mt-3 text-muted-foreground text-meta">
           <T>
             A thread's status, such as Working or Done, shows in place of its time. With the time
             hidden, the status stays at the end of the top line.
@@ -442,17 +442,17 @@ function Lane(props: {
       role="group"
       aria-label={props.label}
       className={cn(
-        "flex min-h-11 items-center gap-3 rounded-lg px-3 py-1.5",
-        hidden ? "border border-dashed border-border" : "bg-muted/50",
-        props.insertAt !== null && "bg-accent/50 ring-1 ring-ring/50 ring-inset",
+        "flex min-h-11 items-center gap-3 rounded-card px-3 py-1.5",
+        hidden ? "border border-dashed border-foreground/25" : "surface-well",
+        props.insertAt !== null && "surface-selected-soft ring-1 ring-ring/50 ring-inset",
         props.refusesDrag && "opacity-50",
       )}
     >
-      <span className="w-14 shrink-0 text-xs text-muted-foreground">{props.label}</span>
+      <span className="w-14 shrink-0 text-meta text-muted-foreground">{props.label}</span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
         {nodes}
         {hidden && props.tokens.length === 0 && props.insertAt === null ? (
-          <span className="text-xs text-muted-foreground/70">
+          <span className="text-meta text-muted-foreground/70">
             <T>Drop an item here to hide it.</T>
           </span>
         ) : null}
@@ -482,7 +482,7 @@ function DraggableChip(props: {
       data-layout-item-line={props.line}
       aria-label={gt("Move {item}", { item: name })}
       className={cn(
-        "cursor-grab touch-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing",
+        "cursor-grab touch-none rounded-row outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing",
         props.token.id === "spacer" && "min-w-16 flex-1",
         props.dragging && props.token.form === null && "opacity-40",
       )}
@@ -501,7 +501,7 @@ function DraggableChip(props: {
   return (
     <span
       className={cn(
-        "inline-flex h-7 items-center rounded-md border border-border bg-background pe-0.5",
+        "inline-flex h-7 items-center rounded-row surface-card-settings pe-0.5",
         props.dragging && "opacity-40",
       )}
     >
@@ -572,7 +572,7 @@ function ItemFormMenu(props: { layout: SidebarRowLayout; token: SidebarRowToken;
 function ItemChip(props: { token: SidebarRowToken; lifted?: boolean; joined?: boolean }) {
   if (props.token.id === "spacer") {
     return (
-      <span className="flex h-7 w-full items-center justify-center rounded-md border border-dashed border-muted-foreground/35 text-xs text-muted-foreground/60">
+      <span className="flex h-7 w-full items-center justify-center rounded-row border border-dashed border-muted-foreground/35 text-meta text-muted-foreground/60">
         <T context="flexible empty space in a layout">space</T>
       </span>
     );
@@ -580,8 +580,8 @@ function ItemChip(props: { token: SidebarRowToken; lifted?: boolean; joined?: bo
   return (
     <span
       className={cn(
-        "inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-background ps-1 pe-2 text-xs",
-        props.lifted && "shadow-md",
+        "inline-flex h-7 max-w-56 items-center gap-1.5 rounded-row surface-card-settings ps-1 pe-2 text-meta",
+        props.lifted && "surface-floating",
         props.joined && "h-6 border-0 bg-transparent pe-0.5",
       )}
     >
@@ -642,7 +642,7 @@ function PreviewWidthHandle(props: {
       aria-label={gt("Preview width")}
       aria-valuenow={props.width}
       tabIndex={0}
-      className="absolute inset-y-0 -end-2 w-3 cursor-col-resize touch-none rounded-sm outline-none after:absolute after:inset-y-2 after:start-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:bg-border hover:after:bg-primary/60 focus-visible:after:bg-primary"
+      className="absolute inset-y-0 -end-2 w-3 cursor-col-resize touch-none rounded-item outline-none after:absolute after:inset-y-2 after:start-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:bg-border hover:after:bg-current focus-visible:after:bg-primary"
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         dragRef.current = { x: event.clientX, width: props.width };
@@ -699,7 +699,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
     environments.find((environment) => environment.environmentId === environmentId)?.label ?? null;
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-meta text-muted-foreground">
         <span>
           <T>Preview</T>
         </span>
@@ -728,9 +728,9 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
         </span>
       </div>
       {/* The whole box scrolls, so the wheel works anywhere over the preview. */}
-      <div className="flex max-h-96 justify-center overflow-y-auto overscroll-contain rounded-lg border border-border/60 bg-muted/60 px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex max-h-96 justify-center overflow-y-auto overscroll-contain rounded-card surface-well px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div
-          className="relative h-fit max-w-full shrink-0 rounded-md bg-sidebar text-sidebar-foreground"
+          className="relative h-fit max-w-full shrink-0 rounded-row surface-panel text-sidebar-foreground"
           style={{ width }}
         >
           {/* Rows hover like the sidebar's, but a click only selects one: caught here before
@@ -860,7 +860,7 @@ function RowHeightChoice(props: { layout: SidebarRowLayout }) {
     );
   return (
     <section className="flex flex-col gap-2">
-      <span id="sidebar-row-height-label" className="text-xs text-muted-foreground">
+      <span id="sidebar-row-height-label" className="text-meta text-muted-foreground">
         <T>Row height</T>
       </span>
       <RadioGroup
@@ -873,8 +873,10 @@ function RowHeightChoice(props: { layout: SidebarRowLayout }) {
           <label
             key={choice}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-lg border p-2.5 text-sm",
-              (choice === "same") === fixed ? "border-ring/60 bg-accent/40" : "border-border",
+              "flex cursor-pointer items-center gap-3 rounded-card border p-2.5 text-body",
+              (choice === "same") === fixed
+                ? "border-ring/60 surface-selected-soft"
+                : "surface-card-settings",
             )}
           >
             <HeightSketch same={choice === "same"} />
@@ -901,12 +903,12 @@ function HeightSketch(props: { same: boolean }) {
   return (
     <span
       aria-hidden
-      className="flex w-24 shrink-0 flex-col gap-1 rounded-md bg-muted p-1.5 ring-1 ring-border ring-inset"
+      className="flex w-24 shrink-0 flex-col gap-1 rounded-row surface-well p-1.5 ring-1 ring-border ring-inset"
     >
       {SKETCH_ROWS.map(({ key, lines }) => (
         <span
           key={key}
-          className="flex flex-col gap-1 rounded-sm bg-background px-2 py-1.5 ring-1 ring-border/70"
+          className="flex flex-col gap-1 rounded-item surface-card-fill px-2 py-1.5 ring-1 ring-border/70"
         >
           {SKETCH_LINES.map((name, line) =>
             lines[line] || props.same ? (
@@ -915,7 +917,7 @@ function HeightSketch(props: { same: boolean }) {
                 className={cn(
                   "h-1 rounded-full",
                   SKETCH_LINE_WIDTHS[line],
-                  lines[line] && (line === 1 ? "bg-foreground/70" : "bg-muted-foreground/50"),
+                  lines[line] && (line === 1 ? "bg-current opacity-70" : "bg-muted-foreground/50"),
                 )}
               />
             ) : null,

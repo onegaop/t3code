@@ -109,16 +109,16 @@ function ThreadHandoffDialog({
         </DialogHeader>
         <DialogPanel>
           {targets.data === null && targets.error === null ? (
-            <p className="flex items-center gap-2 text-muted-foreground text-sm">
+            <p className="flex items-center gap-2 text-muted-foreground text-body">
               <Spinner size="sm" />
               <T>Asking linked machines…</T>
             </p>
           ) : targets.data === null ? (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="text-destructive text-body">
               {targets.error}
             </p>
           ) : options.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground text-body">
               {gt("This machine has no linked machines.")}{" "}
               <Link to="/settings/connections" className="underline" onClick={onClose}>
                 {gt("Link one in Settings")}
@@ -133,7 +133,7 @@ function ThreadHandoffDialog({
               {options.map((option) => (
                 <label
                   key={option.environmentId}
-                  className="flex items-start gap-2.5 text-sm has-data-disabled:text-muted-foreground"
+                  className="flex items-start gap-2.5 text-body has-data-disabled:text-muted-foreground"
                 >
                   <Radio
                     className="mt-0.5"
@@ -141,7 +141,7 @@ function ThreadHandoffDialog({
                     disabled={option.reason !== null && !option.projectSelectionRequired}
                   />
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                    <span className="flex min-w-0 items-center gap-1.5 text-label">
                       <EnvironmentMachineIcon
                         kind={machines.get(option.environmentId) ?? "server"}
                         className="size-3.5 shrink-0"
@@ -151,7 +151,7 @@ function ThreadHandoffDialog({
                       </span>
                     </span>
                     {option.reason === null ? null : (
-                      <span className="text-muted-foreground text-xs">{option.reason}</span>
+                      <span className="text-muted-foreground text-meta">{option.reason}</span>
                     )}
                   </span>
                 </label>

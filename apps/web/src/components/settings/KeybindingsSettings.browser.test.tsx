@@ -283,9 +283,22 @@ it("re-enables Save when a When editor closes on an expression it could not pars
 });
 
 it("blocks visual When builder edits while the expression cannot be parsed", async () => {
-  await using screen = await render(<KeybindingsSettingsPanel />);
-  await screen.getByRole("button", { name: "Edit when clause for Terminal: Close" }).click();
+  setup();
+  await using screen = await render(
+    <RegistryProvider>
+      <KeybindingsSettingsPanel />
+    </RegistryProvider>,
+  );
+  await userEvent.type(
+    screen.getByRole("searchbox", { name: "Search keybindings" }),
+    "Toggle terminal",
+  );
+  await screen
+    .getByRole("button", { name: "Edit when clause for Toggle terminal" })
+    .first()
+    .click();
   const expression = screen.getByRole("textbox", { name: "When expression" });
+  await expression.fill("terminalFocus");
   const addCondition = screen.getByRole("button", { name: "Condition", exact: true });
   const addGroup = screen.getByRole("button", { name: "Group", exact: true });
   const negate = screen.getByRole("button", { name: "Negate terminalFocus" });

@@ -70,7 +70,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
   return (
     <Popover>
-      <div className="group/host-pressure relative shrink-0">
+      <div className="group/host-pressure relative mx-(--sidebar-row-content-inset) shrink-0">
         <PopoverTrigger
           render={
             <Button
@@ -88,7 +88,6 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
         <span className="absolute inset-y-0 right-1 flex items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/host-pressure:opacity-100 pointer-coarse:opacity-100">
           <Button
             variant="ghost"
-            className="text-warning-foreground/64 hover:text-warning-foreground"
             size="icon-micro"
             aria-label={gt("Dismiss notice")}
             onClick={() => hide(canHideUntilClear ? "untilClear" : "hour")}
