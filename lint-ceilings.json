@@ -479,7 +479,7 @@
     "apps/web/src/components/sidebar/UpdateEverythingDialog.tsx": 1,
     "apps/web/src/components/ui/alert.tsx": 2,
     "apps/web/src/components/ui/autocomplete.tsx": 4,
-    "apps/web/src/components/ui/button.tsx": 16,
+    "apps/web/src/components/ui/button.tsx": 14,
     "apps/web/src/components/ui/calendar.tsx": 5,
     "apps/web/src/components/ui/collapsible-section-header.tsx": 3,
     "apps/web/src/components/ui/color-picker.tsx": 5,

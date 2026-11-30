@@ -61,6 +61,11 @@ export function WorkItemListColumn({
       if (!focusedRef.current || event.defaultPrevented) return;
       if (event.key.toLowerCase() !== "f" || !(event.metaKey || event.ctrlKey)) return;
       if (event.altKey || event.shiftKey) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"], [role="alertdialog"], dialog[open]')
+      )
+        return;
       event.preventDefault();
       const input = searchRef.current?.querySelector("input");
       input?.focus();

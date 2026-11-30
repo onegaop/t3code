@@ -257,6 +257,8 @@ describe("IssueDetailPanel", () => {
         reference={{ ...reference, tracker: "jira" as never, scope: "SUP", key: "SUP-12" }}
       />,
     );
+    const openComposer = page.getByRole("button", { name: "Add a comment", exact: true });
+    await openComposer.click();
     const field = page.getByRole("textbox", { name: "Add a comment" });
     const send = page.getByRole("button", { name: "Comment", exact: true });
 
@@ -264,7 +266,14 @@ describe("IssueDetailPanel", () => {
     await page.getByRole("menuitemradio", { name: "Reply to customer" }).click();
     await userEvent.fill(field, "We have shipped a fix.");
     await send.click();
-    await expect.element(page.getByRole("button", { name: "Internal note" })).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(state.comment).toHaveBeenCalledWith(
+        expect.objectContaining({ input: expect.objectContaining({ audience: "public" }) }),
+      ),
+    );
+    await expect.element(openComposer).toHaveAttribute("aria-expanded", "false");
+    await openComposer.click();
+    await expect.element(page.getByRole("button", { name: "Internal note" })).toBeVisible();
     await userEvent.fill(field, "Customer confirmed on a call.");
     await send.click();
     await vi.waitFor(() =>

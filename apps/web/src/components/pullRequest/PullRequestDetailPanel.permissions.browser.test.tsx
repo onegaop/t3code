@@ -348,7 +348,7 @@ it("copies the pull request's link from the copy link shortcut", async () => {
   await using screen = await render(panel(false, detail, true));
   await expect.element(screen.getByText("Original description", { exact: true })).toBeVisible();
   using writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
-  await userEvent.keyboard("{Control>}{Shift>}C{/Shift}{/Control}");
+  await userEvent.keyboard("{ControlOrMeta>}{Shift>}C{/Shift}{/ControlOrMeta}");
   await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(detail.url));
 });
 
