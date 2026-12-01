@@ -71,6 +71,7 @@ export function useWorkItemCommentForm<Action extends string = never>({
     }
   };
   return {
+    body,
     setBody,
     speech,
     locked,

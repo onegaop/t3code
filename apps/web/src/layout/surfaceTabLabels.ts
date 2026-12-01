@@ -46,6 +46,8 @@ export function surfaceTabTitle(
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
     case "device":
       return surface.title ?? surface.target?.name ?? resolve(msg("Device"));
+    case "workflow-run":
+      return surface.title;
     case "thread":
       // Until the thread's own title loads.
       return resolve(msg("Thread"));

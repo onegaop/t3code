@@ -333,6 +333,7 @@ describe("closeLayoutTabByUser", () => {
       canGoForward: false,
       loading: false,
       zoomFactor: 1,
+      viewerSize: null,
       pictureInPicture: false,
       colorScheme: "system" as const,
       audioMuted: false,

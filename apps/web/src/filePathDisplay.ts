@@ -1,4 +1,5 @@
 import {
+  fileBasename,
   stripSlashPrefixedWindowsDrive,
   isHostPath,
   isWindowsAbsolutePath,
@@ -18,9 +19,14 @@ export function formatWorkspaceRelativeDetail(
   workspaceRoot: string | undefined,
 ): string | undefined {
   if (!detail || !workspaceRoot) return detail;
-  const root = trimTrailingPathSeparators(workspaceRoot);
-  const label = fileBasename(normalizePathSeparators(root));
-  for (const prefix of new Set([root, normalizePathSeparators(root)])) {
+  const windows =
+    isWindowsAbsolutePath(stripSlashPrefixedWindowsDrive(workspaceRoot)) ||
+    workspaceRoot.startsWith("//");
+  const root = workspaceRoot.replace(windows ? /[/\\]+$/ : /\/+$/, "");
+  if (!root) return detail;
+  const label = fileBasename(windows ? normalizePathSeparators(root) : root);
+  const prefixes = windows ? new Set([root, normalizePathSeparators(root)]) : [root];
+  for (const prefix of prefixes) {
     const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     detail = detail.replace(
       new RegExp(`(^|[\\s"'\\x60(])${escaped}([/\\\\])`, "g"),

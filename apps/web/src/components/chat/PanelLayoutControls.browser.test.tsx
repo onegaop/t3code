@@ -2,78 +2,42 @@ import { useState } from "react";
 import { describe, expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { act, render } from "../../../test/render";
-import { getWorkspaceFocusRequestVersion, startWorkspaceFocus } from "../../lib/workspaceFocus";
+import { render } from "../../../test/render";
 import { PanelLayoutControls } from "./PanelLayoutControls";
 
-function Workspace() {
-  const [open, setOpen] = useState(true);
+function Workspace({ show = true }: { show?: boolean }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div>
-      <div data-workspace-area="composer">
-        <input aria-label="Message main thread" />
-      </div>
+    <>
       <PanelLayoutControls
-        showThreadPanelControl={false}
-        showTerminalControl={false}
-        terminalAvailable={false}
-        terminalOpen={false}
-        terminalShortcutLabel={null}
-        threadPanelOpen={false}
+        showThreadPanelControl={show}
+        threadPanelOpen={open}
         threadPanelPresentation="inline"
         threadPanelShortcutLabel={null}
-        rightPanelAvailable
-        rightPanelOpen={open}
-        rightPanelShortcutLabel={null}
-        onToggleTerminal={() => {}}
-        onToggleThreadPanel={() => {}}
-        onToggleRightPanel={() => setOpen((value) => !value)}
+        onToggleThreadPanel={() => setOpen((value) => !value)}
       />
-      {open ? (
-        <div data-workspace-area="panel">
-          <input aria-label="Message side chat" />
-        </div>
-      ) : null}
-    </div>
+      {open ? <p>Thread details contents</p> : null}
+    </>
   );
 }
 
-describe("PanelLayoutControls right panel toggle", () => {
-  it("focuses the chat composer when a click closes the panel from inside it", async () => {
-    using _focus = {
-      [Symbol.dispose]: startWorkspaceFocus({ subscribe: () => () => {} } as never),
-    };
+describe("PanelLayoutControls thread details toggle", () => {
+  it("toggles the inline view and exposes its open state", async () => {
     await using screen = await render(<Workspace />);
-    await userEvent.click(screen.getByRole("textbox", { name: "Message side chat" }));
-
-    await userEvent.click(screen.getByRole("button", { name: "Toggle right panel" }));
-
-    await expect
-      .element(screen.getByRole("textbox", { name: "Message main thread" }))
-      .toHaveFocus();
+    const toggle = screen.getByRole("button", { name: "Toggle thread details panel" });
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(toggle);
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect.element(screen.getByText("Thread details contents")).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(toggle).toHaveFocus();
   });
 
-  it("keeps focus on the toggle when a keyboard close follows a press released off it", async () => {
-    using _focus = {
-      [Symbol.dispose]: startWorkspaceFocus({ subscribe: () => () => {} } as never),
-    };
-    await using screen = await render(<Workspace />);
-    const toggle = screen.getByRole("button", { name: "Toggle right panel" });
-    await userEvent.click(screen.getByRole("textbox", { name: "Message side chat" }));
-    await act(() =>
-      toggle.element().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })),
-    );
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-    await expect.element(toggle).toHaveFocus();
-
-    const focusRequests = getWorkspaceFocusRequestVersion();
-
-    await userEvent.keyboard("{Enter}");
-
+  it("does not show the thread details control when the workspace hides it", async () => {
+    await using screen = await render(<Workspace show={false} />);
     await expect
-      .element(screen.getByRole("textbox", { name: "Message side chat" }))
+      .element(screen.getByRole("button", { name: "Toggle thread details panel" }))
       .not.toBeInTheDocument();
-    expect(getWorkspaceFocusRequestVersion()).toBe(focusRequests);
-    await expect.element(toggle).toHaveFocus();
   });
 });

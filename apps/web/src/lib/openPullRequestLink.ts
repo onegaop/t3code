@@ -98,6 +98,7 @@ export function readThreadPullRequestSurface(
   const target = pullRequestLinkPanelTarget({
     url,
     environmentId: threadRef.environmentId,
+    projectId: readThreadShell(threadRef)?.projectId,
     primaryEnvironmentId: readPrimaryEnvironmentId(),
     lendHostProject: true,
   });

@@ -104,9 +104,7 @@ export function PullRequestCommentForm({
   // A successful post clears the draft, so quotes wait until posting settles.
   if (quotes.length > 0 && !form.locked) {
     setPendingQuotes([]);
-    form.setBody((draft) =>
-      [draft.trimEnd(), ...quotes].filter((part) => part.length > 0).join("\n\n"),
-    );
+    form.setBody([form.body.trimEnd(), ...quotes].filter((part) => part.length > 0).join("\n\n"));
     setCaretAfterQuote(true);
   } else if (quotes !== pendingQuotes) {
     setPendingQuotes(quotes);

@@ -328,7 +328,7 @@ describe("scheduled task scope navigation", () => {
     await router.navigate({
       from: "/settings",
       to: "/settings/source-control",
-      search: (prev) => prev,
+      search: true,
     });
     expect(router.state.location.search).toEqual({ machine: "remote-server" });
   });
