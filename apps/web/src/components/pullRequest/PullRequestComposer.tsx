@@ -10,6 +10,7 @@ import { MessageSquareTextIcon } from "lucide-react";
 import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
 
+import { OpenPopupRegistration } from "../ui/open-popups";
 import { PopoverTitle } from "../ui/popover";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
@@ -211,6 +212,7 @@ export function PullRequestComposer({
     >
       {/* Keep forms mounted to preserve drafts and submit guards across dismissal. */}
       {verdicts.length > 0 ? (
+        {open ? <OpenPopupRegistration /> : null}
         <div hidden={!sendsReview}>
           <PullRequestReviewForm
             active={open && sendsReview}
