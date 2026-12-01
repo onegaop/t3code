@@ -7,8 +7,10 @@ import { cn } from "../../lib/utils";
 import {
   getCustomThemes,
   installCustomTheme,
+  isReservedThemeId,
   removeCustomTheme,
   renameTheme,
+  themeIdFromName,
   updateCustomTheme,
   type ThemeDefinition,
 } from "../../themePalette";
@@ -202,7 +204,7 @@ function versionedCopy(theme: ThemeDefinition, preferredName?: string | null): T
   // renameTheme leaves the collection behind: updating a collection replaces every theme in it.
   if (preferredName) {
     const name = truncateThemeName(preferredName).trimEnd();
-    if (name && name.toLowerCase() !== theme.label.toLowerCase()) {
+    if (name && name.toLowerCase() !== theme.label.toLowerCase() && !isReservedThemeId(themeIdFromName(name))) {
       const candidate = renameTheme(theme, name);
       if (!isThemeIdTaken(candidate.id)) return candidate;
     }
@@ -358,6 +360,7 @@ function ThemeImportBody({
   const [isReading, setIsReading] = useState(false);
   const [isDropTarget, setIsDropTarget] = useState(false);
   const [conflicts, setConflicts] = useState<ReadonlyArray<ThemeDefinition> | null>(null);
+  const [conflictFileName, setConflictFileName] = useState<string | null>(null);
   // A new file selection supersedes a pending import even if the selection is rejected.
   const importRequestRef = useRef(0);
   const isCurrentRequest = (requestId: number) =>
@@ -443,7 +446,7 @@ function ThemeImportBody({
     }
     let jsonError: string | null = null;
     if (json.trim()) {
-      const oversized = describeOversizedThemeFile(json.length);
+      const oversized = describeOversizedThemeFile(new TextEncoder().encode(json).byteLength);
       if (oversized) jsonError = oversized;
       else {
         try {
@@ -467,8 +470,8 @@ function ThemeImportBody({
     const failures: string[] = [];
     const fileName = staged.length === 1 ? staged[0]!.fileName : null;
     const preferredName =
-      conflicts.length === 1 && fileName
-        ? humanizeThemeName(fileName.replace(/\.[^.]+$/, ""))
+      conflicts.length === 1 && conflictFileName
+        ? humanizeThemeName(conflictFileName.replace(/\.[^.]+$/, ""))
         : null;
     for (const theme of conflicts) {
       try {

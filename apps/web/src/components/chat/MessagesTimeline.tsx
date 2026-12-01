@@ -651,12 +651,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
 
   const preserveDisclosurePosition = (
     anchorKey: string,
-    reveal?: { readonly entryId?: string | undefined; readonly contentKey?: string | undefined },
+    request?: true | { readonly entryId?: string | undefined; readonly contentKey?: string | undefined },
   ) => {
     const list = listRef.current;
     disclosureRevealRef.current = null;
     // An anchor ends end-follow until the reader scrolls, so a streaming turn keeps the live end.
-    if (!list || (isWorking && list.getState().isFollowingEnd)) return;
+    if (!list || (request !== true && isWorking && list.getState().isFollowingEnd)) return;
+    const reveal = request === true ? undefined : request;
     if (reveal) {
       disclosureRevealRef.current = {
         key: anchorKey,
@@ -1478,7 +1479,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onToggleAttemptFold,
     onToggleWorkGroup,
     onToggleWorkEntry: (anchorKey, collapsed, entryId) =>
-      preserveDisclosurePosition(anchorKey, collapsed ? undefined : { entryId }),
+      preserveDisclosurePosition(anchorKey, collapsed === undefined ? true : collapsed ? undefined : { entryId }),
     onWorkEntryContentReady: (anchorKey, entryId) => {
       const pending = disclosureRevealRef.current;
       if (
@@ -1712,11 +1713,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
       stopPreservingReadingPosition?.();
       stopRememberingRelease?.();
       stopDisclosureReveal?.();
-      if (contentSizeFrame !== null) cancelAnimationFrame(contentSizeFrame);
       if (disclosureRevealFrameRef.current !== null) {
         cancelAnimationFrame(disclosureRevealFrameRef.current);
         disclosureRevealFrameRef.current = null;
       }
+      if (contentSizeFrame !== null) cancelAnimationFrame(contentSizeFrame);
       detachViewport?.();
       viewport?.dispose();
       if (viewportRef.current === viewport) viewportRef.current = null;

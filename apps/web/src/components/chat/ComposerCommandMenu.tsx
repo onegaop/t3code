@@ -258,6 +258,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     >
       <ComposerMenuSurface
         ref={listRef}
+        className="flex min-h-0 w-full flex-col overflow-hidden pb-(--chat-composer-attachment-overlap) **:data-[slot=scroll-area-scrollbar]:data-[orientation=vertical]:my-4"
+        data-composer-command-drawer="true"
         data-composer-command-menu="true"
         // Keep focus in the editor so a click anywhere in the menu leaves it open.
         onMouseDown={(event) => {

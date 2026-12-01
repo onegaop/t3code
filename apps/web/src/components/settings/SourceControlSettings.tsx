@@ -249,7 +249,7 @@ function itemSummary({
   return <span>{toolVersion ?? <T>Available</T>}</span>;
 }
 
-function DiscoveryItemRow({
+export function DiscoveryItemRow({
   item,
   offered,
   children,
@@ -334,6 +334,12 @@ function DiscoveryItemRow({
                   <T>Offer when adding or publishing a project</T>
                 </>
               }
+            />
+          ) : !isVcsNotReady(item) ? (
+            <Switch
+              checked={item.status === "available"}
+              disabled
+              aria-label={gt("{label} availability", { label: item.label })}
             />
           ) : undefined
         }

@@ -1,17 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 
 import { ProviderSettingsPanel } from "../components/settings/ProviderSettingsPanel";
 import { useSettingsScope } from "../components/settings/SettingsScopeContext";
 import { useLayoutPageLocation } from "../layout/pageNavigation";
 
+const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
+const decodeProviderInstanceId = Schema.decodeUnknownOption(ProviderInstanceId);
+
 function SettingsProvidersRoute() {
   const { search } = useLayoutPageLocation();
-  const instanceId =
-    typeof search.instanceId === "string" && search.instanceId.trim()
-      ? ProviderInstanceId.make(search.instanceId)
-      : undefined;
+  const instanceId = Option.getOrUndefined(decodeProviderInstanceId(search.instanceId));
   const { environment, scope } = useSettingsScope();
   const { resumeEnvironmentId } = Route.useSearch();
   const gt = useGT();
@@ -42,16 +44,17 @@ function SettingsProvidersRoute() {
 }
 
 export const Route = createFileRoute("/_chat/settings/providers")({
-  validateSearch: (raw: Record<string, unknown>) => ({
-    ...(typeof raw.environmentId === "string" && raw.environmentId.trim()
-      ? { environmentId: EnvironmentId.make(raw.environmentId) }
-      : {}),
-    ...(typeof raw.instanceId === "string" && raw.instanceId.trim()
-      ? { instanceId: ProviderInstanceId.make(raw.instanceId) }
-      : {}),
-    ...(typeof raw.resumeEnvironmentId === "string" && raw.resumeEnvironmentId.trim()
-      ? { resumeEnvironmentId: EnvironmentId.make(raw.resumeEnvironmentId) }
-      : {}),
-  }),
+  validateSearch: (
+    raw: Record<string, unknown>,
+  ): { environmentId?: EnvironmentId; instanceId?: ProviderInstanceId | undefined; resumeEnvironmentId?: EnvironmentId } => {
+    const environmentId = Option.getOrUndefined(decodeEnvironmentId(raw.environmentId));
+    const resumeEnvironmentId = Option.getOrUndefined(decodeEnvironmentId(raw.resumeEnvironmentId));
+    return {
+      ...(environmentId ? { environmentId } : {}),
+      ...(resumeEnvironmentId ? { resumeEnvironmentId } : {}),
+      // An explicit undefined stops an invalid raw id from surviving the router's search merge.
+      instanceId: Option.getOrUndefined(decodeProviderInstanceId(raw.instanceId)),
+    };
+  },
   component: SettingsProvidersRoute,
 });

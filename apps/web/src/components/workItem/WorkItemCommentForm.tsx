@@ -24,6 +24,7 @@ export function useWorkItemCommentForm<Action extends string = never>({
   active,
   textareaRef,
   locked: lockedFromOutside = false,
+  controlledDraft,
   onSubmit,
 }: {
   environmentId: EnvironmentId;
@@ -35,9 +36,12 @@ export function useWorkItemCommentForm<Action extends string = never>({
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   /** Held from outside, as while another action on the subject is under way. */
   locked?: boolean;
+  controlledDraft?: { body: string; setBody: (body: string) => void };
   onSubmit: (action: Action | "comment", text: string) => Promise<boolean>;
 }) {
-  const [body, setBody] = useState("");
+  const [localBody, setLocalBody] = useState("");
+  const body = controlledDraft?.body ?? localBody;
+  const setBody = controlledDraft?.setBody ?? setLocalBody;
   const [submitting, setSubmitting] = useState<Action | "comment" | null>(null);
   const locked = submitting !== null || lockedFromOutside;
   const speech = useTextFieldSpeech({
@@ -59,9 +63,12 @@ export function useWorkItemCommentForm<Action extends string = never>({
     const trimmed = text.trim();
     if (trimmed.length === 0 || locked) return;
     setSubmitting(action);
-    const posted = await onSubmit(action, trimmed);
-    if (posted) setBody("");
-    setSubmitting(null);
+    try {
+      const posted = await onSubmit(action, trimmed);
+      if (posted && controlledDraft === undefined) setBody("");
+    } finally {
+      setSubmitting(null);
+    }
   };
   return {
     setBody,

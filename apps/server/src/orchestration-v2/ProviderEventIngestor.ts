@@ -678,6 +678,7 @@ export const layer: Layer.Layer<
               });
               if (
                 item?.type !== "user_message" ||
+                item.runId !== input.event.runId ||
                 item.status === input.event.status ||
                 (item.status !== "pending" && item.status !== "completed")
               ) {
@@ -826,6 +827,12 @@ export const layer: Layer.Layer<
                   .write({
                     guardPendingUserInputCancellations: true,
                     ...(input.commandId === undefined ? {} : { commandId: input.commandId }),
+                    ...(input.event.type === "steer.updated" &&
+                    input.event.status === "completed" &&
+                    input.event.atPromptStart &&
+                    batch[0]?.type === "turn-item.updated"
+                      ? { moveTurnItemToEnd: batch[0].payload.id }
+                      : {}),
                     events: batch,
                   })
                   .pipe(retryLockTimeout);

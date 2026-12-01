@@ -244,7 +244,7 @@ function CommandItem({
     <AutocompleteItem
       automaticHighlight={false}
       className={cn(
-        "py-1.5",
+        "rounded-lg py-1.5",
         active === undefined
           ? "hover:surface-selected data-highlighted:surface-selected data-highlighted:text-strong-foreground data-selected:surface-selected data-selected:text-strong-foreground"
           : "cursor-pointer",
