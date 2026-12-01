@@ -13963,5 +13963,12 @@
     }
   ],
   "28262f82d9fb00e6": "the run waits for you",
-  "e5203745e46dfd79": "{step} transcript"
+  "e5203745e46dfd79": "{step} transcript",
+  "d149ada86af5b474": "Übersprungene Runden werden geladen…",
+  "10eae1717513e34e": "Übersprungene Runden laden",
+  "a315f1af55e1949b": "Kommentare konnten nicht geladen werden.",
+  "38705c4188d2be27": "Fragen nach Art",
+  "fe58cbefbe807434": "Versuche fehlgeschlagene Datei-Uploads erneut oder entferne sie, bevor du diesen Prompt ablegst",
+  "987dc6b9898eff50": "Workflow-Lauf",
+  "cc33fdbe7deb587e": "Wähle zuerst einen Lauf aus"
 }

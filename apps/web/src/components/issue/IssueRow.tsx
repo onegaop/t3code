@@ -12,6 +12,7 @@ import {
 } from "../pullRequest/PullRequestRow";
 
 import {
+  PULL_REQUEST_PAGE_ROW_CLASS,
   PULL_REQUEST_ROW_CLASS,
   PULL_REQUEST_ROW_NUMBER_CLASS,
   PullRequestRowAuthor,
@@ -35,6 +36,7 @@ function IssueRowImpl({
   showTracker,
   environmentLabel,
   onSelect,
+  onIntent,
 }: {
   entry: EnvironmentIssueEntry;
   selected: boolean;
@@ -45,6 +47,7 @@ function IssueRowImpl({
   /** Names the server this row was read from, where the list spans more than one. */
   environmentLabel?: string | undefined;
   onSelect: (entry: IssueRowTarget) => void;
+  onIntent?: (entry: IssueRowTarget | null) => void;
 }) {
   const tracker = issueTrackerPresentation(entry.tracker);
   const [pointed, setPointed] = useState(false);
@@ -63,6 +66,14 @@ function IssueRowImpl({
         type="button"
         aria-current={selected ? "true" : undefined}
         onClick={() => onSelect(entry)}
+        onPointerEnter={() => onIntent?.(entry)}
+        onPointerLeave={(event) => {
+          if (event.currentTarget !== document.activeElement) onIntent?.(null);
+        }}
+        onFocus={() => onIntent?.(entry)}
+        onBlur={(event) => {
+          if (!event.currentTarget.matches(":hover")) onIntent?.(null);
+        }}
         className={cn(
           PULL_REQUEST_ROW_CLASS,
           PAGE_ROW_CLASS,

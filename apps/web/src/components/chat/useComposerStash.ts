@@ -36,6 +36,7 @@ import { collectComposerPromptInlineTokens } from "../../composer-editor-mention
 import { compressImageForStash } from "../../lib/imageCompression";
 import { formatInlineContextReference } from "~/lib/composerContextReferences";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
+import { isContextMenuOpen } from "../../contextMenuFallback";
 import { pendingDraftWork } from "./pendingDraftWork";
 import { countPreparingComposerImages } from "./preparingComposerImages";
 import {
@@ -71,6 +72,10 @@ import {
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 import { isInSideChatPane } from "../../lib/sideChatPane";
 import { useStableCallback } from "../../hooks/useStableCallback";
+
+const OPEN_MODAL_DIALOG_SELECTOR =
+  ':is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="command-dialog-popup"], [data-slot="sidebar"][data-mobile="true"]):is([data-open],[data-ending-style])';
+const OPEN_SHEET_SELECTOR = '[data-slot="sheet-popup"]:is([data-open],[data-ending-style])';
 
 /**
  * The prompt stash: saving the draft aside, restoring or deleting an entry, the badge pulse,
@@ -574,6 +579,18 @@ export function useComposerStash(input: {
       });
       return;
     }
+    if (
+      files.some((file) => {
+        const upload = readAttachmentUpload(file.id);
+        return upload?.status === "failed" && upload.environmentId === environmentId;
+      })
+    ) {
+      toastManager.add({
+        type: "error",
+        title: m(msg("Retry or remove failed file uploads before stashing this prompt")),
+      });
+      return;
+    }
     const stashedFiles: PersistedComposerFileAttachment[] = [];
     for (const file of files) {
       if (composerFileNeedsReattach(file)) {
@@ -778,7 +795,6 @@ export function useComposerStash(input: {
   }
 
   const embedded = use(BackgroundThreadContext);
-  const hiddenThread = use(HiddenThreadContext);
   // Read at event time, so the scope registers once per mounted composer instead of
   // re-registering (and reshuffling capture-scope priority) whenever a guard flips.
   const handleStashShortcut = useStableCallback((event: KeyboardEvent) => {
@@ -788,7 +804,10 @@ export function useComposerStash(input: {
     // even when the composer is in a state that can't stash.
     event.preventDefault();
     event.stopPropagation();
+    if (event.repeat) return;
     if (isCommandPaletteOpen() || isRevertingCheckpoint()) return;
+    if (isContextMenuOpen() || document.querySelector(OPEN_MODAL_DIALOG_SELECTOR) !== null) return;
+    if (!embedded && document.querySelector(OPEN_SHEET_SELECTOR) !== null) return;
     if (pendingUserInputs.length > 0) {
       setIsStashMenuOpen((open) => !open);
       return;
@@ -799,6 +818,7 @@ export function useComposerStash(input: {
   });
   // Capture phase while the composer is mounted, so Mod+S never reaches the browser's save
   // dialog even when a focused widget (the model picker search) stops the key.
+  const hiddenThread = use(HiddenThreadContext);
   const readShortcutContext = useStableCallback(() => ({
     terminalOpen: Boolean(
       selectThreadTerminalUiState(

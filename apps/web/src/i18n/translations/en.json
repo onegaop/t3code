@@ -13971,5 +13971,12 @@
     }
   ],
   "28262f82d9fb00e6": "the run waits for you",
-  "e5203745e46dfd79": "{step} transcript"
+  "e5203745e46dfd79": "{step} transcript",
+  "d149ada86af5b474": "Loading skipped turns…",
+  "10eae1717513e34e": "Load skipped turns",
+  "a315f1af55e1949b": "Comments could not be loaded.",
+  "38705c4188d2be27": "Questions by kind",
+  "fe58cbefbe807434": "Retry or remove failed file uploads before stashing this prompt",
+  "987dc6b9898eff50": "Workflow run",
+  "cc33fdbe7deb587e": "Select a run first"
 }

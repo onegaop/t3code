@@ -54,6 +54,7 @@ import {
   Plus,
   Volume2Icon,
   VolumeOffIcon,
+  WorkflowIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 
@@ -63,12 +64,15 @@ import {
   type ReactNode,
   type Ref,
   type RefObject,
+  useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
+import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import type { RightPanelSurface } from "~/rightPanelStore";
@@ -136,6 +140,7 @@ export interface RightPanelTabsProps {
   maximized?: boolean;
   open?: boolean;
   keybindings: ResolvedKeybindingsConfig;
+  getShortcutContext?: () => ShortcutMatchContext;
   widthStorageKey?: string;
   defaultWidth?: number;
   /**
@@ -213,6 +218,32 @@ const SURFACE_DISABLED_REASONS = {
   pullRequests: msg("This thread has no linked items."),
   device: msg("Devices are only available from a thread."),
   sideChat: msg("Side chats start after the first message."),
+} as const;
+
+// Closed keepMounted popups must stop blocking shortcuts once their exit transition ends.
+const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
+  "dialog-popup",
+  "alert-dialog-popup",
+  "command-dialog-popup",
+  "menu-popup",
+  "select-popup",
+  "popover-popup",
+  "combobox-popup",
+  "autocomplete-popup",
+]
+  .map((slot) => `[data-slot="${slot}"]:is([data-open],[data-ending-style])`)
+  .concat('[data-context-menu="true"]')
+  .join(",");
+
+const SURFACE_UNAVAILABLE_HINTS = {
+  browser: msg("Only available in the desktop app."),
+  terminal: msg("Available when a project is open."),
+  files: msg("Available when a project is open."),
+  diff: msg("Available for Git repositories."),
+  pullRequest: msg("No pull request on this branch yet."),
+  pullRequests: msg("No linked items available."),
+  device: msg("Available from a thread."),
+  sideChat: msg("Available after the first message."),
 } as const;
 
 type TabContextMenuAction =
@@ -855,6 +886,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     actions: actionsSlot,
     registerActions,
   };
+  const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);
   const [addSurfaceMenuOpen, setAddSurfaceMenuOpen] = useState(false);
   const [tabScrollState, setTabScrollState] = useState({
     hasOverflow: false,
@@ -963,6 +995,40 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const canAddSurface = addSurfaceActions.some((action) => action.available);
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
+
+  const addSurfaceMenuBlocked = () =>
+    !addSurfaceMenuOpen && document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
+  const onNewSurfaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (
+      resolveShortcutCommand(event, props.keybindings, {
+        context: { ...props.getShortcutContext?.(), rightPanelOpen: true },
+      }) !== "rightPanel.new"
+    )
+      return;
+    if (addSurfaceMenuBlocked()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat && !addSurfaceMenuOpen) {
+      addSurfaceTriggerRef.current?.focus();
+      setAddSurfaceMenuOpen(true);
+    }
+  });
+  // Forwarded from a focused browser page. Focusing the trigger here would let ChatView's
+  // window-focus handler see a plain button and refocus the composer, closing the menu.
+  const onMenuAction = useEffectEvent((action: string) => {
+    if (action === "rightPanel.new" && !addSurfaceMenuBlocked()) setAddSurfaceMenuOpen(true);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
+  useEffect(() => {
+    if (props.open === false || !canAddSurface || paneTabsId !== null) return;
+    document.addEventListener("keydown", onNewSurfaceKeyDown, true);
+    const unsubscribe = window.desktopBridge?.onMenuAction(onMenuAction);
+    return () => {
+      document.removeEventListener("keydown", onNewSurfaceKeyDown, true);
+      unsubscribe?.();
+    };
+  }, [props.open, canAddSurface, paneTabsId]);
 
   const handleAddSurfaceMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const action = surfaceShortcutActionForKey(addSurfaceActions, event.nativeEvent);
@@ -1192,6 +1258,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         <MenuTrigger
           render={
             <Button
+              ref={addSurfaceTriggerRef}
               aria-label={gt("Add panel surface")}
               className="shrink-0"
               size="icon-xs"

@@ -13958,5 +13958,12 @@
     }
   ],
   "28262f82d9fb00e6": "the run waits for you",
-  "e5203745e46dfd79": "{step} transcript"
+  "e5203745e46dfd79": "{step} transcript",
+  "d149ada86af5b474": "Cargando turnos omitidos…",
+  "10eae1717513e34e": "Cargar turnos omitidos",
+  "a315f1af55e1949b": "No se pudieron cargar los comentarios.",
+  "38705c4188d2be27": "Preguntas por tipo",
+  "fe58cbefbe807434": "Reintenta o elimina las cargas de archivos fallidas antes de guardar este prompt",
+  "987dc6b9898eff50": "Ejecución del flujo de trabajo",
+  "cc33fdbe7deb587e": "Selecciona primero una ejecución"
 }

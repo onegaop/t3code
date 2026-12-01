@@ -13970,5 +13970,12 @@
     }
   ],
   "28262f82d9fb00e6": "the run waits for you",
-  "e5203745e46dfd79": "{step} transcript"
+  "e5203745e46dfd79": "{step} transcript",
+  "d149ada86af5b474": "Läser in överhoppade omgångar…",
+  "10eae1717513e34e": "Läs in överhoppade omgångar",
+  "a315f1af55e1949b": "Kommentarerna kunde inte läsas in.",
+  "38705c4188d2be27": "Frågor efter typ",
+  "fe58cbefbe807434": "Försök igen eller ta bort misslyckade filuppladdningar innan du sparar denna prompt",
+  "987dc6b9898eff50": "Arbetsflödeskörning",
+  "cc33fdbe7deb587e": "Välj en körning först"
 }

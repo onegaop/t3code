@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   workflowReferenceIssue,
@@ -8,7 +9,7 @@ import { EnvironmentId, ThreadId, type WorkflowRunSubject } from "@t3tools/contr
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { FileCode2Icon, WorkflowIcon } from "lucide-react";
-import { lazy, Suspense, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useState, type MouseEvent } from "react";
 
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { type FileContextMenuAction, useFileContextMenu } from "../../fileContextMenu";
@@ -18,12 +19,14 @@ import { selectFocusedPane } from "../../layout/layoutModel";
 import { useLayoutStore } from "../../layout/layoutStore";
 import { useLayoutPageLocation } from "../../layout/pageNavigation";
 import { requestLayoutSurfacePlacement } from "../../layout/surfaceSync";
+import { isCommandPaletteOpen } from "~/commandPaletteBus";
+import { resolveShortcutCommand } from "~/keybindings";
 import { cn } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { readLocalApi } from "../../localApi";
-import { useRightPanelStore } from "../../rightPanelStore";
+import { selectThreadRightPanelState, useRightPanelStore, WORKFLOWS_PANEL_REF } from "../../rightPanelStore";
 import { useEnvironmentQuery } from "../../state/query";
-import { serverEnvironment } from "../../state/server";
+import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
 import {
   useConnectedEnvironmentIds,
   useEnvironments,
@@ -42,7 +45,7 @@ import {
   WorkspaceBreadcrumbSeparator,
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
-import { WorkflowRunsView, WorkflowsEmpty } from "./WorkflowRunsView";
+import { getWorkflowsShortcutContext, WorkflowRunsView, WorkflowsEmpty } from "./WorkflowRunsView";
 import WorkflowPane from "./WorkflowPane";
 import {
   activeWorkflowPaneTab,
@@ -150,6 +153,43 @@ export function WorkflowsPage() {
       run: runId,
       ...toggleWorkflowPaneTab(runId === search.run ? pane : {}, tab),
     });
+  const selectRun = (runId: string | null) =>
+    select({ ...env, ...(runId === null ? {} : { run: runId }) });
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const runPanel = useRightPanelStore((state) =>
+    selectThreadRightPanelState(state.byThreadKey, WORKFLOWS_PANEL_REF),
+  );
+  const panelRun = runPanel.surfaces[0];
+  const runPanelAvailable =
+    environmentId !== null &&
+    !editing &&
+    panelRun?.kind === "workflow-run" &&
+    panelRun.environmentId === environmentId;
+  const runPanelOpen = runPanelAvailable && runPanel.isOpen;
+  const toggleRunPanel = () => {
+    if (!runPanelAvailable) return;
+    if (runPanelOpen) {
+      useRightPanelStore.getState().close(WORKFLOWS_PANEL_REF);
+      selectRun(null);
+    } else selectRun(panelRun.runId);
+  };
+  const onRightPanelKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || isCommandPaletteOpen() || !runPanelAvailable) return;
+    const command = resolveShortcutCommand(event, keybindings, {
+      context: { ...getWorkflowsShortcutContext(), rightPanelOpen: runPanelOpen },
+    });
+    if (command === "rightPanel.close" && !runPanelOpen) return;
+    if (command !== "rightPanel.toggle" && command !== "rightPanel.close") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    toggleRunPanel();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the document right panel shortcut
+  useEffect(() => {
+    document.addEventListener("keydown", onRightPanelKeyDown);
+    return () => document.removeEventListener("keydown", onRightPanelKeyDown);
+  }, []);
 
   const openReferenceBeside = (runId: string, reference: WorkflowRunSubject) => {
     if (environmentId === null) return;

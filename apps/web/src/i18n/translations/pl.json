@@ -13972,5 +13972,12 @@
     }
   ],
   "28262f82d9fb00e6": "przebieg czeka na Ciebie",
-  "e5203745e46dfd79": "Transkrypcja: {step}"
+  "e5203745e46dfd79": "Transkrypcja: {step}",
+  "d149ada86af5b474": "Wczytywanie pominiętych tur…",
+  "10eae1717513e34e": "Wczytaj pominięte tury",
+  "a315f1af55e1949b": "Nie udało się wczytać komentarzy.",
+  "38705c4188d2be27": "Pytania według rodzaju",
+  "fe58cbefbe807434": "Ponów albo usuń nieudane przesyłanie plików przed odłożeniem tego promptu",
+  "987dc6b9898eff50": "Uruchomienie przepływu pracy",
+  "cc33fdbe7deb587e": "Najpierw wybierz uruchomienie"
 }
