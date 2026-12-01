@@ -3,6 +3,7 @@ import { useGT } from "gt-react";
 import type { ReactNode, RefObject } from "react";
 
 import { Button } from "../ui/button";
+import { OpenPopupRegistration } from "../ui/open-popups";
 import { Popover, PopoverClose, PopoverPopup, PopoverTrigger } from "../ui/popover";
 
 /**
@@ -44,6 +45,7 @@ export function WorkItemComposerPopover({
         initialFocus={initialFocus}
         aria-label={popupLabel}
       >
+        {open ? <OpenPopupRegistration /> : null}
         {header}
         {children}
       </PopoverPopup>
