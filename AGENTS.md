@@ -156,3 +156,11 @@ Read the matching doc before changing code in that area; code review enforces th
 - No continuously repainting animations; they peg the GPU on high-refresh displays.
 - Security matters, but do not over-index on dev-mode or maintainer-only features. Read [SECURITY.md](SECURITY.md) before auditing or triaging reports.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
+
+## onegaop/t3code fork: upstream sync and releases
+
+- Treat `pingdotgg/t3code:main` as upstream and `onegaop/t3code:main` as the only release source. Sync in an isolated workspace; preserve the fork's UI changes, original T3 Code identity and private updater. Resolve conflicts and run locked-dependency checks; never force-push or add optional upstream PRs without approval.
+- Use Codex Cloud for merge preparation, conflict resolution, compatible compilation and regression tests, not signing or publishing. Keep both the Apple signing credentials and the private update repository out of the Codex Cloud environment. Reuse the existing daily schedule; do not add a second release pipeline.
+- The public fork's `.github/workflows/fork-private-package.yml` builds and signs the exact reviewed main SHA on a hosted macOS runner. It exports only the short-lived encrypted handoff. It must not create releases or upload plaintext installers in the public fork.
+- `onegaop/t3code-private-updates` is a private release channel only, with no application source. The private `publish-macos-handoff.yml` receiver validates the source workflow and commit, encrypted digest, DMG/ZIP signatures, version, private updater feed and asset hashes. Use `publish=false` for validation. Enable production cutover only after a hosted receiver rehearsal succeeds; retain the existing Mini receiver as fallback until then. Never store credentials in Git or transfer them to the public fork.
+- For a formal release, check existing runs and private Latest source metadata and skip already published SHAs. Verify draft assets before making the release Latest, keep previous releases for rollback, and report the private Release and build links with the source SHA and changes. Distinguish successful publication from an actual updater installation test.
