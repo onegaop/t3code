@@ -1,7 +1,7 @@
 import "~/index.css";
 
 import { EnvironmentId } from "@t3tools/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 
@@ -341,6 +341,12 @@ describe("device tab rename", () => {
   });
 });
 
+// The pane redesign binds default Mod+T to layout.newTab. Exercise the separately configurable
+// panel shortcut without replacing the fork's current default.
+const PANEL_SHORTCUT_KEYBINDINGS = compileResolvedKeybindingsConfig([
+  { key: "mod+t", command: "rightPanel.new", when: "rightPanelOpen && !terminalFocus" },
+]);
+
 async function pressModT() {
   const event = new KeyboardEvent("keydown", {
     key: "t",
@@ -394,7 +400,7 @@ describe("add surface launcher", () => {
         open
         surfaces={[]}
         activeSurfaceId={null}
-        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        keybindings={PANEL_SHORTCUT_KEYBINDINGS}
         onAddFiles={onAddFiles}
       >
         {null}
@@ -428,7 +434,7 @@ describe("add surface launcher", () => {
         open
         surfaces={[]}
         activeSurfaceId={null}
-        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        keybindings={PANEL_SHORTCUT_KEYBINDINGS}
         onAddFiles={onAddFiles}
       >
         {null}
