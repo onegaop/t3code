@@ -70,6 +70,7 @@
   "78344b60f407928e": "Otros",
   "f653846a95cd6e8f": "Tipo",
   "f41ea186c275b56e": "Acerca de",
+  "59dd8214466eb9f2": "Asunto",
   "2f6e4f7cd364da73": "Resultado esperado",
   "9d11c93d4035de3e": "Lo que ocurrió",
   "c87d0595693704f9": "Alternativa utilizada",
@@ -1297,6 +1298,7 @@
   "38444760dd2d533d": "El manifiesto de licencias de código abierto contiene una entrada duplicada: {key}",
   "3b343f492b261db1": "Recursos",
   "f6445a8627bd1674": "Escritorio",
+  "3689737c892f50dd": "Escritorio",
   "473e894125a6ac11": "Herramientas del dispositivo",
   "253dba75f81779d6": "Móvil",
   "2416e6e5fb5efe36": "Servidor",
@@ -2671,6 +2673,7 @@
   "1af5f9767371ffd7": "Buscar actualizaciones",
   "3834ad66deeb40f0": "No se pueden abrir las notas de la versión",
   "179817bafafe263b": "Actualización descargada",
+  "1537e62d607ddc01": "Reproducir",
   "2172bc45e188ef06": "Reproducir",
   "5ed80fd96269f7e4": "Probar",
   "4302c12ffe46d49e": "Lint",
@@ -3096,10 +3099,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "en el ordenador que abrió esta página"
-      ]
+      "c": [" ", "en el ordenador que abrió esta página"]
     }
   ],
   "c54cc9c75db9dc58": "Aprueba solo un inicio de sesión que acabes de iniciar.",
@@ -3347,6 +3347,7 @@
   "c243ba38799eccf3": "Descartar advertencia",
   "a4f8a7db663bbc79": "Lenguaje del código: {language}",
   "249192edde7f4932": "Buscar lenguajes",
+  "bb6c71994ad014a4": "Buscar idiomas",
   "71d8b593668d2106": "No hay lenguajes que coincidan.",
   "326bc17df66a7f05": "Archivos y carpetas",
   "13087312bc6a0b45": "Pull requests",
@@ -3377,6 +3378,8 @@
   "335ddcec2aaeee34": "Desactivado",
   "8fdc1770be94d8d4": "Opciones",
   "ac2b8be618fffb13": "Esfuerzo",
+  "0c06344ab668ef45": "Rápido",
+  "8c15a1823752ea98": "Estándar",
   "1ed68d1bf9db2d7a": "Sin niveles de esfuerzo",
   "9fe9687b0d482c7d": "Cancelar",
   "be5989cafc1c0759": "Rechazar",
@@ -3704,6 +3707,8 @@
   "60f6d357c1931589": "Subagente de",
   "0e22e485a6f4865c": "Abrir el hilo principal",
   "8dc9cb559533afef": "Cargar turnos anteriores",
+  "d149ada86af5b474": "Cargando turnos omitidos…",
+  "10eae1717513e34e": "Cargar turnos omitidos",
   "b7a2793bd723a6b5": "Cargando turnos anteriores…",
   "5b7dfaf95a5da994": "{title} {before} → {after} tokens",
   "9f53a68da14181e5": "No se pudo cargar el trabajo. Haz clic para reintentarlo.",
@@ -4234,6 +4239,7 @@
   "3c7763243445b28d": "Detener servidor",
   "991cc9fb37606c91": "(respuesta vacía)",
   "36e4b8d2db087296": "Bifurcar desde esta respuesta",
+  "4c31c24e9cbabe31": "Bifurcación de {title}",
   "c92a0bab54261695": "Responder a esta respuesta",
   "f6958f38dc87c712": "Bifurcar desde esta respuesta",
   "72f8e14b1246d224": "Responder a esta respuesta",
@@ -5663,6 +5669,7 @@
   "ddc5e5413923c471": "No puedes comentar aquí.",
   "516def6f5a881e00": "Cierra esta issue",
   "54420465784bb1bd": "Cargar comentarios anteriores",
+  "a315f1af55e1949b": "No se pudieron cargar los comentarios.",
   "9d82ebf35bfb4043": "Aquí no ha pasado nada todavía.",
   "b5ddadeb0810688c": "Estado",
   "93c1fc19d9bf1db0": "Participación",
@@ -8172,6 +8179,7 @@
   "fedb5397301d3392": "Llenar panel",
   "2fdc83ad8b55eb11": "Adaptable",
   "cf05007f2ba8ad42": "Girar",
+  "6402ef271989506f": "Rotar",
   "862a3e2e99dfadb6": [
     "Abre simuladores y emuladores en el panel Dispositivo. Hub:",
     " ",
@@ -10390,6 +10398,8 @@
   "7209a59b76cf3f7c": "Texto atenuado",
   "d931a596ec64c02f": "Borde",
   "e10c96adbf6581f7": "Entrada",
+  "5142b3a21348886f": "Entrada",
+  "aee094370640046e": "Entrada",
   "ab4a0c0d07105379": "Marca y contenido",
   "27bc6f13e71610ef": "Superficie sutil",
   "0db294703dcc1a7f": "Superficie resaltada",
@@ -11352,7 +11362,6 @@
   "f0297ec79e896a13": "{environment}: {error}",
   "bab34b28e9ee8e88": "Detalles del uso sin precio",
   "61571f4542da9903": "{count, plural, one {{formatted} sesión} other {{formatted} sesiones}}",
-  "1f72a25fddc7ab59": "{share} del coste · {tokens} {n, plural, one {token} other {tokens}}",
   "ae86762909d453d2": "Tokens procesados por hora",
   "ef5c1428abcda046": "Coste por hora",
   "08f867ac9eaa7508": "Tokens procesados por día",
@@ -11651,6 +11660,7 @@
   "8eeb9cb07d7c59e1": "Tipo de pregunta",
   "e4d1316c85ed7066": "No hay preguntas de este tipo esperándote.",
   "e2131cbec8accfe3": "Todos los tipos",
+  "38705c4188d2be27": "Preguntas por tipo",
   "46d614fa7b4bf1e5": "Ejecuciones de flujos de trabajo",
   "1c635faa2fb45b8b": "Aún no se ha ejecutado.",
   "156ff7b625287a1e": "Ocultar omitidos",
@@ -11701,7 +11711,6 @@
   "34ad53646f06ed80": "Los flujos de trabajo están desactivados",
   "8f6589c9e0ac5d4e": "Ningún entorno conectado",
   "744127f8dfad7d22": "Conecta un entorno para ver sus ejecuciones de flujos de trabajo.",
-  "036182ec7e2ee4d4": "Junto a la ejecución",
   "2d6107cb78382d08": "Flujos de trabajo",
   "16f7df687349b399": "Definiciones",
   "f0a212aadfe1257b": "Cargando el editor…",
@@ -12170,6 +12179,8 @@
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Buscando pull requests} completed {Se buscaron pull requests} failed {No se pudieron buscar pull requests} declined {Se rechazó la búsqueda de pull requests} stopped {Se detuvo la búsqueda de pull requests} other {Buscando pull requests}}",
   "0ab16faca23d31b4": "Adjuntar al chat",
   "5fa1bf9356566f49": "Abre el chat del que procede esta captura e inténtalo de nuevo.",
+  "fe58cbefbe807434": "Reintenta o elimina las cargas de archivos fallidas antes de guardar este prompt",
+  "987dc6b9898eff50": "Ejecución del flujo de trabajo",
   "18786351520c79d5": "Enlace de {shortLabel} copiado",
   "ff8d722c3ae4d1fa": "No se pudo copiar el enlace de {shortLabel}",
   "46c6a639328c1db1": "Ya existe un archivo o una carpeta con ese nombre.",
@@ -12583,10 +12594,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "(quien lo ejecute obtiene este acceso)"
-      ]
+      "c": [" ", "(quien lo ejecute obtiene este acceso)"]
     }
   ],
   "b33539e19f7d6875": "No se pudo emparejar",
@@ -13958,12 +13966,5 @@
     }
   ],
   "28262f82d9fb00e6": "the run waits for you",
-  "e5203745e46dfd79": "{step} transcript",
-  "d149ada86af5b474": "Cargando turnos omitidos…",
-  "10eae1717513e34e": "Cargar turnos omitidos",
-  "a315f1af55e1949b": "No se pudieron cargar los comentarios.",
-  "38705c4188d2be27": "Preguntas por tipo",
-  "fe58cbefbe807434": "Reintenta o elimina las cargas de archivos fallidas antes de guardar este prompt",
-  "987dc6b9898eff50": "Ejecución del flujo de trabajo",
-  "cc33fdbe7deb587e": "Selecciona primero una ejecución"
+  "e5203745e46dfd79": "{step} transcript"
 }

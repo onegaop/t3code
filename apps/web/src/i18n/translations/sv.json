@@ -70,6 +70,7 @@
   "78344b60f407928e": "Övrigt",
   "f653846a95cd6e8f": "Typ",
   "f41ea186c275b56e": "Om",
+  "59dd8214466eb9f2": "Ämne",
   "2f6e4f7cd364da73": "Förväntat",
   "9d11c93d4035de3e": "Vad som hände",
   "c87d0595693704f9": "Gjorde i stället",
@@ -1297,6 +1298,7 @@
   "38444760dd2d533d": "Manifestet för öppen källkodslicenser innehåller en dubblettpost: {key}",
   "3b343f492b261db1": "Resurser",
   "f6445a8627bd1674": "Skrivbord",
+  "3689737c892f50dd": "Skrivbord",
   "473e894125a6ac11": "Enhetsverktyg",
   "253dba75f81779d6": "Mobil",
   "2416e6e5fb5efe36": "Server",
@@ -2671,6 +2673,7 @@
   "1af5f9767371ffd7": "Sök efter uppdateringar",
   "3834ad66deeb40f0": "Det gick inte att öppna versionsinformationen",
   "179817bafafe263b": "Uppdateringen har laddats ned",
+  "1537e62d607ddc01": "Spela",
   "2172bc45e188ef06": "Spela",
   "5ed80fd96269f7e4": "Testa",
   "4302c12ffe46d49e": "Linta",
@@ -3096,10 +3099,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "på datorn som öppnade den här sidan"
-      ]
+      "c": [" ", "på datorn som öppnade den här sidan"]
     }
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
@@ -3347,6 +3347,7 @@
   "c243ba38799eccf3": "Stäng varning",
   "a4f8a7db663bbc79": "Kodspråk: {language}",
   "249192edde7f4932": "Sök språk",
+  "bb6c71994ad014a4": "Sök språk",
   "71d8b593668d2106": "Inga matchande språk.",
   "326bc17df66a7f05": "Filer och mappar",
   "13087312bc6a0b45": "Pull requests",
@@ -3377,6 +3378,8 @@
   "335ddcec2aaeee34": "Av",
   "8fdc1770be94d8d4": "Alternativ",
   "ac2b8be618fffb13": "Ansträngning",
+  "0c06344ab668ef45": "Snabb",
+  "8c15a1823752ea98": "Standard",
   "1ed68d1bf9db2d7a": "Inga ansträngningsnivåer",
   "9fe9687b0d482c7d": "Avbryt",
   "be5989cafc1c0759": "Avböj",
@@ -3705,6 +3708,8 @@
   "60f6d357c1931589": "Subagent till",
   "0e22e485a6f4865c": "Öppna överordnad tråd",
   "8dc9cb559533afef": "Läs in tidigare omgångar",
+  "d149ada86af5b474": "Läser in överhoppade omgångar…",
+  "10eae1717513e34e": "Läs in överhoppade omgångar",
   "b7a2793bd723a6b5": "Läser in tidigare omgångar…",
   "5b7dfaf95a5da994": "{title} {before} → {after} token",
   "9f53a68da14181e5": "Kunde inte läsa in arbetet. Klicka för att försöka igen.",
@@ -4235,6 +4240,7 @@
   "3c7763243445b28d": "Stoppa server",
   "991cc9fb37606c91": "(tomt svar)",
   "36e4b8d2db087296": "Forka från det här svaret",
+  "4c31c24e9cbabe31": "Fork av {title}",
   "c92a0bab54261695": "Svara på det här svaret",
   "f6958f38dc87c712": "Forka från det här svaret",
   "72f8e14b1246d224": "Svara på det här svaret",
@@ -5664,6 +5670,7 @@
   "ddc5e5413923c471": "Du kan inte kommentera här.",
   "516def6f5a881e00": "Stänger det här ärendet",
   "54420465784bb1bd": "Läs in äldre kommentarer",
+  "a315f1af55e1949b": "Kommentarerna kunde inte läsas in.",
   "9d82ebf35bfb4043": "Inget har hänt här än.",
   "b5ddadeb0810688c": "Status",
   "93c1fc19d9bf1db0": "Inblandning",
@@ -8180,6 +8187,7 @@
   "fedb5397301d3392": "Fyll panelen",
   "2fdc83ad8b55eb11": "Responsiv",
   "cf05007f2ba8ad42": "Rotera",
+  "6402ef271989506f": "Rotera",
   "862a3e2e99dfadb6": [
     "Öppna simulatorer och emulatorer i enhetspanelen. Hub:",
     " ",
@@ -10403,6 +10411,8 @@
   "7209a59b76cf3f7c": "Nedtonad text",
   "d931a596ec64c02f": "Kantlinje",
   "e10c96adbf6581f7": "Inmatning",
+  "5142b3a21348886f": "Indata",
+  "aee094370640046e": "Inmatning",
   "ab4a0c0d07105379": "Varumärke och innehåll",
   "27bc6f13e71610ef": "Diskret yta",
   "0db294703dcc1a7f": "Markerad yta",
@@ -11365,7 +11375,6 @@
   "f0297ec79e896a13": "{environment}: {error}",
   "bab34b28e9ee8e88": "Detaljer om användning utan pris",
   "61571f4542da9903": "{count, plural, one {{formatted} session} other {{formatted} sessioner}}",
-  "1f72a25fddc7ab59": "{share} av kostnaden · {tokens} token",
   "ae86762909d453d2": "Bearbetade token per timme",
   "ef5c1428abcda046": "Kostnad per timme",
   "08f867ac9eaa7508": "Bearbetade token per dag",
@@ -11664,6 +11673,7 @@
   "8eeb9cb07d7c59e1": "Typ av fråga",
   "e4d1316c85ed7066": "Inga frågor av den här typen väntar på dig.",
   "e2131cbec8accfe3": "Alla typer",
+  "38705c4188d2be27": "Frågor efter typ",
   "46d614fa7b4bf1e5": "Arbetsflödeskörningar",
   "1c635faa2fb45b8b": "Har inte körts än.",
   "156ff7b625287a1e": "Dölj överhoppade",
@@ -11714,7 +11724,6 @@
   "34ad53646f06ed80": "Arbetsflöden är avstängda",
   "8f6589c9e0ac5d4e": "Ingen miljö ansluten",
   "744127f8dfad7d22": "Anslut en miljö för att se dess arbetsflödeskörningar.",
-  "036182ec7e2ee4d4": "Bredvid körningen",
   "2d6107cb78382d08": "Arbetsflöden",
   "16f7df687349b399": "Definitioner",
   "f0a212aadfe1257b": "Läser in redigeraren…",
@@ -12182,6 +12191,8 @@
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Söker efter pull requests} completed {Sökte efter pull requests} failed {Det gick inte att söka efter pull requests} declined {Sökning efter pull requests nekades} stopped {Sökning efter pull requests stoppades} other {Söker efter pull requests}}",
   "0ab16faca23d31b4": "Bifoga i chatten",
   "5fa1bf9356566f49": "Öppna chatten som den här skärmbilden eller inspelningen kommer från och försök igen.",
+  "fe58cbefbe807434": "Försök igen eller ta bort misslyckade filuppladdningar innan du sparar denna prompt",
+  "987dc6b9898eff50": "Arbetsflödeskörning",
   "18786351520c79d5": "Länk till {shortLabel} kopierad",
   "ff8d722c3ae4d1fa": "Det gick inte att kopiera länken till {shortLabel}",
   "46c6a639328c1db1": "Det finns redan en fil eller mapp med det namnet.",
@@ -12595,10 +12606,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "(den som kör den får den här åtkomsten)"
-      ]
+      "c": [" ", "(den som kör den får den här åtkomsten)"]
     }
   ],
   "b33539e19f7d6875": "Kunde inte parkoppla",
@@ -13970,12 +13978,5 @@
     }
   ],
   "28262f82d9fb00e6": "the run waits for you",
-  "e5203745e46dfd79": "{step} transcript",
-  "d149ada86af5b474": "Läser in överhoppade omgångar…",
-  "10eae1717513e34e": "Läs in överhoppade omgångar",
-  "a315f1af55e1949b": "Kommentarerna kunde inte läsas in.",
-  "38705c4188d2be27": "Frågor efter typ",
-  "fe58cbefbe807434": "Försök igen eller ta bort misslyckade filuppladdningar innan du sparar denna prompt",
-  "987dc6b9898eff50": "Arbetsflödeskörning",
-  "cc33fdbe7deb587e": "Välj en körning först"
+  "e5203745e46dfd79": "{step} transcript"
 }

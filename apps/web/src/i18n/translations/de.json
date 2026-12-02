@@ -70,6 +70,7 @@
   "78344b60f407928e": "Sonstiges",
   "f653846a95cd6e8f": "Art",
   "f41ea186c275b56e": "Info",
+  "59dd8214466eb9f2": "Betreff",
   "2f6e4f7cd364da73": "Erwartet",
   "9d11c93d4035de3e": "Tatsächlich passiert",
   "c87d0595693704f9": "Stattdessen getan",
@@ -1297,6 +1298,7 @@
   "38444760dd2d533d": "Das Manifest der Open-Source-Lizenzen enthält einen doppelten Eintrag: {key}",
   "3b343f492b261db1": "Assets",
   "f6445a8627bd1674": "Desktop",
+  "3689737c892f50dd": "Desktop",
   "473e894125a6ac11": "Geräte-Tools",
   "253dba75f81779d6": "Mobil",
   "2416e6e5fb5efe36": "Server",
@@ -2672,6 +2674,7 @@
   "1af5f9767371ffd7": "Nach Updates suchen",
   "3834ad66deeb40f0": "Versionshinweise können nicht geöffnet werden",
   "179817bafafe263b": "Update heruntergeladen",
+  "1537e62d607ddc01": "Abspielen",
   "2172bc45e188ef06": "Abspielen",
   "5ed80fd96269f7e4": "Test",
   "4302c12ffe46d49e": "Lint",
@@ -3097,10 +3100,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "auf dem Computer, der diese Seite geöffnet hat"
-      ]
+      "c": [" ", "auf dem Computer, der diese Seite geöffnet hat"]
     }
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
@@ -3348,6 +3348,7 @@
   "c243ba38799eccf3": "Warnung schließen",
   "a4f8a7db663bbc79": "Codesprache: {language}",
   "249192edde7f4932": "Sprachen durchsuchen",
+  "bb6c71994ad014a4": "Sprachen durchsuchen",
   "71d8b593668d2106": "Keine passenden Sprachen.",
   "326bc17df66a7f05": "Dateien und Ordner",
   "13087312bc6a0b45": "Pull Requests",
@@ -3378,6 +3379,8 @@
   "335ddcec2aaeee34": "Aus",
   "8fdc1770be94d8d4": "Optionen",
   "ac2b8be618fffb13": "Aufwand",
+  "0c06344ab668ef45": "Schnell",
+  "8c15a1823752ea98": "Standard",
   "1ed68d1bf9db2d7a": "Keine Aufwandsstufen",
   "9fe9687b0d482c7d": "Abbrechen",
   "be5989cafc1c0759": "Ablehnen",
@@ -3707,6 +3710,8 @@
   "60f6d357c1931589": "Subagent von",
   "0e22e485a6f4865c": "Übergeordneten Thread öffnen",
   "8dc9cb559533afef": "Frühere Runden laden",
+  "d149ada86af5b474": "Übersprungene Runden werden geladen…",
+  "10eae1717513e34e": "Übersprungene Runden laden",
   "b7a2793bd723a6b5": "Frühere Runden werden geladen…",
   "5b7dfaf95a5da994": "{title} {before} → {after} Tokens",
   "9f53a68da14181e5": "Arbeit konnte nicht geladen werden. Klicke zum Wiederholen.",
@@ -4237,6 +4242,7 @@
   "3c7763243445b28d": "Server stoppen",
   "991cc9fb37606c91": "(leere Antwort)",
   "36e4b8d2db087296": "Ab dieser Antwort forken",
+  "4c31c24e9cbabe31": "Fork von {title}",
   "c92a0bab54261695": "Auf diese Antwort antworten",
   "f6958f38dc87c712": "Ab dieser Antwort forken",
   "72f8e14b1246d224": "Auf diese Antwort antworten",
@@ -5664,6 +5670,7 @@
   "ddc5e5413923c471": "Du kannst hier nicht kommentieren.",
   "516def6f5a881e00": "Schließt dieses Issue",
   "54420465784bb1bd": "Ältere Kommentare laden",
+  "a315f1af55e1949b": "Kommentare konnten nicht geladen werden.",
   "9d82ebf35bfb4043": "Hier ist noch nichts passiert.",
   "b5ddadeb0810688c": "Status",
   "93c1fc19d9bf1db0": "Beteiligung",
@@ -8174,6 +8181,7 @@
   "fedb5397301d3392": "Bereich füllen",
   "2fdc83ad8b55eb11": "Responsiv",
   "cf05007f2ba8ad42": "Drehen",
+  "6402ef271989506f": "Rotieren",
   "862a3e2e99dfadb6": [
     "Simulatoren und Emulatoren im Gerätebereich öffnen. Hub:",
     " ",
@@ -10394,6 +10402,8 @@
   "7209a59b76cf3f7c": "Gedämpfter Text",
   "d931a596ec64c02f": "Rahmen",
   "e10c96adbf6581f7": "Eingabe",
+  "5142b3a21348886f": "Eingabe",
+  "aee094370640046e": "Eingabe",
   "ab4a0c0d07105379": "Marke & Inhalt",
   "27bc6f13e71610ef": "Dezente Oberfläche",
   "0db294703dcc1a7f": "Hervorgehobene Oberfläche",
@@ -11358,7 +11368,6 @@
   "f0297ec79e896a13": "{environment}: {error}",
   "bab34b28e9ee8e88": "Details zur Nutzung ohne Preis",
   "61571f4542da9903": "{count, plural, one {{formatted} Sitzung} other {{formatted} Sitzungen}}",
-  "1f72a25fddc7ab59": "{share} der Kosten · {tokens} {n, plural, one {Token} other {Tokens}}",
   "ae86762909d453d2": "Verarbeitete Tokens pro Stunde",
   "ef5c1428abcda046": "Kosten pro Stunde",
   "08f867ac9eaa7508": "Verarbeitete Tokens pro Tag",
@@ -11657,6 +11666,7 @@
   "8eeb9cb07d7c59e1": "Art der Frage",
   "e4d1316c85ed7066": "Keine Fragen dieser Art warten auf dich.",
   "e2131cbec8accfe3": "Alle Arten",
+  "38705c4188d2be27": "Fragen nach Art",
   "46d614fa7b4bf1e5": "Workflow-Ausführungen",
   "1c635faa2fb45b8b": "Noch nie gelaufen.",
   "156ff7b625287a1e": "Übersprungene ausblenden",
@@ -11707,7 +11717,6 @@
   "34ad53646f06ed80": "Workflows sind aus",
   "8f6589c9e0ac5d4e": "Keine Umgebung verbunden",
   "744127f8dfad7d22": "Verbinde eine Umgebung, um ihre Workflow-Ausführungen zu sehen.",
-  "036182ec7e2ee4d4": "Neben der Ausführung",
   "2d6107cb78382d08": "Workflows",
   "16f7df687349b399": "Definitionen",
   "f0a212aadfe1257b": "Editor wird geladen…",
@@ -12174,6 +12183,8 @@
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Pull Requests werden gesucht} completed {Pull Requests gesucht} failed {Suche nach Pull Requests fehlgeschlagen} declined {Suche nach Pull Requests abgelehnt} stopped {Suche nach Pull Requests beendet} other {Pull Requests werden gesucht}}",
   "0ab16faca23d31b4": "An Chat anhängen",
   "5fa1bf9356566f49": "Öffne den Chat, aus dem diese Aufnahme stammt, und versuche es erneut.",
+  "fe58cbefbe807434": "Versuche fehlgeschlagene Datei-Uploads erneut oder entferne sie, bevor du diesen Prompt ablegst",
+  "987dc6b9898eff50": "Workflow-Lauf",
   "18786351520c79d5": "{shortLabel}-Link kopiert",
   "ff8d722c3ae4d1fa": "{shortLabel}-Link konnte nicht kopiert werden",
   "46c6a639328c1db1": "Eine Datei oder ein Ordner mit diesem Namen existiert bereits.",
@@ -12587,10 +12598,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "(wer es ausführt, erhält diesen Zugriff)"
-      ]
+      "c": [" ", "(wer es ausführt, erhält diesen Zugriff)"]
     }
   ],
   "b33539e19f7d6875": "Kopplung fehlgeschlagen",
@@ -13963,12 +13971,5 @@
     }
   ],
   "28262f82d9fb00e6": "the run waits for you",
-  "e5203745e46dfd79": "{step} transcript",
-  "d149ada86af5b474": "Übersprungene Runden werden geladen…",
-  "10eae1717513e34e": "Übersprungene Runden laden",
-  "a315f1af55e1949b": "Kommentare konnten nicht geladen werden.",
-  "38705c4188d2be27": "Fragen nach Art",
-  "fe58cbefbe807434": "Versuche fehlgeschlagene Datei-Uploads erneut oder entferne sie, bevor du diesen Prompt ablegst",
-  "987dc6b9898eff50": "Workflow-Lauf",
-  "cc33fdbe7deb587e": "Wähle zuerst einen Lauf aus"
+  "e5203745e46dfd79": "{step} transcript"
 }

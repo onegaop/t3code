@@ -70,6 +70,7 @@
   "78344b60f407928e": "Autre",
   "f653846a95cd6e8f": "Type",
   "f41ea186c275b56e": "À propos",
+  "59dd8214466eb9f2": "Sujet",
   "2f6e4f7cd364da73": "Résultat attendu",
   "9d11c93d4035de3e": "Résultat obtenu",
   "c87d0595693704f9": "Solution de repli",
@@ -1296,7 +1297,8 @@
   "90adc194b2b0dd10": "Le manifeste des licences open source a un format non pris en charge.",
   "38444760dd2d533d": "Le manifeste des licences open source contient une entrée en double : {key}",
   "3b343f492b261db1": "Ressources",
-  "f6445a8627bd1674": "Ordinateur de bureau",
+  "f6445a8627bd1674": "Application de bureau",
+  "3689737c892f50dd": "Ordinateur de bureau",
   "473e894125a6ac11": "Outils de l’appareil",
   "253dba75f81779d6": "Mobile",
   "2416e6e5fb5efe36": "Serveur",
@@ -2671,6 +2673,7 @@
   "1af5f9767371ffd7": "Rechercher des mises à jour",
   "3834ad66deeb40f0": "Impossible d’ouvrir les notes de version",
   "179817bafafe263b": "Mise à jour téléchargée",
+  "1537e62d607ddc01": "Lancer",
   "2172bc45e188ef06": "Lancer",
   "5ed80fd96269f7e4": "Tester",
   "4302c12ffe46d49e": "Lint",
@@ -3096,10 +3099,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "sur l’ordinateur qui a ouvert cette page"
-      ]
+      "c": [" ", "sur l’ordinateur qui a ouvert cette page"]
     }
   ],
   "c54cc9c75db9dc58": "N’approuvez qu’une connexion que vous venez de lancer.",
@@ -3347,6 +3347,7 @@
   "c243ba38799eccf3": "Ignorer l’avertissement",
   "a4f8a7db663bbc79": "Langage du code : {language}",
   "249192edde7f4932": "Rechercher un langage",
+  "bb6c71994ad014a4": "Rechercher une langue",
   "71d8b593668d2106": "Aucun langage correspondant.",
   "326bc17df66a7f05": "Fichiers et dossiers",
   "13087312bc6a0b45": "Pull requests",
@@ -3377,6 +3378,8 @@
   "335ddcec2aaeee34": "Désactivé",
   "8fdc1770be94d8d4": "Options",
   "ac2b8be618fffb13": "Effort",
+  "0c06344ab668ef45": "Rapide",
+  "8c15a1823752ea98": "Standard",
   "1ed68d1bf9db2d7a": "Aucun niveau d’effort",
   "9fe9687b0d482c7d": "Annuler",
   "be5989cafc1c0759": "Refuser",
@@ -3705,6 +3708,8 @@
   "60f6d357c1931589": "Sous-agent de",
   "0e22e485a6f4865c": "Ouvrir le fil parent",
   "8dc9cb559533afef": "Charger les tours précédents",
+  "d149ada86af5b474": "Chargement des tours ignorés…",
+  "10eae1717513e34e": "Charger les tours ignorés",
   "b7a2793bd723a6b5": "Chargement des tours précédents…",
   "5b7dfaf95a5da994": "{title} {before} → {after} jetons",
   "9f53a68da14181e5": "Impossible de charger le travail. Cliquez pour réessayer.",
@@ -4235,6 +4240,7 @@
   "3c7763243445b28d": "Arrêter le serveur",
   "991cc9fb37606c91": "(réponse vide)",
   "36e4b8d2db087296": "Créer un fork depuis cette réponse",
+  "4c31c24e9cbabe31": "Fork de {title}",
   "c92a0bab54261695": "Répondre à cette réponse",
   "f6958f38dc87c712": "Créer un fork depuis cette réponse",
   "72f8e14b1246d224": "Répondre à cette réponse",
@@ -5664,6 +5670,7 @@
   "ddc5e5413923c471": "Vous ne pouvez pas commenter ici.",
   "516def6f5a881e00": "Ferme ce ticket",
   "54420465784bb1bd": "Charger les commentaires plus anciens",
+  "a315f1af55e1949b": "Impossible de charger les commentaires.",
   "9d82ebf35bfb4043": "Rien ne s’est encore passé ici.",
   "b5ddadeb0810688c": "État",
   "93c1fc19d9bf1db0": "Participation",
@@ -8173,6 +8180,7 @@
   "fedb5397301d3392": "Remplir le panneau",
   "2fdc83ad8b55eb11": "Adaptatif",
   "cf05007f2ba8ad42": "Pivoter",
+  "6402ef271989506f": "Renouveler",
   "862a3e2e99dfadb6": [
     "Ouvrez des simulateurs et des émulateurs dans le panneau Appareils. Hub :",
     " ",
@@ -10394,7 +10402,9 @@
   "0e3e59f7185ccebb": "Texte",
   "7209a59b76cf3f7c": "Texte atténué",
   "d931a596ec64c02f": "Bordure",
-  "e10c96adbf6581f7": "Champ de saisie",
+  "e10c96adbf6581f7": "Entrée",
+  "5142b3a21348886f": "Entrée",
+  "aee094370640046e": "Champ de saisie",
   "ab4a0c0d07105379": "Marque et contenu",
   "27bc6f13e71610ef": "Surface discrète",
   "0db294703dcc1a7f": "Surface mise en évidence",
@@ -11357,7 +11367,6 @@
   "f0297ec79e896a13": "{environment} : {error}",
   "bab34b28e9ee8e88": "Détails de l’utilisation sans prix",
   "61571f4542da9903": "{count, plural, one {{formatted} session} other {{formatted} sessions}}",
-  "1f72a25fddc7ab59": "{share} du coût · {tokens} {n, plural, one {token} other {tokens}}",
   "ae86762909d453d2": "Tokens traités par heure",
   "ef5c1428abcda046": "Coût par heure",
   "08f867ac9eaa7508": "Tokens traités par jour",
@@ -11656,6 +11665,7 @@
   "8eeb9cb07d7c59e1": "Type de question",
   "e4d1316c85ed7066": "Aucune question de ce type ne vous attend.",
   "e2131cbec8accfe3": "Tous les types",
+  "38705c4188d2be27": "Questions par type",
   "46d614fa7b4bf1e5": "Exécutions de workflow",
   "1c635faa2fb45b8b": "Pas encore exécuté.",
   "156ff7b625287a1e": "Masquer les éléments ignorés",
@@ -11706,7 +11716,6 @@
   "34ad53646f06ed80": "Les workflows sont désactivés",
   "8f6589c9e0ac5d4e": "Aucun environnement connecté",
   "744127f8dfad7d22": "Connectez un environnement pour voir ses exécutions de workflow.",
-  "036182ec7e2ee4d4": "À côté de l’exécution",
   "2d6107cb78382d08": "Workflows",
   "16f7df687349b399": "Définitions",
   "f0a212aadfe1257b": "Chargement de l’éditeur…",
@@ -12175,6 +12184,8 @@
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Recherche de pull requests} completed {Pull requests recherchées} failed {Échec de la recherche de pull requests} declined {Recherche de pull requests refusée} stopped {Recherche de pull requests arrêtée} other {Recherche de pull requests}}",
   "0ab16faca23d31b4": "Joindre au chat",
   "5fa1bf9356566f49": "Ouvrez le chat d’où provient cette capture, puis réessayez.",
+  "fe58cbefbe807434": "Réessayez ou supprimez les téléversements de fichiers échoués avant de mettre ce prompt de côté",
+  "987dc6b9898eff50": "Exécution du workflow",
   "18786351520c79d5": "Lien {shortLabel} copié",
   "ff8d722c3ae4d1fa": "Impossible de copier le lien {shortLabel}",
   "46c6a639328c1db1": "Un fichier ou un dossier portant ce nom existe déjà.",
@@ -12588,10 +12599,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "(quiconque l’exécute obtient cet accès)"
-      ]
+      "c": [" ", "(quiconque l’exécute obtient cet accès)"]
     }
   ],
   "b33539e19f7d6875": "Appairage impossible",
@@ -13963,12 +13971,5 @@
     }
   ],
   "28262f82d9fb00e6": "the run waits for you",
-  "e5203745e46dfd79": "{step} transcript",
-  "d149ada86af5b474": "Chargement des tours ignorés…",
-  "10eae1717513e34e": "Charger les tours ignorés",
-  "a315f1af55e1949b": "Impossible de charger les commentaires.",
-  "38705c4188d2be27": "Questions par type",
-  "fe58cbefbe807434": "Réessayez ou supprimez les téléversements de fichiers échoués avant de mettre ce prompt de côté",
-  "987dc6b9898eff50": "Exécution du workflow",
-  "cc33fdbe7deb587e": "Sélectionnez d’abord une exécution"
+  "e5203745e46dfd79": "{step} transcript"
 }

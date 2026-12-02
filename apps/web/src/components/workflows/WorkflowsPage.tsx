@@ -9,7 +9,15 @@ import { EnvironmentId, ThreadId, type WorkflowRunSubject } from "@t3tools/contr
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { FileCode2Icon, WorkflowIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useEffectEvent, useState, type MouseEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { type FileContextMenuAction, useFileContextMenu } from "../../fileContextMenu";
@@ -21,10 +29,19 @@ import { useLayoutPageLocation } from "../../layout/pageNavigation";
 import { requestLayoutSurfacePlacement } from "../../layout/surfaceSync";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { resolveShortcutCommand } from "~/keybindings";
+import { isRightPanelShortcutBlockedByContextMenu } from "~/shortcuts/rightPanelShortcuts";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useStableCallback } from "../../hooks/useStableCallback";
+import { PreviewPanelShell } from "../preview/PreviewPanelShell";
 import { cn } from "../../lib/utils";
-import { workspaceAreaProps } from "../../lib/workspaceFocus";
+import { canReturnFocusTo, workspaceAreaProps } from "../../lib/workspaceFocus";
 import { readLocalApi } from "../../localApi";
-import { selectThreadRightPanelState, useRightPanelStore, WORKFLOWS_PANEL_REF } from "../../rightPanelStore";
+import {
+  closeWorkflowRunTab,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+  WORKFLOWS_PANEL_REF,
+} from "../../rightPanelStore";
 import { useEnvironmentQuery } from "../../state/query";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
 import {
@@ -147,12 +164,23 @@ export function WorkflowsPage() {
   const shownTab = activeWorkflowPaneTab(pane);
   // Opening something pins the run it is from, so the address keeps naming the run it belongs to.
   // A tab of another run's starts a pane of that run's own.
-  const togglePane = (runId: string, tab: Parameters<typeof toggleWorkflowPaneTab>[1]) =>
-    select({
-      ...env,
-      run: runId,
-      ...toggleWorkflowPaneTab(runId === search.run ? pane : {}, tab),
-    });
+  const paneOpener = useRef<HTMLButtonElement | null>(null);
+  const togglePane = (
+    runId: string,
+    tab: Parameters<typeof toggleWorkflowPaneTab>[1],
+    opener: HTMLButtonElement | null = null,
+  ) => {
+    if (!paneOpen || runId !== search.run) paneOpener.current = opener;
+    select({ ...env, run: runId, ...toggleWorkflowPaneTab(runId === search.run ? pane : {}, tab) });
+  };
+  const restorePaneFocus = useStableCallback((origin: HTMLElement | null) => {
+    const opener = paneOpener.current;
+    paneOpener.current = null;
+    const { byThreadKey } = useRightPanelStore.getState();
+    // Closing the run removes both panes. The opener can reappear when only the companion closes.
+    if (!selectThreadRightPanelState(byThreadKey, WORKFLOWS_PANEL_REF).isOpen) return null;
+    return opener && canReturnFocusTo(opener) ? opener : origin;
+  });
   const selectRun = (runId: string | null) =>
     select({ ...env, ...(runId === null ? {} : { run: runId }) });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -165,11 +193,12 @@ export function WorkflowsPage() {
     !editing &&
     panelRun?.kind === "workflow-run" &&
     panelRun.environmentId === environmentId;
-  const runPanelOpen = runPanelAvailable && runPanel.isOpen;
+  const wide = useMediaQuery("md");
+  const runPanelOpen = runPanelAvailable && runPanel.isOpen && (wide || search.run !== undefined);
   const toggleRunPanel = () => {
     if (!runPanelAvailable) return;
     if (runPanelOpen) {
-      useRightPanelStore.getState().close(WORKFLOWS_PANEL_REF);
+      closeWorkflowRunTab();
       selectRun(null);
     } else selectRun(panelRun.runId);
   };
@@ -180,6 +209,7 @@ export function WorkflowsPage() {
     });
     if (command === "rightPanel.close" && !runPanelOpen) return;
     if (command !== "rightPanel.toggle" && command !== "rightPanel.close") return;
+    if (isRightPanelShortcutBlockedByContextMenu(command)) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat) return;
@@ -191,7 +221,11 @@ export function WorkflowsPage() {
     return () => document.removeEventListener("keydown", onRightPanelKeyDown);
   }, []);
 
-  const openReferenceBeside = (runId: string, reference: WorkflowRunSubject) => {
+  const openReferenceBeside = (
+    runId: string,
+    reference: WorkflowRunSubject,
+    opener: HTMLButtonElement,
+  ) => {
     if (environmentId === null) return;
     // A thread opens as an agent's does, to the side.
     const threadId = workflowReferenceThreadId(reference);
@@ -241,7 +275,7 @@ export function WorkflowsPage() {
       });
       return;
     }
-    togglePane(runId, { kind: reference.kind, key: reference.key });
+    togglePane(runId, { kind: reference.kind, key: reference.key }, opener);
   };
 
   const showEnvPicker =
@@ -438,7 +472,7 @@ export function WorkflowsPage() {
                 selectedRunId={search.run ?? null}
                 paneOpen={paneOpen}
                 shownTab={shownTab}
-                onSelect={(runId) => select({ ...env, ...(runId === null ? {} : { run: runId }) })}
+                onSelect={selectRun}
                 onOpenThread={(_runId, thread) =>
                   openThreadToTheSide(
                     scopeThreadRef(
@@ -455,9 +489,13 @@ export function WorkflowsPage() {
           </div>
         </div>
         {environmentId === null || !paneOpen ? null : (
-          <aside
-            aria-label={gt("Beside the run")}
-            className="min-h-0 w-full shrink-0 md:w-1/2 md:max-w-2xl md:border-s md:border-divider"
+          <PreviewPanelShell
+            mode={wide ? "inline" : "embedded"}
+            restoreFocusOnUnmount={restorePaneFocus}
+            widthStorageKey="t3code:workflow-pane-width"
+            defaultWidth={
+              typeof window === "undefined" ? 640 : Math.min(672, Math.floor(window.innerWidth / 2))
+            }
           >
             <WorkflowPane
               electron={isElectron}
@@ -466,7 +504,7 @@ export function WorkflowsPage() {
               state={pane}
               onChange={(next) => select({ ...env, ...run, ...next })}
             />
-          </aside>
+          </PreviewPanelShell>
         )}
       </div>
     </SidebarInset>

@@ -70,6 +70,7 @@
   "78344b60f407928e": "Other",
   "f653846a95cd6e8f": "Kind",
   "f41ea186c275b56e": "About",
+  "59dd8214466eb9f2": "About",
   "2f6e4f7cd364da73": "Expected",
   "9d11c93d4035de3e": "Happened",
   "c87d0595693704f9": "Did instead",
@@ -1297,6 +1298,7 @@
   "38444760dd2d533d": "The open-source license manifest contains a duplicate entry: {key}",
   "3b343f492b261db1": "Assets",
   "f6445a8627bd1674": "Desktop",
+  "3689737c892f50dd": "Desktop",
   "473e894125a6ac11": "Device tools",
   "253dba75f81779d6": "Mobile",
   "2416e6e5fb5efe36": "Server",
@@ -2671,6 +2673,7 @@
   "1af5f9767371ffd7": "Check for updates",
   "3834ad66deeb40f0": "Unable to open release notes",
   "179817bafafe263b": "Update downloaded",
+  "1537e62d607ddc01": "Play",
   "2172bc45e188ef06": "Play",
   "5ed80fd96269f7e4": "Test",
   "4302c12ffe46d49e": "Lint",
@@ -3096,10 +3099,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "on the computer that opened this page"
-      ]
+      "c": [" ", "on the computer that opened this page"]
     }
   ],
   "c54cc9c75db9dc58": "Only approve a sign-in you just started.",
@@ -3347,6 +3347,7 @@
   "c243ba38799eccf3": "Dismiss warning",
   "a4f8a7db663bbc79": "Code language: {language}",
   "249192edde7f4932": "Search languages",
+  "bb6c71994ad014a4": "Search languages",
   "71d8b593668d2106": "No matching languages.",
   "326bc17df66a7f05": "Files and folders",
   "13087312bc6a0b45": "Pull requests",
@@ -3377,6 +3378,8 @@
   "335ddcec2aaeee34": "Off",
   "8fdc1770be94d8d4": "Options",
   "ac2b8be618fffb13": "Effort",
+  "0c06344ab668ef45": "Fast",
+  "8c15a1823752ea98": "Standard",
   "1ed68d1bf9db2d7a": "No effort levels",
   "9fe9687b0d482c7d": "Cancel",
   "be5989cafc1c0759": "Decline",
@@ -3706,6 +3709,8 @@
   "60f6d357c1931589": "Subagent of",
   "0e22e485a6f4865c": "Open parent thread",
   "8dc9cb559533afef": "Load earlier turns",
+  "d149ada86af5b474": "Loading skipped turns…",
+  "10eae1717513e34e": "Load skipped turns",
   "b7a2793bd723a6b5": "Loading earlier turns…",
   "5b7dfaf95a5da994": "{title} {before} → {after} tokens",
   "9f53a68da14181e5": "Couldn't load work. Click to retry.",
@@ -4236,6 +4241,7 @@
   "3c7763243445b28d": "Stop server",
   "991cc9fb37606c91": "(empty response)",
   "36e4b8d2db087296": "Fork from this response",
+  "4c31c24e9cbabe31": "{title} fork",
   "c92a0bab54261695": "Reply to this response",
   "f6958f38dc87c712": "Fork from this response",
   "72f8e14b1246d224": "Reply to this response",
@@ -5665,6 +5671,7 @@
   "ddc5e5413923c471": "You cannot comment here.",
   "516def6f5a881e00": "Closes this issue",
   "54420465784bb1bd": "Load older comments",
+  "a315f1af55e1949b": "Comments could not be loaded.",
   "9d82ebf35bfb4043": "Nothing has happened here yet.",
   "b5ddadeb0810688c": "State",
   "93c1fc19d9bf1db0": "Involvement",
@@ -8181,6 +8188,7 @@
   "fedb5397301d3392": "Fill panel",
   "2fdc83ad8b55eb11": "Responsive",
   "cf05007f2ba8ad42": "Rotate",
+  "6402ef271989506f": "Rotate",
   "862a3e2e99dfadb6": [
     "Open simulators and emulators in the Device panel. Hub:",
     " ",
@@ -10404,6 +10412,8 @@
   "7209a59b76cf3f7c": "Muted text",
   "d931a596ec64c02f": "Border",
   "e10c96adbf6581f7": "Input",
+  "5142b3a21348886f": "Input",
+  "aee094370640046e": "Input",
   "ab4a0c0d07105379": "Brand & content",
   "27bc6f13e71610ef": "Subtle surface",
   "0db294703dcc1a7f": "Highlight surface",
@@ -11366,7 +11376,6 @@
   "f0297ec79e896a13": "{environment}: {error}",
   "bab34b28e9ee8e88": "Unpriced usage details",
   "61571f4542da9903": "{count, plural, one {{formatted} session} other {{formatted} sessions}}",
-  "1f72a25fddc7ab59": "{share} of cost · {tokens} {n, plural, one {token} other {tokens}}",
   "ae86762909d453d2": "Hourly processed tokens",
   "ef5c1428abcda046": "Hourly cost",
   "08f867ac9eaa7508": "Daily processed tokens",
@@ -11665,6 +11674,7 @@
   "8eeb9cb07d7c59e1": "Kind of question",
   "e4d1316c85ed7066": "No questions of this kind wait on you.",
   "e2131cbec8accfe3": "All kinds",
+  "38705c4188d2be27": "Questions by kind",
   "46d614fa7b4bf1e5": "Workflow runs",
   "1c635faa2fb45b8b": "Has not run yet.",
   "156ff7b625287a1e": "Hide skipped",
@@ -11715,7 +11725,6 @@
   "34ad53646f06ed80": "Workflows are off",
   "8f6589c9e0ac5d4e": "No environment connected",
   "744127f8dfad7d22": "Connect an environment to see its workflow runs.",
-  "036182ec7e2ee4d4": "Beside the run",
   "2d6107cb78382d08": "Workflows",
   "16f7df687349b399": "Definitions",
   "f0a212aadfe1257b": "Loading the editor…",
@@ -12183,6 +12192,8 @@
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Searching pull requests} completed {Searched pull requests} failed {Failed to search pull requests} declined {Declined to search pull requests} stopped {Stopped searching pull requests} other {Searching pull requests}}",
   "0ab16faca23d31b4": "Attach to chat",
   "5fa1bf9356566f49": "Open the chat this capture came from and try again.",
+  "fe58cbefbe807434": "Retry or remove failed file uploads before stashing this prompt",
+  "987dc6b9898eff50": "Workflow run",
   "18786351520c79d5": "{shortLabel} link copied",
   "ff8d722c3ae4d1fa": "Failed to copy {shortLabel} link",
   "46c6a639328c1db1": "A file or folder with that name already exists.",
@@ -12596,10 +12607,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "(whoever runs it gets this access)"
-      ]
+      "c": [" ", "(whoever runs it gets this access)"]
     }
   ],
   "b33539e19f7d6875": "Could not pair",
@@ -13971,12 +13979,5 @@
     }
   ],
   "28262f82d9fb00e6": "the run waits for you",
-  "e5203745e46dfd79": "{step} transcript",
-  "d149ada86af5b474": "Loading skipped turns…",
-  "10eae1717513e34e": "Load skipped turns",
-  "a315f1af55e1949b": "Comments could not be loaded.",
-  "38705c4188d2be27": "Questions by kind",
-  "fe58cbefbe807434": "Retry or remove failed file uploads before stashing this prompt",
-  "987dc6b9898eff50": "Workflow run",
-  "cc33fdbe7deb587e": "Select a run first"
+  "e5203745e46dfd79": "{step} transcript"
 }

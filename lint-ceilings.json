@@ -729,7 +729,7 @@
     "apps/web/src/components/settings/ThemePreviewCircles.tsx": 1,
     "apps/web/src/components/settings/ThemeSettings.tsx": 5,
     "apps/web/src/components/sidebar/SidebarProviderUpdatePill.tsx": 2,
-    "apps/web/src/components/sidebar/SidebarThreadRow.tsx": 9,
+    "apps/web/src/components/sidebar/SidebarThreadRow.tsx": 8,
     "apps/web/src/components/sidebar/SidebarUpdateReleaseNotes.tsx": 1,
     "apps/web/src/components/usage/UsageLimitsPooled.tsx": 1
   }

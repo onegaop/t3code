@@ -658,7 +658,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
 
   const preserveDisclosurePosition = (
     anchorKey: string,
-    request?: true | { readonly entryId?: string | undefined; readonly contentKey?: string | undefined },
+    request?:
+      | true
+      | { readonly entryId?: string | undefined; readonly contentKey?: string | undefined },
   ) => {
     const list = listRef.current;
     disclosureRevealRef.current = null;
@@ -1487,7 +1489,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onToggleAttemptFold,
     onToggleWorkGroup,
     onToggleWorkEntry: (anchorKey, collapsed, entryId) =>
-      preserveDisclosurePosition(anchorKey, collapsed === undefined ? true : collapsed ? undefined : { entryId }),
+      preserveDisclosurePosition(
+        anchorKey,
+        collapsed === undefined ? true : collapsed ? undefined : { entryId },
+      ),
     onWorkEntryContentReady: (anchorKey, entryId) => {
       const pending = disclosureRevealRef.current;
       if (
@@ -1986,7 +1991,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   // Keyboard scrolling only moves the focused element; F6 and clicks land here.
                   tabIndex={-1}
                   data-workspace-focus-default
-                  className="messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 scroll-pt-[var(--timeline-top-inset,0px)] overflow-x-hidden overscroll-y-contain [overflow-anchor:none]"
+                  showsHorizontalScrollIndicator={false}
+                  className={cn(
+                    "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 scroll-pt-[var(--timeline-top-inset,0px)] overflow-x-hidden overscroll-y-contain [overflow-anchor:none]",
+                    topFadeEnabled && "topbar-scroll-fade",
+                  )}
                   ListHeaderComponent={listHeader}
                   ListFooterComponent={timelineListFooter}
                 />
@@ -2037,7 +2046,7 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
           </TimelineHistoryDivider>
         ) : null}
         {props.error !== null ? (
-          <p role="status" className="text-center text-muted-foreground text-xs">
+          <p role="status" className="wrap-anywhere text-center text-muted-foreground text-xs">
             {threadErrorText(props.error, messages)}
           </p>
         ) : null}
@@ -2302,7 +2311,7 @@ function WakeUpsRail({
           : bend
             ? cn(
                 "before:bottom-1.5 before:w-[13px] before:rounded-bl-md before:border-b before:border-s before:bg-transparent",
-                hovered ? "before:border-dim-foreground/50" : "before:border-border",
+                hovered ? "before:border-dim-foreground/50" : "before:border-divider",
               )
             : "before:bottom-3",
       )}

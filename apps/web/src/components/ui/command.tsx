@@ -96,7 +96,12 @@ function CommandDialogPopup({
       <CommandDialogViewport size={size}>
         <CommandDialogPrimitive.Popup
           // The first tabbable can be an input addon, such as a submenu's Back button.
-          initialFocus={() => popupRef.current?.querySelector("input") ?? true}
+          // Skip disabled inputs and Autocomplete's hidden sync input so Base UI focuses the popup.
+          initialFocus={() =>
+            popupRef.current?.querySelector<HTMLInputElement>(
+              'input:not(:disabled):not([aria-hidden="true"])',
+            ) ?? true
+          }
           ref={popupRef}
           className={cn(
             COMMAND_DIALOG_POPUP_CLASS,
@@ -244,7 +249,7 @@ function CommandItem({
     <AutocompleteItem
       automaticHighlight={false}
       className={cn(
-        "rounded-lg py-1.5",
+        "rounded-item py-1.5",
         active === undefined
           ? "hover:surface-selected data-highlighted:surface-selected data-highlighted:text-strong-foreground data-selected:surface-selected data-selected:text-strong-foreground"
           : "cursor-pointer",

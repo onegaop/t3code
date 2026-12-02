@@ -70,6 +70,7 @@
   "78344b60f407928e": "Inne",
   "f653846a95cd6e8f": "Rodzaj",
   "f41ea186c275b56e": "O aplikacji",
+  "59dd8214466eb9f2": "Temat",
   "2f6e4f7cd364da73": "Oczekiwane",
   "9d11c93d4035de3e": "Co się stało",
   "c87d0595693704f9": "Zrobił zamiast tego",
@@ -1296,7 +1297,8 @@
   "90adc194b2b0dd10": "Manifest licencji open-source ma nieobsługiwany format.",
   "38444760dd2d533d": "Manifest licencji open-source zawiera duplikat wpisu: {key}",
   "3b343f492b261db1": "Zasoby",
-  "f6445a8627bd1674": "Pulpit",
+  "f6445a8627bd1674": "Aplikacja desktopowa",
+  "3689737c892f50dd": "Komputer stacjonarny",
   "473e894125a6ac11": "Narzędzia urządzeń",
   "253dba75f81779d6": "Mobilne",
   "2416e6e5fb5efe36": "Serwer",
@@ -2671,6 +2673,7 @@
   "1af5f9767371ffd7": "Sprawdź aktualizacje",
   "3834ad66deeb40f0": "Nie można otworzyć informacji o wydaniu",
   "179817bafafe263b": "Aktualizacja pobrana",
+  "1537e62d607ddc01": "Uruchom",
   "2172bc45e188ef06": "Uruchom",
   "5ed80fd96269f7e4": "Testuj",
   "4302c12ffe46d49e": "Lintuj",
@@ -3095,10 +3098,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "na komputerze, który otworzył tę stronę"
-      ]
+      "c": [" ", "na komputerze, który otworzył tę stronę"]
     }
   ],
   "c54cc9c75db9dc58": "Zatwierdzaj tylko logowanie, które właśnie rozpocząłeś.",
@@ -3346,6 +3346,7 @@
   "c243ba38799eccf3": "Zamknij ostrzeżenie",
   "a4f8a7db663bbc79": "Język kodu: {language}",
   "249192edde7f4932": "Szukaj języków",
+  "bb6c71994ad014a4": "Szukaj języków",
   "71d8b593668d2106": "Brak pasujących języków.",
   "326bc17df66a7f05": "Pliki i foldery",
   "13087312bc6a0b45": "Pull requesty",
@@ -3376,6 +3377,8 @@
   "335ddcec2aaeee34": "Wyłączone",
   "8fdc1770be94d8d4": "Opcje",
   "ac2b8be618fffb13": "Wysiłek",
+  "0c06344ab668ef45": "Szybki",
+  "8c15a1823752ea98": "Standardowy",
   "1ed68d1bf9db2d7a": "Brak poziomów wysiłku",
   "9fe9687b0d482c7d": "Anuluj",
   "be5989cafc1c0759": "Odrzuć",
@@ -3705,6 +3708,8 @@
   "60f6d357c1931589": "Subagent od",
   "0e22e485a6f4865c": "Otwórz wątek nadrzędny",
   "8dc9cb559533afef": "Wczytaj wcześniejsze tury",
+  "d149ada86af5b474": "Wczytywanie pominiętych tur…",
+  "10eae1717513e34e": "Wczytaj pominięte tury",
   "b7a2793bd723a6b5": "Wczytywanie wcześniejszych tur…",
   "5b7dfaf95a5da994": "{title} {before} → {after} tokenów",
   "9f53a68da14181e5": "Nie udało się wczytać pracy. Kliknij, aby ponowić.",
@@ -4208,6 +4213,7 @@
   "3c7763243445b28d": "Zatrzymaj serwer",
   "991cc9fb37606c91": "(pusta odpowiedź)",
   "36e4b8d2db087296": "Forkuj z tej odpowiedzi",
+  "4c31c24e9cbabe31": "Fork: {title}",
   "c92a0bab54261695": "Odpowiedz na tę odpowiedź",
   "f6958f38dc87c712": "Forkuj z tej odpowiedzi",
   "72f8e14b1246d224": "Odpowiedz na tę odpowiedź",
@@ -5628,6 +5634,7 @@
   "ddc5e5413923c471": "Nie możesz tutaj komentować.",
   "516def6f5a881e00": "Zamyka to zgłoszenie",
   "54420465784bb1bd": "Wczytaj starsze komentarze",
+  "a315f1af55e1949b": "Nie udało się wczytać komentarzy.",
   "9d82ebf35bfb4043": "Nic się tutaj jeszcze nie stało.",
   "b5ddadeb0810688c": "Stan",
   "93c1fc19d9bf1db0": "Udział",
@@ -8144,6 +8151,7 @@
   "fedb5397301d3392": "Wypełnij panel",
   "2fdc83ad8b55eb11": "Responsywny",
   "cf05007f2ba8ad42": "Obróć",
+  "6402ef271989506f": "Zmień",
   "862a3e2e99dfadb6": [
     "Otwórz symulatory i emulatory w panelu urządzeń. Hub:",
     " ",
@@ -9762,8 +9770,8 @@
   "cb2d986e3d65b30a": "Dołączone do T3 Code. Bez pobierania.",
   "e67452f247cc5272": "Wyłącz rozszerzenie",
   "199401965e68b97b": "Usuń pomocnika przechwytywania",
-  "988358208ad49792": "{count, plural, one {minuta} few {minuty} many {minut} other {minut}}",
-  "07b142ed9cc5e3f6": "{count, plural, one {godzina} few {godziny} many {godzin} other {godzin}}",
+  "988358208ad49792": "{count, plural, one {minutę} few {minuty} many {minut} other {minut}}",
+  "07b142ed9cc5e3f6": "{count, plural, one {godzinę} few {godziny} many {godzin} other {godzin}}",
   "26184a346ce1c1dc": "{count, plural, one {dzień} few {dni} many {dni} other {dni}}",
   "f84c89790e008f96": "Za",
   "5717fb8ba7e64068": "Dzisiaj",
@@ -10366,7 +10374,9 @@
   "0e3e59f7185ccebb": "Tekst",
   "7209a59b76cf3f7c": "Przygaszony tekst",
   "d931a596ec64c02f": "Obramowanie",
-  "e10c96adbf6581f7": "Pole wejściowe",
+  "e10c96adbf6581f7": "Wejście",
+  "5142b3a21348886f": "Wejście",
+  "aee094370640046e": "Pole wejściowe",
   "ab4a0c0d07105379": "Marka i treść",
   "27bc6f13e71610ef": "Subtelna powierzchnia",
   "0db294703dcc1a7f": "Powierzchnia wyróżnienia",
@@ -11329,7 +11339,6 @@
   "f0297ec79e896a13": "{environment}: {error}",
   "bab34b28e9ee8e88": "Szczegóły użycia bez ceny",
   "61571f4542da9903": "{count, plural, one {{formatted} sesja} few {{formatted} sesje} many {{formatted} sesji} other {{formatted} sesji}}",
-  "1f72a25fddc7ab59": "{share} kosztu · {tokens} {n, plural, one {token} few {tokeny} many {tokenów} other {tokena}}",
   "ae86762909d453d2": "Godzinowo przetworzone tokeny",
   "ef5c1428abcda046": "Koszt godzinowy",
   "08f867ac9eaa7508": "Dziennie przetworzone tokeny",
@@ -11628,6 +11637,7 @@
   "8eeb9cb07d7c59e1": "Rodzaj pytania",
   "e4d1316c85ed7066": "Żadne pytania tego rodzaju nie czekają na Ciebie.",
   "e2131cbec8accfe3": "Wszystkie rodzaje",
+  "38705c4188d2be27": "Pytania według rodzaju",
   "46d614fa7b4bf1e5": "Uruchomienia workflowów",
   "1c635faa2fb45b8b": "Jeszcze się nie uruchomiło.",
   "156ff7b625287a1e": "Ukryj pominięte",
@@ -11678,7 +11688,6 @@
   "34ad53646f06ed80": "Workflowy są wyłączone",
   "8f6589c9e0ac5d4e": "Brak połączonego środowiska",
   "744127f8dfad7d22": "Połącz środowisko, aby zobaczyć jego uruchomienia workflowów.",
-  "036182ec7e2ee4d4": "Obok uruchomienia",
   "2d6107cb78382d08": "Workflowy",
   "16f7df687349b399": "Definicje",
   "f0a212aadfe1257b": "Wczytywanie edytora…",
@@ -12183,6 +12192,8 @@
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Wyszukiwanie pull requestów} completed {Wyszukano pull requesty} failed {Nie udało się wyszukać pull requestów} declined {Odrzucono wyszukiwanie pull requestów} stopped {Przerwano wyszukiwanie pull requestów} other {Wyszukiwanie pull requestów}}",
   "0ab16faca23d31b4": "Załącz do czatu",
   "5fa1bf9356566f49": "Otwórz czat, z którego pochodzi ten zrzut ekranu lub nagranie, i spróbuj ponownie.",
+  "fe58cbefbe807434": "Ponów albo usuń nieudane przesyłanie plików przed odłożeniem tego promptu",
+  "987dc6b9898eff50": "Uruchomienie przepływu pracy",
   "18786351520c79d5": "Skopiowano link {shortLabel}",
   "ff8d722c3ae4d1fa": "Nie udało się skopiować linku {shortLabel}",
   "46c6a639328c1db1": "Plik lub folder o tej nazwie już istnieje.",
@@ -12596,10 +12607,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "(każdy, kto to uruchomi, dostaje ten dostęp)"
-      ]
+      "c": [" ", "(każdy, kto to uruchomi, dostaje ten dostęp)"]
     }
   ],
   "b33539e19f7d6875": "Nie udało się sparować",
@@ -13972,12 +13980,5 @@
     }
   ],
   "28262f82d9fb00e6": "przebieg czeka na Ciebie",
-  "e5203745e46dfd79": "Transkrypcja: {step}",
-  "d149ada86af5b474": "Wczytywanie pominiętych tur…",
-  "10eae1717513e34e": "Wczytaj pominięte tury",
-  "a315f1af55e1949b": "Nie udało się wczytać komentarzy.",
-  "38705c4188d2be27": "Pytania według rodzaju",
-  "fe58cbefbe807434": "Ponów albo usuń nieudane przesyłanie plików przed odłożeniem tego promptu",
-  "987dc6b9898eff50": "Uruchomienie przepływu pracy",
-  "cc33fdbe7deb587e": "Najpierw wybierz uruchomienie"
+  "e5203745e46dfd79": "Transkrypcja: {step}"
 }
