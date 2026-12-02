@@ -1750,7 +1750,10 @@ export function PullRequestsPage() {
         context: getShortcutContext(),
       });
       if (isRightPanelShortcutBlockedByContextMenu(command)) return;
-      const isCloseOrToggle = command === "rightPanel.close" || command === "rightPanel.toggle";
+      const isCloseOrToggle =
+        command === "rightPanel.close" ||
+        command === "rightPanel.toggle" ||
+        command === "tab.close";
       if (isCloseOrToggle && document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
         return;
       if (command === "rightPanel.close" || command === "tab.close")

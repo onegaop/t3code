@@ -218,7 +218,8 @@ it("shows scroll arrows only when the panel tabs and add button cannot fit", asy
   await using screen = await render(
     <RightPanelTabs
       {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
-      mode="embedded"
+      mode="inline"
+      maximized
       surfaces={[DIFF_SURFACE, ...files]}
     >
       {null}

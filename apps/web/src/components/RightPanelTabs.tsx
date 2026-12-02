@@ -1228,7 +1228,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
 
     const row = root?.closest<HTMLElement>("[data-right-panel-tabbar]");
     const update = () => {
-      updateTabScrollState(viewport, root.clientWidth);
+      const arrows = row?.querySelector<HTMLElement>("[data-right-panel-scroll-arrows]");
+      const arrowSpace =
+        row && arrows
+          ? arrows.offsetWidth + (Number.parseFloat(getComputedStyle(row).columnGap) || 0)
+          : 0;
+      updateTabScrollState(viewport, root.clientWidth + arrowSpace);
       const overflow = viewport.scrollWidth > viewport.clientWidth;
       if (row && row.hasAttribute("data-tab-row-overflow") !== overflow) {
         row.toggleAttribute("data-tab-row-overflow", overflow);
@@ -1479,6 +1484,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           <div
             className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
             role="group"
+            data-right-panel-scroll-arrows
             aria-label={gt("Scroll panel tabs")}
           >
             <SharedTooltipTrigger

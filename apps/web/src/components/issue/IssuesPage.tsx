@@ -603,7 +603,9 @@ export function IssuesPage() {
     if (command === "rightPanel.close" && !rightPanelState.isOpen) return;
     if (isRightPanelShortcutBlockedByContextMenu(command)) return;
     if (
-      (command === "rightPanel.toggle" || command === "rightPanel.close") &&
+      (command === "rightPanel.toggle" ||
+        command === "rightPanel.close" ||
+        command === "tab.close") &&
       document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null
     )
       return;

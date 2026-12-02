@@ -150,7 +150,9 @@ describe("IssuesPage shortcuts", () => {
   it("ignores right panel shortcuts while a menu is open", async () => {
     using _setup = setup();
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-    await using screen = await render(<IssuesPage />);
+    const container = document.createElement("div");
+    container.style.cssText = "width: 1280px; height: 800px";
+    await using screen = await render(<IssuesPage />, { container });
     await vi.waitFor(() => expect(panelSurfaces()).toHaveLength(1));
 
     await userEvent.click(screen.getByRole("button", { name: /^Sort issues:/ }));

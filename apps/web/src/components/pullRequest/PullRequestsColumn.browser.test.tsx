@@ -301,7 +301,9 @@ describe("PullRequestsPage shortcuts", () => {
         useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} }),
     };
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-    await using screen = await render(<PullRequestsPage />);
+    const container = document.createElement("div");
+    container.style.cssText = "width: 1280px; height: 800px";
+    await using screen = await render(<PullRequestsPage />, { container });
     const panelState = () =>
       selectThreadRightPanelState(
         useRightPanelStore.getState().byThreadKey,
