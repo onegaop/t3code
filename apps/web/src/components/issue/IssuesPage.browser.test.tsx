@@ -324,10 +324,13 @@ describe("IssuesPage selection", () => {
     setupState.registry.set(answers, [
       [environmentId, { ...page, entries: [...page.entries, hovered] }],
     ]);
+    const container = document.createElement("div");
+    container.style.cssText = "width: 1280px; height: 800px";
     await using screen = await render(
       <RegistryContext value={setupState.registry}>
         <IssuesPage />
       </RegistryContext>,
+      { container },
     );
     const row = screen.getByRole("button", { name: /Hovered issue/ });
     await expect.element(row).toBeVisible();

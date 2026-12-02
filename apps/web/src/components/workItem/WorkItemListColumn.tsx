@@ -63,7 +63,7 @@ export function WorkItemListColumn({
       if (event.altKey || event.shiftKey) return;
       if (
         event.target instanceof Element &&
-        event.target.closest('[role="dialog"], [role="alertdialog"], dialog[open]')
+        event.target.closest('[role="dialog"], [role="alertdialog"], dialog[open], [role="menu"]')
       )
         return;
       event.preventDefault();
