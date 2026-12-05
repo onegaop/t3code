@@ -119,6 +119,7 @@ it("keeps focus in the search box when a click picks a search result", async () 
       <ul role="listbox">
         <SidebarSearchResultRow
           isSettled={false}
+          scrollIntoView={false}
           thread={makeThreadFixture({ title: "Invoice export" })}
           project={null}
           projectDisplayName={null}

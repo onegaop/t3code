@@ -525,7 +525,7 @@
     "apps/web/src/components/BranchToolbarBranchSelector.tsx": 2,
     "apps/web/src/components/ChatMarkdown.tsx": 4,
     "apps/web/src/components/CommandPalette.tsx": 1,
-    "apps/web/src/components/CommandPaletteAddProject.tsx": 4,
+    "apps/web/src/components/CommandPaletteAddProject.tsx": 3,
     "apps/web/src/components/CommandPaletteResults.tsx": 4,
     "apps/web/src/components/CommandPaletteThemeItems.tsx": 2,
     "apps/web/src/components/ContextChip.tsx": 1,

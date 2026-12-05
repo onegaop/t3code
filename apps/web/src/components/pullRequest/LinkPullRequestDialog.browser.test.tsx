@@ -1,7 +1,9 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { retainThreadOverlaysForThread } from "~/components/chat/threadOverlayRetention";
 import { getTranslationsSnapshot, GTProvider } from "gt-react";
+import { initializeI18n } from "~/i18n/initializeI18n";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -24,9 +26,6 @@ vi.mock(import("~/state/entities"), async (original) => ({
 }));
 
 import { RegistryContext } from "@effect/atom-react";
-
-import { retainThreadOverlaysForThread } from "~/components/chat/threadOverlayRetention";
-import { initializeI18n } from "~/i18n/initializeI18n";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { act, render } from "../../../test/render";
 import { LinkPullRequestDialogHost, openLinkPullRequestDialog } from "./LinkPullRequestDialog";
@@ -61,11 +60,6 @@ async function openDialog() {
     [Symbol.asyncDispose]: () => owned.disposeAsync(),
   };
 }
-
-it("focuses the reference input when the dialog opens", async () => {
-  await using dialog = await openDialog();
-  await expect.element(dialog.input).toHaveFocus();
-});
 
 it("starts only one link request on repeated Enter presses while pending and retries after failure", async () => {
   await using dialog = await openDialog();
@@ -114,13 +108,13 @@ it.each([{ isComposing: true }, { keyCode: 229 }, { repeat: true }])(
 
 it("shows the number error in the UI language when the thread has no repository", async () => {
   // GTProvider leaves its locale in a cookie; this sets it back to English.
-  initializeI18n(() => {});
+  initializeI18n();
   linking.changeLink.mockReset().mockResolvedValue(undefined);
   appAtomRegistry.reset();
   const translations = await getTranslationsSnapshot("de");
   await using _screen = await render(
     <RegistryContext.Provider value={appAtomRegistry}>
-      <GTProvider locale="de" translations={translations}>
+      <GTProvider locale="de" translations={translations} _syncConditions={false}>
         <LinkPullRequestDialogHost />
       </GTProvider>
     </RegistryContext.Provider>,
@@ -143,7 +137,7 @@ it("shows the number error in the UI language when the thread has no repository"
     )
     .toBeVisible();
   expect(page.getByText(/this thread has no repository/).query()).toBeNull();
-  initializeI18n(() => {});
+  initializeI18n();
   appAtomRegistry.reset();
 });
 

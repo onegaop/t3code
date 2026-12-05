@@ -102,7 +102,7 @@ export function BranchPicker({
     <>
       <ComboboxSearchInput
         variant="inset"
-        placeholder={gt("Search refs...")}
+        placeholder={gt`Search refs...`}
         value={query}
         onChange={(event) => {
           highlightedValueRef.current = null;
@@ -183,7 +183,7 @@ export function BranchPicker({
                   id={startFromOriginSwitchId}
                   checked={originControl.checked}
                   size="sm"
-                  aria-label={gt("Start worktree from remote")}
+                  aria-label={gt`Start worktree from remote`}
                   onCheckedChange={(checked) => originControl.onCheckedChange(Boolean(checked))}
                 />
                 <span className="min-w-0 flex-1 truncate">
@@ -276,17 +276,19 @@ export function BranchPickerRefItem({
   const hasSecondaryWorktree =
     refName.worktreePath && activeProjectCwd && refName.worktreePath !== activeProjectCwd;
   const badge = refName.current
-    ? gt("current", { $context: "git ref badge, the checked-out branch" })
+    ? gt({ context: "git ref badge, the checked-out branch" })`current`
     : hasSecondaryWorktree
-      ? gt("worktree", { $context: "git ref badge, checked out in another worktree" })
-      : null;
+      ? gt({ context: "git ref badge, checked out in another worktree" })`worktree`
+      : refName.isRemote
+        ? gt({ context: "git ref badge, a remote branch" })`remote`
+        : null;
   const relative = useRelativeTimeState(
     refName.lastCommitAt === undefined ? null : new Date(refName.lastCommitAt * 1000).toISOString(),
   );
   const age =
     relative.status === "relative"
       ? relative.suffix === null
-        ? gt("now", { $context: "relative time" })
+        ? gt({ context: "relative time" })`now`
         : relative.value
       : null;
   const RefIcon = refName.isRemote ? CloudIcon : GitBranchIcon;
@@ -306,7 +308,11 @@ export function BranchPickerRefItem({
           <RefIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <MiddleTruncate value={itemValue} className="flex-1" />
           {badge ? <span className="shrink-0 text-micro text-dim-foreground">{badge}</span> : null}
-          {refName.isDefault ? <Badge variant="secondary">default</Badge> : null}
+          {refName.isDefault ? (
+            <Badge variant="secondary">{gt({
+              context: "git ref badge, the default branch",
+            })`default`}</Badge>
+          ) : null}
           {selected ? (
             <CheckIcon aria-hidden className="size-3.5 shrink-0 text-foreground" />
           ) : age ? (

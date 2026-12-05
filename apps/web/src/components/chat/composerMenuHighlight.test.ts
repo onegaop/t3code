@@ -6,6 +6,8 @@ describe("resolveComposerMenuActiveItemId", () => {
   it("clears the active result while async results are empty and resolves against restored results", () => {
     const search = {
       highlightedItemId: "second",
+      highlightedSearchKey: "thread:before",
+      currentSearchKey: "thread:before",
     };
     const cleared = resolveComposerMenuActiveItemId({ ...search, items: [] });
     expect(cleared).toBeNull();
@@ -19,5 +21,12 @@ describe("resolveComposerMenuActiveItemId", () => {
     expect(
       resolveComposerMenuActiveItemId({ ...search, items: [{ id: "first" }, { id: "second" }] }),
     ).toBe("second");
+    expect(
+      resolveComposerMenuActiveItemId({
+        ...search,
+        currentSearchKey: "thread:after",
+        items: [{ id: "first" }, { id: "second" }],
+      }),
+    ).toBe("first");
   });
 });

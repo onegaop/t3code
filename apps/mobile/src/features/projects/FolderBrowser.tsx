@@ -136,19 +136,19 @@ export interface FolderBrowserEnvironment {
   readonly supportsSearchDirectories: boolean;
 }
 
-const HOME_LABEL = msg("Home", { $context: "the user's home folder" });
+const HOME_LABEL = msg({ context: "the user's home folder" })`Home`;
 const PLACE_LABELS = {
   home: HOME_LABEL,
-  desktop: msg("Desktop", { $context: "the Desktop folder" }),
-  documents: msg("Documents", { $context: "the Documents folder" }),
-  downloads: msg("Downloads", { $context: "the Downloads folder" }),
-  movies: msg("Movies", { $context: "the macOS Movies folder" }),
-  pictures: msg("Pictures", { $context: "the Pictures folder" }),
-  music: msg("Music", { $context: "the Music folder" }),
-  applications: msg("Applications", { $context: "the Applications folder" }),
-} satisfies Record<Exclude<FilesystemPlaceKind, "volume">, string>;
+  desktop: msg({ context: "the Desktop folder" })`Desktop`,
+  documents: msg({ context: "the Documents folder" })`Documents`,
+  downloads: msg({ context: "the Downloads folder" })`Downloads`,
+  movies: msg({ context: "the macOS Movies folder" })`Movies`,
+  pictures: msg({ context: "the Pictures folder" })`Pictures`,
+  music: msg({ context: "the Music folder" })`Music`,
+  applications: msg({ context: "the Applications folder" })`Applications`,
+} satisfies Record<Exclude<FilesystemPlaceKind, "volume">, typeof HOME_LABEL>;
 // Linux and Windows call the movies folder Videos.
-const VIDEOS_LABEL = msg("Videos", { $context: "the Videos folder" });
+const VIDEOS_LABEL = msg({ context: "the Videos folder" })`Videos`;
 
 const PLACE_ICONS = {
   home: "house",
@@ -178,7 +178,7 @@ function crumbLabel(crumb: FolderCrumb, resolve: MessageResolver): string {
 function createFolderErrorMessage(error: unknown): string {
   return error instanceof Error && errorDisplayMessage(error, m) !== null
     ? (errorDisplayMessage(error, m) ?? error.message)
-    : m(msg("An error occurred."));
+    : m(msg`An error occurred.`);
 }
 
 // Folders browsed last for the app session, per host, so a folder opened while adding one
@@ -636,17 +636,17 @@ export function FolderBrowser(props: {
     return [
       {
         id: "favorites" as const,
-        title: gt("Favorites"),
+        title: gt`Favorites`,
         places: placesResult.places.filter((place) => place.group === "favorites").map(toItem),
       },
       {
         id: "recent" as const,
-        title: gt("Recent", { $context: "folders browsed or used lately" }),
+        title: gt({ context: "folders browsed or used lately" })`Recent`,
         places: recent.map((folder) => ({ ...folder, icon: "clock" as const })),
       },
       {
         id: "locations" as const,
-        title: gt("Locations", { $context: "drives and mounted volumes" }),
+        title: gt({ context: "drives and mounted volumes" })`Locations`,
         places: placesResult.places.filter((place) => place.group === "locations").map(toItem),
       },
     ].filter((section) => section.places.length > 0);
@@ -676,13 +676,13 @@ export function FolderBrowser(props: {
   // An error keeps the path field open, so Edit path cannot fold it away.
   const pathFieldForced = props.revealsPathField === true || browsePath.directoryPath.length === 0;
   const canEditPath = finderMode && !pathFieldForced;
-  const editPathHint = canEditPath ? gt("Edits the folder path") : undefined;
+  const editPathHint = canEditPath ? gt`Edits the folder path` : undefined;
   const crumbs = props.browse.breadcrumbs;
   const currentCrumb = crumbs.at(-1);
   const title =
     finderMode && currentCrumb !== undefined
       ? crumbLabel(currentCrumb, messages)
-      : gt("Browse folders");
+      : gt`Browse folders`;
   const closesPlaces = !split && placesOpen;
   const closesPathField = finderMode && editingPath && !pathFieldForced;
 
@@ -810,11 +810,11 @@ export function FolderBrowser(props: {
       interactionGeneration: readBrowseInteractionGeneration(),
     };
     Dialog.prompt({
-      title: gt("New folder"),
-      message: gt("Create a folder in {path}", { path: context.directoryPath }),
-      placeholder: gt("Folder name"),
+      title: gt`New folder`,
+      message: gt`Create a folder in ${{ path: context.directoryPath }}`,
+      placeholder: gt`Folder name`,
       initialValue: "",
-      confirmText: gt("Create", { $context: "verb, creates a new folder" }),
+      confirmText: gt({ context: "verb, creates a new folder" })`Create`,
       onConfirm: (name) => void createFolder(name, context),
     });
   };
@@ -829,13 +829,13 @@ export function FolderBrowser(props: {
     isSearchActive ? folderSearch.error : null,
     isEmpty
       ? isSearchActive && folderSearch.incomplete
-        ? gt("No matches in searched folders. Try a more specific search or open a subfolder.")
+        ? gt`No matches in searched folders. Try a more specific search or open a subfolder.`
         : isSearchActive || filterQuery.length > 0
-          ? gt("No matching folders")
-          : gt("No subfolders")
+          ? gt`No matching folders`
+          : gt`No subfolders`
       : null,
     isSearchActive && folderSearch.truncated
-      ? gt("Showing top matches. Refine search to narrow results.")
+      ? gt`Showing top matches. Refine search to narrow results.`
       : null,
   ].filter((note) => note !== null);
   const hasListRows =
@@ -846,7 +846,7 @@ export function FolderBrowser(props: {
 
   const newFolderAction = !canCreateFolder ? null : labelsNewFolder ? (
     <Button
-      label={gt("New folder")}
+      label={gt`New folder`}
       icon="folder.badge.plus"
       size="compact"
       loading={isCreatingFolder}
@@ -856,7 +856,7 @@ export function FolderBrowser(props: {
   ) : (
     <ToolbarIconButton
       icon="folder.badge.plus"
-      label={gt("New folder")}
+      label={gt`New folder`}
       loading={isCreatingFolder}
       disabled={isCreatingFolder || isBrowseNavigating}
       onPress={promptNewFolder}
@@ -870,7 +870,7 @@ export function FolderBrowser(props: {
           {split ? (
             <ToolbarIconButton
               icon="sidebar.left"
-              label={sidebarOpen ? gt("Hide sidebar") : gt("Show sidebar")}
+              label={sidebarOpen ? gt`Hide sidebar` : gt`Show sidebar`}
               selected={sidebarOpen}
               onPress={() => setSidebarOpen((open) => !open)}
             />
@@ -894,7 +894,7 @@ export function FolderBrowser(props: {
           <View className="flex-row items-center gap-2">
             <PlaceChip
               icon="sidebar.left"
-              label={gt("Places")}
+              label={gt`Places`}
               trailingIcon={placesOpen ? "chevron.up" : "chevron.down"}
               tone="toggle"
               expanded={placesOpen}
@@ -961,7 +961,7 @@ export function FolderBrowser(props: {
           {parentPath !== null ? (
             <ToolbarIconButton
               icon="chevron.left"
-              label={gt("Enclosing folder")}
+              label={gt`Enclosing folder`}
               onPress={() => openDirectory(parentPath)}
             />
           ) : null}
@@ -1024,7 +1024,7 @@ export function FolderBrowser(props: {
           {finderMode ? (
             <ToolbarIconButton
               icon="pencil"
-              label={gt("Edit path")}
+              label={gt`Edit path`}
               selected={showsPathField}
               disabled={pathFieldForced}
               onPress={() => setEditingPath((editing) => !editing)}
@@ -1055,7 +1055,7 @@ export function FolderBrowser(props: {
       ) : null}
       {!canReadFiles && !fileAccess.isPending ? (
         <ErrorBanner
-          message={fileAccess.error ?? gt("This connection cannot browse host folders.")}
+          message={fileAccess.error ?? gt`This connection cannot browse host folders.`}
         />
       ) : null}
       {createFolderError ? <ErrorBanner message={createFolderError} /> : null}

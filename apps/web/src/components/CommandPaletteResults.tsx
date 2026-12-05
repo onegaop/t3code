@@ -4,7 +4,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { type ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { ChevronRightIcon } from "lucide-react";
-import { type ReactNode, type RefObject, useState } from "react";
+import { type RefObject, useState, type ReactNode } from "react";
 import { T } from "gt-react";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
@@ -250,6 +250,7 @@ function DisabledCommandPaletteResultRow(props: { item: CommandPaletteResultItem
   return (
     <div className="flex min-h-8 select-none items-center gap-2 rounded-control px-2 py-1.5 text-base opacity-64 sm:min-h-7 sm:text-sm">
       <CommandPaletteRowContent item={props.item} />
+      {props.item.titleTrailingContent}
     </div>
   );
 }
@@ -304,7 +305,6 @@ function CommandPaletteRowContent({ item }: { item: CommandPaletteResultItem }) 
           {title}
         </span>
       )}
-      {item.titleTrailingContent}
     </>
   );
 }
@@ -350,6 +350,7 @@ function CommandPaletteResultRow(props: {
       }}
     >
       <CommandPaletteRowContent item={props.item} />
+      {props.item.titleTrailingContent}
       {props.item.kind === "action" && props.item.pin ? (
         <ProjectPinButton
           name={props.item.pin.name}

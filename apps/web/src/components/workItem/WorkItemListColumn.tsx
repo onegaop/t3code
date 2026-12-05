@@ -25,6 +25,7 @@ export function WorkItemListColumn({
   sortMenu,
   filtersMenu,
   savedViewsMenu,
+  panelControls,
   rightPanelOpen,
   maximizedAway,
   split,
@@ -44,6 +45,7 @@ export function WorkItemListColumn({
   sortMenu: ReactNode;
   filtersMenu: ReactNode;
   savedViewsMenu: ReactNode;
+  panelControls?: ReactNode;
   rightPanelOpen: boolean;
   maximizedAway: boolean;
   /** Whether the list sits beside an open review as its own pane. */
@@ -117,6 +119,7 @@ export function WorkItemListColumn({
                 {filtersMenu}
                 {savedViewsMenu}
                 {providerMenu}
+                {panelControls}
                 <Button
                   size="icon"
                   variant="ghost"

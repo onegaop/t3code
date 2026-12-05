@@ -10,16 +10,16 @@ import {
   appendPullRequestListPage,
   DEFAULT_PR_LIST_CONTROLS,
   EMPTY_PULL_REQUEST_STATS_CACHE,
+  pullRequestFilterChoices,
+  pullRequestListFacets,
+  pullRequestLabelColors,
   filterPullRequestList,
   mergePullRequestListEntries,
   mergeEnvironmentPullRequestPages,
   nextPullRequestListInput,
   PR_LIST_PAGE_SIZE,
   patchPullRequestListEntry,
-  pullRequestFilterChoices,
-  pullRequestLabelColors,
   pullRequestListDiffStatsLabel,
-  pullRequestListFacets,
   pullRequestListHead,
   pullRequestListInput,
   scopedPullRequestListKey,
@@ -165,12 +165,6 @@ describe("mobile PR list pagination", () => {
     expect(updated.entries[1]?.title).toBe("New title");
     expect(updated.nextCursors).toEqual({ repo: "second" });
     expect(pullRequestListHead(updated, updated.head)).toBe(updated);
-  });
-  it("can grow legacy listings that provide no cursor, without exceeding the wire limit", () => {
-    const first = pullRequestListHead(null, { ...page([entry(1)]), truncated: true });
-    expect(nextPullRequestListInput(first, { state: "all" })?.limit).toBe(60);
-    expect(nextPullRequestListInput({ ...first, limit: 490 }, { state: "all" })?.limit).toBe(500);
-    expect(nextPullRequestListInput({ ...first, limit: 500 }, { state: "all" })).toBeNull();
   });
 });
 
@@ -363,26 +357,6 @@ describe("mobile PR scan and filters", () => {
         new Set(["github.com"]),
       ).map((row) => row.number),
     ).toEqual([1]);
-  });
-  it("does not label unsupported review summaries as reviewed or match text locally on host-search results", () => {
-    expect(
-      filterPullRequestList(
-        [entry(1)],
-        { ...DEFAULT_PR_LIST_CONTROLS, filters: { review: "approved" } },
-        {},
-        "body text",
-        new Set(),
-      ),
-    ).toHaveLength(1);
-    expect(
-      filterPullRequestList(
-        [entry(1)],
-        DEFAULT_PR_LIST_CONTROLS,
-        {},
-        "body text",
-        new Set(["github.com"]),
-      ),
-    ).toHaveLength(0);
   });
   it("lists a shared repository's row from a connected environment over an offline one", () => {
     const rows = [

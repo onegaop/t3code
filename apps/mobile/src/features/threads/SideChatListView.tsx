@@ -68,7 +68,7 @@ export function SideChatListView(props: {
       if (pending.get(id) !== request) return;
       if (!readEnvironmentScope(ref.environmentId, AuthOrchestrationOperateScope)) return;
       if (!draftsLoaded || !outboxLoaded) {
-        Dialog.alert(gt("Could not delete thread"), gt("The thread could not be deleted."));
+        Dialog.alert(gt`Could not delete thread`, gt`The thread could not be deleted.`);
         return;
       }
       // The side-chat index ignores streaming changes. Check the latest shell before deleting.
@@ -93,9 +93,9 @@ export function SideChatListView(props: {
         !isAtomCommandInterrupted(result)
       ) {
         Dialog.alert(
-          gt("Could not delete thread"),
+          gt`Could not delete thread`,
           errorDisplayMessage(squashAtomCommandFailure(result), m) ??
-            gt("The thread could not be deleted."),
+            gt`The thread could not be deleted.`,
         );
       }
     };
@@ -112,7 +112,7 @@ export function SideChatListView(props: {
     >
       {props.sideChats.length === 0 ? (
         <View className="flex-1 items-center justify-center px-4">
-          <Text className="text-center text-foreground-muted">{gt("No side chats yet")}</Text>
+          <Text className="text-center text-foreground-muted">{gt`No side chats yet`}</Text>
         </View>
       ) : (
         props.sideChats.map((sideChat) => (
@@ -147,13 +147,13 @@ function SideChatRow({
   const status = resolveThreadListV2Status(shell);
   const activity =
     status === "approval"
-      ? { label: gt("Needs approval"), className: "bg-warning-foreground" }
+      ? { label: gt`Needs approval`, className: "bg-warning-foreground" }
       : status === "input" || status === "request"
-        ? { label: gt("Needs input"), className: "bg-adaptive-indigo-600-300" }
+        ? { label: gt`Needs input`, className: "bg-adaptive-indigo-600-300" }
         : status === "working"
-          ? { label: gt("Working", { $context: "thread status" }), className: "bg-primary" }
+          ? { label: gt({ context: "thread status" })`Working`, className: "bg-primary" }
           : status === "waiting"
-            ? { label: gt("Waiting", { $context: "thread status" }), className: "bg-primary" }
+            ? { label: gt({ context: "thread status" })`Waiting`, className: "bg-primary" }
             : null;
 
   return (
@@ -161,7 +161,7 @@ function SideChatRow({
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected: active }}
-        accessibilityLabel={gt("Switch to side chat {title}", { title: sideChat.title })}
+        accessibilityLabel={gt`Switch to side chat ${sideChat.title}`}
         accessibilityHint={activity?.label}
         className="min-h-12 min-w-0 flex-1 flex-row items-center gap-2 rounded-xl px-3 active:bg-row-hover"
         onPress={() => onSelect(sideChat.id)}
@@ -195,7 +195,7 @@ function SideChatRow({
       {onDelete ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Delete side chat {title}", { title: sideChat.title })}
+          accessibilityLabel={gt`Delete side chat ${sideChat.title}`}
           className="size-12 shrink-0 items-center justify-center rounded-xl active:bg-row-hover"
           onPress={() => onDelete(sideChat.id)}
         >

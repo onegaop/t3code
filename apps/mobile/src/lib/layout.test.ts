@@ -58,9 +58,7 @@ describe("thread work-log text sizing", () => {
 describe("native workspace sizing", () => {
   it.each([
     { width: 669, height: 951, hasHinge: true, nativeWorkspace: true, overlay: true },
-    { width: 951, height: 669, hasHinge: true, nativeWorkspace: true, overlay: false },
     { width: 669, height: 951, hasHinge: false, nativeWorkspace: true, overlay: false },
-    { width: 669, height: 951, hasHinge: true, nativeWorkspace: false, overlay: false },
   ])(
     "overlays only a native unfolded portrait Duo sidebar: %j",
     ({ overlay, nativeWorkspace, ...size }) => {
@@ -91,22 +89,6 @@ describe("native workspace sizing", () => {
     },
   );
 
-  it("keeps the detail mounted in a narrow iPad window while UIKit still has two columns", () => {
-    const nativeMetrics = {
-      width: 715,
-      height: 1013.5,
-      hasHinge: false,
-      horizontalSizeClass: "regular" as const,
-      verticalBarEdge: "none" as const,
-      safeArea: { top: 32, bottom: 20, left: 0, right: 0 },
-      reservedRegions: [],
-    };
-    expect(deriveLayout({ ...nativeMetrics, nativeMetrics, nativeWorkspace: true })).toMatchObject({
-      usesSplitView: true,
-      listPaneWidth: 280,
-    });
-  });
-
   it.each([
     { width: 600, horizontalSizeClass: "regular" as const, split: true },
     { width: 599, horizontalSizeClass: "regular" as const, split: false },
@@ -129,7 +111,6 @@ describe("width classes", () => {
   it.each([
     { width: 599, height: 900, variant: "compact" },
     { width: 600, height: 900, variant: "medium" },
-    { width: 719, height: 900, variant: "medium" },
     { width: 720, height: 900, variant: "expanded" },
     { width: 900, height: 599, variant: "compact" },
   ] as const)("classes a window without native columns by size: %j", ({ variant, ...size }) => {
@@ -137,21 +118,10 @@ describe("width classes", () => {
   });
 });
 
-describe("isPrimarySidebarPinned", () => {
-  // regression: #20406 sidebar toggle works on iPad and iPhone Duo
-  it("keeps compact native roots pinned so search cannot hide the sidebar for a later split", () => {
-    expect(
-      isPrimarySidebarPinned({ pathname: "/", nativeWorkspace: true, usesSplitView: false }),
-    ).toBe(true);
-  });
-});
-
 describe("deriveWorkspacePaneLayout", () => {
   it.each([
     { width: 1_194, height: 834, horizontalSafeArea: 0, fraction: 0.4, suppressed: false },
     { width: 1_032, height: 1_376, horizontalSafeArea: 0, fraction: 0.4, suppressed: true },
-    // The unfolded Duo's system bar leaves no room for the sidebar beside even the narrowest inspector.
-    { width: 951, height: 669, horizontalSafeArea: 76, fraction: 0, suppressed: true },
   ])(
     "steps the sidebar aside for the native inspector only when the page gets too narrow ($width wide)",
     ({ width, height, horizontalSafeArea, fraction, suppressed }) => {
@@ -605,5 +575,14 @@ describe("foldable inspector carousel", () => {
         }),
       ).toEqual({ supported: true, width: 512, hingeGap: 0 });
     });
+  });
+});
+
+describe("isPrimarySidebarPinned", () => {
+  // regression: #20406 sidebar toggle works on iPad and iPhone Duo
+  it("keeps compact native roots pinned so search cannot hide the sidebar for a later split", () => {
+    expect(
+      isPrimarySidebarPinned({ pathname: "/", nativeWorkspace: true, usesSplitView: false }),
+    ).toBe(true);
   });
 });

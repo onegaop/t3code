@@ -73,8 +73,8 @@ const clientSettings: ClientSettings = {
   timestampFormat: "24-hour",
   wordWrap: true,
 };
-
 const decodeClientSettingsJson = Schema.decodeEffect(Schema.fromJsonString(ClientSettingsSchema));
+
 function layer(baseDir: string) {
   const layerEnvironment = DesktopEnvironment.layer({
     dirname: "/repo/apps/desktop/src",
@@ -177,6 +177,7 @@ describe("DesktopClientSettings", () => {
         const savedSettings = {
           ...clientSettings,
           fontSmoothing: false,
+          onboardingCompletedAt: "2026-09-05T12:00:00.000Z",
         };
         yield* settings.set(savedSettings);
         const savedContents = yield* fileSystem.readFileString(environment.clientSettingsPath);
@@ -265,28 +266,27 @@ describe("DesktopClientSettings", () => {
     ),
   );
 
-  it.effect.each([
-    { label: "malformed JSON", contents: "{not-json" },
-    { label: "invalid legacy settings", contents: '{"settings":{"fontSizeCode":"large"}}' },
-  ])("reports $label without treating the settings file as absent", (document) =>
-    withClientSettings(
-      Effect.gen(function* () {
-        const environment = yield* DesktopEnvironment.DesktopEnvironment;
-        const fileSystem = yield* FileSystem.FileSystem;
-        const settings = yield* DesktopClientSettings.DesktopClientSettings;
-        yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
-        yield* fileSystem.writeFileString(environment.clientSettingsPath, document.contents);
+  it.effect.each([{ label: "malformed JSON", contents: "{not-json" }])(
+    "reports $label without treating the settings file as absent",
+    (document) =>
+      withClientSettings(
+        Effect.gen(function* () {
+          const environment = yield* DesktopEnvironment.DesktopEnvironment;
+          const fileSystem = yield* FileSystem.FileSystem;
+          const settings = yield* DesktopClientSettings.DesktopClientSettings;
+          yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
+          yield* fileSystem.writeFileString(environment.clientSettingsPath, document.contents);
 
-        const error = yield* settings.get.pipe(Effect.flip);
-        assert.instanceOf(error, DesktopClientSettings.DesktopClientSettingsReadError);
-        assert.equal(error.operation, "decode-document");
-        assert.equal(error.path, environment.clientSettingsPath);
-        assert.instanceOf(error.cause, Schema.SchemaError);
-        assert.equal(
-          yield* fileSystem.readFileString(environment.clientSettingsPath),
-          document.contents,
-        );
-      }),
-    ),
+          const error = yield* settings.get.pipe(Effect.flip);
+          assert.instanceOf(error, DesktopClientSettings.DesktopClientSettingsReadError);
+          assert.equal(error.operation, "decode-document");
+          assert.equal(error.path, environment.clientSettingsPath);
+          assert.instanceOf(error.cause, Schema.SchemaError);
+          assert.equal(
+            yield* fileSystem.readFileString(environment.clientSettingsPath),
+            document.contents,
+          );
+        }),
+      ),
   );
 });

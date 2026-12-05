@@ -14,6 +14,7 @@ import {
   isNetworkPath,
   isWindowsAbsolutePath,
   newProjectFolderName,
+  normalizeProjectPathForComparison,
 } from "@t3tools/shared/path";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -565,7 +566,7 @@ const make = Effect.gen(function* () {
       );
   });
 
-  const rollbackNamedFolder = ({
+  const rollbackNamedFolder = Effect.fn("ManagedProjectFolders.rollbackNamedFolder")(({
     workspaceRoot,
     canonicalParent,
     identity,
@@ -576,10 +577,13 @@ const make = Effect.gen(function* () {
       if (parent.kind !== "local") return false;
       const realParent = yield* fileSystem.realPath(parent.path);
       if (path.relative(canonicalParent, realParent) !== "") return false;
-      if (Option.isSome(yield* projects.getByWorkspaceRoot(canonicalRoot))) return false;
+      if (
+        Option.isSome(yield* projects.getByWorkspaceRoot(canonicalRoot, { includeDeleted: true }))
+      )
+        return false;
       if (
         workspaceRoot !== canonicalRoot &&
-        Option.isSome(yield* projects.getByWorkspaceRoot(workspaceRoot))
+        Option.isSome(yield* projects.getByWorkspaceRoot(workspaceRoot, { includeDeleted: true }))
       ) {
         return false;
       }
@@ -612,15 +616,17 @@ const make = Effect.gen(function* () {
       ),
     );
     // ProjectService also accepts and stores the original path through a symlink.
+    const canonicalKey = normalizeProjectPathForComparison(canonicalRoot);
+    const workspaceKey = normalizeProjectPathForComparison(workspaceRoot);
     return projects
       .withWorkspaceLock(
-        canonicalRoot,
-        workspaceRoot === canonicalRoot
+        canonicalKey,
+        workspaceKey === canonicalKey
           ? removeUnownedFolder
-          : Effect.suspend(() => projects.withWorkspaceLock(workspaceRoot, removeUnownedFolder)),
+          : Effect.suspend(() => projects.withWorkspaceLock(workspaceKey, removeUnownedFolder)),
       )
       .pipe(Effect.ignore);
-  };
+  });
 
   const createNamedProject: ManagedProjectFolders["Service"]["createNamedProject"] = Effect.fn(
     "ManagedProjectFolders.createNamedProject",

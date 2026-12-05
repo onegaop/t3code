@@ -25,7 +25,7 @@ export async function openDesktopUpdateReleaseNotes(
   try {
     if (shell && (await shell.openExternal(releaseUrl))) return;
   } catch {}
-  toastManager.add({ type: "error", title: m(msg("Unable to open release notes")) });
+  toastManager.add({ type: "error", title: m(msg`Unable to open release notes`) });
 }
 
 /**
@@ -47,21 +47,25 @@ export async function installDesktopUpdate(
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: m(msg("Could not confirm update")),
-        description: error instanceof Error ? error.message : m(msg("Update confirmation failed.")),
+        title: m(msg`Could not confirm update`),
+        description: error instanceof Error ? error.message : m(msg`Update confirmation failed.`),
       }),
     );
     return;
   }
   if (!confirmed) return;
 
+  const expectedVersion = state.downloadedVersion ?? state.availableVersion ?? undefined;
   try {
     const result = bridge.onUpdateState
-      ? await runDesktopUpdateInstall({
-          installUpdate: bridge.installUpdate,
-          onUpdateState: bridge.onUpdateState,
-        })
-      : await bridge.installUpdate();
+      ? await runDesktopUpdateInstall(
+          {
+            installUpdate: bridge.installUpdate,
+            onUpdateState: bridge.onUpdateState,
+          },
+          expectedVersion,
+        )
+      : await bridge.installUpdate(expectedVersion);
     if (!result.accepted) {
       showDesktopUpdateDownloadedToast(bridge, result.state);
       return;
@@ -72,7 +76,7 @@ export async function installDesktopUpdate(
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: m(msg("Could not install update")),
+        title: m(msg`Could not install update`),
         description: actionError,
       }),
     );
@@ -80,9 +84,8 @@ export async function installDesktopUpdate(
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: m(msg("Could not install update")),
-        description:
-          error instanceof Error ? error.message : m(msg("An unexpected error occurred.")),
+        title: m(msg`Could not install update`),
+        description: error instanceof Error ? error.message : m(msg`An unexpected error occurred.`),
       }),
     );
   }
@@ -129,7 +132,7 @@ export function showDesktopUpdateDownloadedToast(
   toastManager.add(
     stackedThreadToast({
       type: "success",
-      title: m(msg("Update downloaded")),
+      title: m(msg`Update downloaded`),
       description: (
         <>
           {version ? (
@@ -145,7 +148,7 @@ export function showDesktopUpdateDownloadedToast(
       ...(installBridge
         ? {
             actionProps: {
-              children: m(msg("Restart now")),
+              children: m(msg`Restart now`),
               onClick: () => {
                 void installDesktopUpdate(installBridge, state);
               },

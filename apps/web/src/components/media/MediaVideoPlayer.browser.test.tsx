@@ -10,6 +10,16 @@ class HiddenIntersectionObserver {
   disconnect() {}
 }
 
+function expectVideoSrc(screen: Screen, src: string) {
+  return expect.element(screen.getByLabelText("clip")).toHaveAttribute("src", src);
+}
+
+async function loadMetadata(screen: Screen) {
+  await act(() => {
+    screen.getByLabelText("clip").element().dispatchEvent(new Event("loadedmetadata"));
+  });
+}
+
 class VisibleIntersectionObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
   observe(target: Element) {
@@ -20,16 +30,6 @@ class VisibleIntersectionObserver {
   }
   unobserve() {}
   disconnect() {}
-}
-
-function expectVideoSrc(screen: Screen, src: string) {
-  return expect.element(screen.getByLabelText("clip")).toHaveAttribute("src", src);
-}
-
-async function loadMetadata(screen: Screen) {
-  await act(() => {
-    screen.getByLabelText("clip").element().dispatchEvent(new Event("loadedmetadata"));
-  });
 }
 
 describe("MediaVideoPlayer", () => {

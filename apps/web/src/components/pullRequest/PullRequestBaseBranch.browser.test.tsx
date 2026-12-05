@@ -55,6 +55,6 @@ it("groups the commits-behind count in the app language, not the browser's", asy
     await setLanguage("en");
     __resetClientSettingsPersistenceForTests();
     // Restore the GT fallback locale for tests that render without an I18nProvider.
-    initializeI18n(() => {});
+    initializeI18n();
   }
 });

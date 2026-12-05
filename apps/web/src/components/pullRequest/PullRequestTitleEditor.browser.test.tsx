@@ -95,6 +95,7 @@ it("Escape cancels the title edit without closing the right panel sheet", async 
 
   await userEvent.keyboard("{Escape}");
   await expect.element(input).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Edit title" })).toHaveFocus();
   expect(onCloseSheet).not.toHaveBeenCalled();
 
   await userEvent.keyboard("{Escape}");

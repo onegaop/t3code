@@ -14,7 +14,7 @@ import {
   TerminalIcon,
   type LucideIcon,
 } from "lucide-react";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 
@@ -44,12 +44,17 @@ export type SlashCommandState = "running" | "done" | "failed" | "stopped";
 
 interface Presentation {
   readonly icon: LucideIcon;
-  readonly running: string;
-  readonly done: string;
-  readonly failed: string;
+  readonly running: string | Msg;
+  readonly done: string | Msg;
+  readonly failed: string | Msg;
 }
 
-const present = (icon: LucideIcon, running: string, done: string, failed: string) => ({
+const present = (
+  icon: LucideIcon,
+  running: Presentation["running"],
+  done: Presentation["done"],
+  failed: Presentation["failed"],
+) => ({
   icon,
   running,
   done,
@@ -62,94 +67,94 @@ const COMMANDS = new Map<string, Presentation>([
     "compact",
     present(
       Minimize2Icon,
-      msg("Compacting the conversation"),
-      msg("Compacted", { $context: "slash command row, the conversation was compacted" }),
-      msg("Couldn't compact"),
+      msg`Compacting the conversation`,
+      msg({ context: "slash command row, the conversation was compacted" })`Compacted`,
+      msg`Couldn't compact`,
     ),
   ],
   [
     "clear",
     present(
       EraserIcon,
-      msg("Clearing the context"),
-      msg("Cleared the context"),
-      msg("Couldn't clear the context"),
+      msg`Clearing the context`,
+      msg`Cleared the context`,
+      msg`Couldn't clear the context`,
     ),
   ],
   [
     "goal",
     present(
       TargetIcon,
-      msg("Setting the goal"),
-      msg("Goal set", { $context: "slash command row" }),
-      msg("Couldn't set the goal"),
+      msg`Setting the goal`,
+      msg({ context: "slash command row" })`Goal set`,
+      msg`Couldn't set the goal`,
     ),
   ],
   [
     "feedback",
-    present(SendIcon, msg("Sending feedback"), msg("Sent feedback"), msg("Couldn't send feedback")),
+    present(SendIcon, msg`Sending feedback`, msg`Sent feedback`, msg`Couldn't send feedback`),
   ],
   [
     "init",
     present(
       FilePlusIcon,
-      msg("Writing instructions"),
-      msg("Wrote instructions"),
-      msg("Couldn't write instructions"),
+      msg`Writing instructions`,
+      msg`Wrote instructions`,
+      msg`Couldn't write instructions`,
     ),
   ],
   [
     "review",
     present(
       ScanSearchIcon,
-      msg("Reviewing", { $context: "slash command row, a review is running" }),
-      msg("Review", { $context: "slash command row, a finished review" }),
-      msg("Couldn't review", { $context: "slash command row, a review failed" }),
+      msg({ context: "slash command row, a review is running" })`Reviewing`,
+      msg({ context: "slash command row, a finished review" })`Review`,
+      msg({ context: "slash command row, a review failed" })`Couldn't review`,
     ),
   ],
   [
     "code-review",
     present(
       ScanSearchIcon,
-      msg("Reviewing code"),
-      msg("Code review", { $context: "slash command row, a finished code review" }),
-      msg("Couldn't review", { $context: "slash command row, a review failed" }),
+      msg`Reviewing code`,
+      msg({ context: "slash command row, a finished code review" })`Code review`,
+      msg({ context: "slash command row, a review failed" })`Couldn't review`,
     ),
   ],
   [
     "security-review",
     present(
       ShieldCheckIcon,
-      msg("Reviewing security"),
-      msg("Security review", { $context: "slash command row, a finished security review" }),
-      msg("Couldn't review", { $context: "slash command row, a review failed" }),
+      msg`Reviewing security`,
+      msg({ context: "slash command row, a finished security review" })`Security review`,
+      msg({ context: "slash command row, a review failed" })`Couldn't review`,
     ),
   ],
   [
     "context",
     present(
       GaugeIcon,
-      msg("Checking context"),
-      msg("Context", { $context: "slash command row, the context window report" }),
-      msg("Couldn't check context"),
+      msg`Checking context`,
+      msg({ context: "slash command row, the context window report" })`Context`,
+      msg`Couldn't check context`,
     ),
   ],
   [
     "usage",
     present(
       ChartColumnIcon,
-      msg("Checking usage"),
-      msg("Usage", { $context: "slash command row, the usage report" }),
-      msg("Couldn't check usage"),
+      msg`Checking usage`,
+      msg({ context: "slash command row, the usage report" })`Usage`,
+      msg`Couldn't check usage`,
     ),
   ],
   [
     "mcp",
     present(
       PlugIcon,
-      msg("Checking MCP servers"),
-      msg("MCP servers", { $context: "slash command row, the MCP server report" }),
-      msg("Couldn't check MCP servers"),
+      msg`Checking MCP servers`,
+      msg({ context: "slash command row, the MCP server report" })`MCP servers`,
+      msg`Couldn't check MCP servers`,
     ),
   ],
 ]);
@@ -160,51 +165,36 @@ const GOAL_CONTROLS = new Map<string, Presentation>([
     "",
     present(
       TargetIcon,
-      msg("Checking the goal"),
-      msg("Checked the goal"),
-      msg("Couldn't check the goal"),
+      msg`Checking the goal`,
+      msg`Checked the goal`,
+      msg`Couldn't check the goal`,
     ),
   ],
   [
     "pause",
-    present(
-      CirclePauseIcon,
-      msg("Pausing the goal"),
-      msg("Goal paused"),
-      msg("Couldn't pause the goal"),
-    ),
+    present(CirclePauseIcon, msg`Pausing the goal`, msg`Goal paused`, msg`Couldn't pause the goal`),
   ],
   [
     "resume",
-    present(
-      TargetIcon,
-      msg("Resuming the goal"),
-      msg("Goal resumed"),
-      msg("Couldn't resume the goal"),
-    ),
+    present(TargetIcon, msg`Resuming the goal`, msg`Goal resumed`, msg`Couldn't resume the goal`),
   ],
   [
     "clear",
-    present(
-      TargetIcon,
-      msg("Clearing the goal"),
-      msg("Goal cleared"),
-      msg("Couldn't clear the goal"),
-    ),
+    present(TargetIcon, msg`Clearing the goal`, msg`Goal cleared`, msg`Couldn't clear the goal`),
   ],
 ]);
 
 const SKILL = present(
   BoxIcon,
-  msg("Using skill", { $context: "slash command row, a skill is running" }),
-  msg("Used skill", { $context: "slash command row, a skill finished" }),
-  msg("Couldn't use skill"),
+  msg({ context: "slash command row, a skill is running" })`Using skill`,
+  msg({ context: "slash command row, a skill finished" })`Used skill`,
+  msg`Couldn't use skill`,
 );
 const FALLBACK = present(
   TerminalIcon,
-  msg("Running", { $context: "slash command row, a command is running" }),
-  msg("Ran", { $context: "slash command row, a command finished" }),
-  msg("Couldn't run", { $context: "slash command row, a command failed" }),
+  msg({ context: "slash command row, a command is running" })`Running`,
+  msg({ context: "slash command row, a command finished" })`Ran`,
+  msg({ context: "slash command row, a command failed" })`Couldn't run`,
 );
 
 // The name stops at `/`, so a path such as `/usr/bin/foo` never matches.
@@ -244,7 +234,7 @@ export function presentSlashCommand(
     icon: presentation.icon,
     verb: resolve(
       state === "stopped"
-        ? msg("Stopped", { $context: "slash command row, the user stopped the command" })
+        ? msg({ context: "slash command row, the user stopped the command" })`Stopped`
         : presentation[state === "done" ? "done" : state],
     ),
     target: result ?? (control || !command.args ? null : command.args),

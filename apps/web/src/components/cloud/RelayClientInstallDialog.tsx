@@ -1,6 +1,7 @@
+import { getFormattingLocale } from "~/i18n/runtime";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { CircleCheckIcon, CircleIcon, DownloadIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { useSyncExternalStore } from "react";
 import type { RelayClientInstallProgressStage } from "@t3tools/contracts";
 
@@ -29,23 +30,23 @@ import type { MessageResolver } from "../../i18n/messages";
 // The checklist shows five steps. The lock wait and the extract stage are
 // short and ride on the neighbouring step, whose label switches while they run.
 const installSteps: ReadonlyArray<{
-  readonly label: string;
+  readonly label: string | Msg;
   readonly stages: ReadonlyArray<RelayClientInstallProgressStage>;
-  readonly activeLabels?: Partial<Record<RelayClientInstallProgressStage, string>>;
+  readonly activeLabels?: Partial<Record<RelayClientInstallProgressStage, string | Msg>>;
 }> = [
   {
-    label: msg("Checking current installation"),
+    label: msg`Checking current installation`,
     stages: ["checking", "waiting_for_lock"],
-    activeLabels: { waiting_for_lock: msg("Waiting for installer") },
+    activeLabels: { waiting_for_lock: msg`Waiting for installer` },
   },
-  { label: msg("Downloading relay client"), stages: ["downloading"] },
-  { label: msg("Verifying download"), stages: ["verifying"] },
+  { label: msg`Downloading relay client`, stages: ["downloading"] },
+  { label: msg`Verifying download`, stages: ["verifying"] },
   {
-    label: msg("Validating executable"),
+    label: msg`Validating executable`,
     stages: ["installing", "validating"],
-    activeLabels: { installing: msg("Installing relay client") },
+    activeLabels: { installing: msg`Installing relay client` },
   },
-  { label: msg("Activating installation"), stages: ["activating"] },
+  { label: msg`Activating installation`, stages: ["activating"] },
 ];
 
 function stepMeta(
@@ -54,10 +55,10 @@ function stepMeta(
   resolve: MessageResolver,
 ): string | null {
   if (index === 1 && view.downloadedBytes !== undefined) {
-    return formatAttachmentSize(view.downloadedBytes);
+    return formatAttachmentSize(view.downloadedBytes, resolve, getFormattingLocale());
   }
   if (index === 2 && view.checksumVerified) {
-    return resolve(msg("sha256 ok"));
+    return resolve(msg`sha256 ok`);
   }
   return null;
 }
@@ -72,7 +73,7 @@ function RelayClientInstallChecklist({ view }: { readonly view: RelayClientInsta
   return (
     <div className="flex flex-col gap-4">
       <ol
-        aria-label={gt("Relay client installation steps")}
+        aria-label={gt`Relay client installation steps`}
         className="flex flex-col gap-2 rounded-lg surface-well px-3 py-2.5 text-body"
       >
         {installSteps.map((step, index) => {
@@ -80,7 +81,7 @@ function RelayClientInstallChecklist({ view }: { readonly view: RelayClientInsta
           const meta = stepMeta(index, view, m);
           return (
             <li
-              key={step.label}
+              key={step.stages[0]}
               aria-current={state === "active" ? "step" : undefined}
               className="flex min-w-0 items-center gap-2"
             >
@@ -109,7 +110,7 @@ function RelayClientInstallChecklist({ view }: { readonly view: RelayClientInsta
         })}
       </ol>
       <div
-        aria-label={gt("Relay client installation progress")}
+        aria-label={gt`Relay client installation progress`}
         aria-valuemax={installSteps.length}
         aria-valuemin={0}
         aria-valuenow={activeIndex + 1}
@@ -161,17 +162,22 @@ export function RelayClientInstallDialog() {
             </div>
           ) : null}
           <DialogTitle>
-            <T>Install relay client?</T>
+            {installingView ? gt`Installing relay client` : gt`Install relay client?`}
           </DialogTitle>
           <DialogDescription>
-            <T>
-              T3 Connect uses a managed relay client to reach this machine from your other devices.
-            </T>
+            {installingView
+              ? gt`T3 Code is preparing this environment for secure access through T3 Connect.`
+              : gt`T3 Connect uses a managed relay client to reach this machine from your other devices.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel scrollFade={false}>
           {installingView ? (
-            <RelayClientInstallChecklist view={installingView} />
+            <>
+              <RelayClientInstallChecklist view={installingView} />
+              <p className="mt-3 text-meta text-muted-foreground">
+                <T>Keep T3 Code open while the relay client is installed.</T>
+              </p>
+            </>
           ) : (
             <div className="rounded-card surface-panel p-3">
               <p className="text-label text-strong-foreground">
@@ -214,7 +220,7 @@ export function RelayClientInstallDialog() {
                 onClick={cancelRelayClientInstall}
                 variant="secondary"
               >
-                {installingView.cancelling ? gt("Cancelling…") : gt("Cancel")}
+                {installingView.cancelling ? gt`Cancelling…` : gt`Cancel`}
               </Button>
               <Button size="standard" disabled>
                 <T>Installing…</T>

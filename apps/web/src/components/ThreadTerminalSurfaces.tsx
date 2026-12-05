@@ -320,7 +320,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
       mode={paneMode ? "pane" : "drawer"}
       threadRef={threadRef}
       threadId={threadId}
-      threadTitle={serverThread?.title ?? (draftThread ? gt("New thread") : null)}
+      threadTitle={serverThread?.title ?? (draftThread ? gt`New thread` : null)}
       cwd={cwd}
       worktreePath={effectiveWorktreePath}
       runtimeEnv={runtimeEnv}
@@ -473,7 +473,7 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
       visible={visible}
       threadRef={threadRef}
       threadId={threadRef.threadId}
-      threadTitle={serverThread?.title ?? (draftThread ? gt("New thread") : null)}
+      threadTitle={serverThread?.title ?? (draftThread ? gt`New thread` : null)}
       cwd={cwd}
       worktreePath={worktreePath}
       runtimeEnv={runtimeEnv}
@@ -503,3 +503,21 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
     />
   );
 });
+
+/** Reconcile terminal tabs whose viewports are hidden behind another right-panel tab. */
+export function RightPanelTerminalReconciler({ threadRef }: { threadRef: ScopedThreadRef }) {
+  const { environmentId, threadId } = threadRef;
+  const metadata = useTerminalDrawerSessions(environmentId, threadId);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reconcile terminal entries against the server's current terminal session list
+  useEffect(() => {
+    if (!metadata) return;
+    useRightPanelStore.getState().reconcileTerminalSurfaces(
+      { environmentId, threadId },
+      metadata.sessions.map((session) => session.target.terminalId),
+      metadata.snapshotId,
+    );
+  }, [metadata, environmentId, threadId]);
+
+  return null;
+}

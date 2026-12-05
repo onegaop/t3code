@@ -37,7 +37,7 @@ export function useWorkItemCommentForm<Action extends string = never>({
   /** Held from outside, as while another action on the subject is under way. */
   locked?: boolean;
   controlledDraft?: { body: string; setBody: (body: string) => void };
-  onSubmit: (action: Action | "comment", text: string) => Promise<boolean>;
+  onSubmit: (action: Action | "comment", text: string, draftText: string) => Promise<boolean>;
 }) {
   const [localBody, setLocalBody] = useState("");
   const body = controlledDraft?.body ?? localBody;
@@ -64,7 +64,7 @@ export function useWorkItemCommentForm<Action extends string = never>({
     if (trimmed.length === 0 || locked) return;
     setSubmitting(action);
     try {
-      const posted = await onSubmit(action, trimmed);
+      const posted = await onSubmit(action, trimmed, text);
       if (posted && controlledDraft === undefined) setBody("");
     } finally {
       setSubmitting(null);
@@ -135,8 +135,8 @@ export function WorkItemCommentForm<Action extends string = never>({
         <Button size="xs" disabled={form.submitDisabled} onClick={() => form.submit("comment")}>
           <SendIcon className="size-3.5" />
           {form.submitting === "comment"
-            ? gt("Posting...")
-            : gt("Comment", { $context: "verb, submit button" })}
+            ? gt`Posting...`
+            : gt({ context: "verb, submit button" })`Comment`}
           <PullRequestSubmitKeyHint />
         </Button>
       </div>

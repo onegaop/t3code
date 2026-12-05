@@ -323,21 +323,21 @@ export function layoutDropLabel(
   resolve: MessageResolver = m,
 ): string {
   if (target.kind === "into") {
-    return reorder ? resolve(msg("Move here")) : resolve(msg("Add as tab"));
+    return reorder ? resolve(msg`Move here`) : resolve(msg`Add as tab`);
   }
   if (target.kind === "extend") {
     return target.edge === "bottom"
-      ? resolve(msg("New workspace"))
-      : resolve(msg("New column", { $context: "where a dragged pane lands" }));
+      ? resolve(msg`New workspace`)
+      : resolve(msg({ context: "where a dragged pane lands" })`New column`);
   }
   switch (target.side) {
     case "left":
     case "right":
-      return resolve(msg("Side by side", { $context: "where a dragged pane lands" }));
+      return resolve(msg({ context: "where a dragged pane lands" })`Side by side`);
     case "up":
-      return resolve(msg("Above", { $context: "where a dragged pane lands" }));
+      return resolve(msg({ context: "where a dragged pane lands" })`Above`);
     case "down":
-      return resolve(msg("Below", { $context: "where a dragged pane lands" }));
+      return resolve(msg({ context: "where a dragged pane lands" })`Below`);
   }
 }
 
@@ -621,7 +621,7 @@ export function withOpenThreadToTheSideItem<T extends string>(
 ): ContextMenuItem<T | typeof OPEN_THREAD_TO_THE_SIDE_MENU_ID>[] {
   if (!canOpenThreadToTheSide(threadRef)) return [...items];
   return [
-    { id: OPEN_THREAD_TO_THE_SIDE_MENU_ID, label: m(msg("Open to the side")), icon: "panel-right" },
+    { id: OPEN_THREAD_TO_THE_SIDE_MENU_ID, label: m(msg`Open to the side`), icon: "panel-right" },
     ...items.map((item, index) => (index === 0 ? { ...item, separatorBefore: true } : item)),
   ];
 }

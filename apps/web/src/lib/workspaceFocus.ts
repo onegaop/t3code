@@ -8,6 +8,9 @@ import { useRightPanelStore } from "../rightPanelStore";
 
 const AREA_SELECTOR = "[data-workspace-area]";
 const PANE_SELECTOR = "[data-layout-tab-id]";
+// Excludes non-modal notifications and non-dialog popups; recovery focuses only open dialogs.
+const DIALOG_SELECTOR =
+  '[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]:not([aria-modal="false"]), [aria-modal="true"], dialog[open]';
 const FOCUS_BOUNDARY_SELECTOR =
   '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open], [data-slot$="-popup"]:not([data-slot="tooltip-popup"]):not([role="tooltip"])';
 const FOCUSABLE_SELECTOR =
@@ -484,6 +487,7 @@ export function createWorkspaceFocusController(doc: Document) {
     // Focus lost inside the timeline goes back to that pane's composer, as on main.
     const toComposer = lostArea?.dataset.workspaceArea === "conversation";
     const tabId = lost.closest<HTMLElement>(PANE_SELECTOR)?.dataset.layoutTabId;
+    const dialog = lost.closest<HTMLElement>(DIALOG_SELECTOR);
     const label = lost.getAttribute("aria-label");
     // Removal fires focusout while the row is still laid out, so its list and place are known.
     const list = scrollingAncestors(lost)[0];
@@ -504,7 +508,14 @@ export function createWorkspaceFocusController(doc: Document) {
         selectFocusedTab(layout)?.id !== tabId
       )
         return;
-      const remounted = Array.from(doc.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
+      const openDialog = dialog && isWorkspaceElementVisible(dialog) ? dialog : undefined;
+      const focusFallback = () => {
+        openDialog?.focus({ preventScroll: true });
+        if (doc.activeElement !== openDialog) focus("content");
+      };
+      const remounted = Array.from(
+        (openDialog ?? doc).querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      ).find(
         (element) =>
           element.closest<HTMLElement>(PANE_SELECTOR)?.dataset.layoutTabId === tabId &&
           element.tagName === lost.tagName &&
@@ -531,8 +542,9 @@ export function createWorkspaceFocusController(doc: Document) {
           : undefined;
       if (remounted) remounted.focus({ preventScroll: true });
       else if (neighbour) neighbour.focus({ preventScroll: true });
+      else if (openDialog) focusFallback();
       else if (toComposer) {
-        if (!focus("composer", true, undefined, tabId)) focus("content");
+        if (!focus("composer", true, undefined, tabId)) focusFallback();
       } else {
         const area = lostAreaKey
           ? Array.from(doc.querySelectorAll<HTMLElement>(AREA_SELECTOR)).find(
@@ -540,7 +552,7 @@ export function createWorkspaceFocusController(doc: Document) {
                 workspaceAreaKey(candidate) === lostAreaKey && isWorkspaceElementVisible(candidate),
             )
           : undefined;
-        if (!area || !focusArea(area, true, true, true)) focus("content");
+        if (!area || !focusArea(area, true, true, true)) focusFallback();
       }
     });
   };

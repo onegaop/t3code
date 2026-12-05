@@ -102,6 +102,16 @@ function resolveColor(color: string): string {
   );
 }
 
+function labelColors(swatch: string) {
+  return {
+    color: resolveColor(swatch),
+    outline:
+      swatch === "#000000" || swatch === PRIMARY_COLOR
+        ? "rgba(255,255,255,0.85)"
+        : "rgba(0,0,0,0.6)",
+  };
+}
+
 function annotatedFileName(name: string, mimeType: string): string {
   if (mimeType !== "image/png") return name;
   const dot = name.lastIndexOf(".");
@@ -294,7 +304,10 @@ export function ImageAnnotationOverlay({
 
   const showMarks = (next: ReadonlyArray<Mark>) => {
     setMarks(next);
-    onStatusChange({ dirty: next.length > 0 || activeStrokeRef.current !== null, saving });
+    onStatusChange({
+      dirty: next.length > 0 || activeStrokeRef.current !== null,
+      saving,
+    });
   };
 
   const commit = (next: ReadonlyArray<Mark>) => {
@@ -351,7 +364,7 @@ export function ImageAnnotationOverlay({
     setSaving(false);
     toastManager.add({
       type: "error",
-      title: gt("The drawing could not be saved. Try again or cancel."),
+      title: gt`The drawing could not be saved. Try again or cancel.`,
     });
     onStatusChange({ dirty: true, saving: false });
   };
@@ -433,11 +446,7 @@ export function ImageAnnotationOverlay({
       finishLabel();
       setLabelDraft({
         anchor: { x, y },
-        color: resolveColor(color),
-        outline:
-          color === "#000000" || color === PRIMARY_COLOR
-            ? "rgba(255,255,255,0.85)"
-            : "rgba(0,0,0,0.6)",
+        ...labelColors(color),
         size: LABEL_SCREEN_SIZE * scale,
         input: "",
         mark: null,
@@ -492,14 +501,12 @@ export function ImageAnnotationOverlay({
     if (!active || active.pointerId !== event.pointerId) return;
     activeStrokeRef.current = null;
     active.group.remove();
-    if (active.kind === "arrow" ? event.type !== "pointerup" : active.geometry.points.length < 2) {
-      onStatusChange({ dirty: marks.length > 0, saving });
-      return;
-    }
     const path =
       active.kind === "arrow"
-        ? arrowPath(active.geometry.points[0]!, toViewPoint(event), active.width, naturalSize)
-        : [...active.closedPaths, openStrokePath(active.geometry)].join(" ");
+        ? event.type === "pointerup" &&
+          arrowPath(active.geometry.points[0]!, toViewPoint(event), active.width, naturalSize)
+        : active.geometry.points.length >= 2 &&
+          [...active.closedPaths, openStrokePath(active.geometry)].join(" ");
     if (!path) {
       onStatusChange({ dirty: marks.length > 0, saving });
       return;
@@ -520,12 +527,12 @@ export function ImageAnnotationOverlay({
   };
 
   const colorLabels: Record<string, string> = {
-    [PRIMARY_COLOR]: gt("Theme color"),
-    "#ef4444": gt("Red", { $context: "stroke color" }),
-    "#f59e0b": gt("Orange", { $context: "stroke color" }),
-    "#22c55e": gt("Green", { $context: "stroke color" }),
-    "#ffffff": gt("White", { $context: "stroke color" }),
-    "#000000": gt("Black", { $context: "stroke color" }),
+    [PRIMARY_COLOR]: gt`Theme color`,
+    "#ef4444": gt({ context: "stroke color" })`Red`,
+    "#f59e0b": gt({ context: "stroke color" })`Orange`,
+    "#22c55e": gt({ context: "stroke color" })`Green`,
+    "#ffffff": gt({ context: "stroke color" })`White`,
+    "#000000": gt({ context: "stroke color" })`Black`,
   };
 
   return (
@@ -536,7 +543,7 @@ export function ImageAnnotationOverlay({
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
-        aria-label={gt("Draw on {name}", { name: target.name })}
+        aria-label={gt`Draw on ${{ name: target.name }}`}
         role="img"
         className={cn(
           "absolute inset-0 size-full touch-none rounded-card",
@@ -584,8 +591,8 @@ export function ImageAnnotationOverlay({
           <Input
             ref={attachLabelInput}
             size="compact"
-            aria-label={gt("Text label")}
-            placeholder={gt("Text label")}
+            aria-label={gt`Text label`}
+            placeholder={gt`Text label`}
             value={labelDraft.input}
             onChange={(event) => {
               const input = event.target.value;
@@ -619,31 +626,31 @@ export function ImageAnnotationOverlay({
                   <ToggleGroup
                     variant="default"
                     size="sm"
-                    aria-label={gt("Drawing tool")}
+                    aria-label={gt`Drawing tool`}
                     value={[tool]}
                     onValueChange={(values) => {
                       const next = values[0];
                       if (next) selectTool(next as AnnotationTool);
                     }}
                   >
-                    <ToggleGroupItem value="draw" aria-label={gt("Draw freehand (D)")}>
+                    <ToggleGroupItem value="draw" aria-label={gt`Draw freehand (D)`}>
                       <PencilIcon />
                       <span className="max-sm:sr-only">
-                        {gt("Draw", { $context: "drawing tool, freehand pen" })}
+                        {gt({ context: "drawing tool, freehand pen" })`Draw`}
                       </span>
                     </ToggleGroupItem>
-                    <ToggleGroupItem value="arrow" aria-label={gt("Draw an arrow (A)")}>
+                    <ToggleGroupItem value="arrow" aria-label={gt`Draw an arrow (A)`}>
                       <MoveUpRightIcon />
-                      <span className="max-lg:sr-only">{gt("Arrow")}</span>
+                      <span className="max-lg:sr-only">{gt`Arrow`}</span>
                     </ToggleGroupItem>
-                    <ToggleGroupItem value="text" aria-label={gt("Add a text label (T)")}>
+                    <ToggleGroupItem value="text" aria-label={gt`Add a text label (T)`}>
                       <TypeIcon />
-                      <span className="max-lg:sr-only">{gt("Text")}</span>
+                      <span className="max-lg:sr-only">{gt`Text`}</span>
                     </ToggleGroupItem>
-                    <ToggleGroupItem value="erase" aria-label={gt("Erase a stroke (E)")}>
+                    <ToggleGroupItem value="erase" aria-label={gt`Erase a stroke (E)`}>
                       <EraserIcon />
                       <span className="max-sm:sr-only">
-                        {gt("Erase", { $context: "drawing tool, removes a stroke" })}
+                        {gt({ context: "drawing tool, removes a stroke" })`Erase`}
                       </span>
                     </ToggleGroupItem>
                   </ToggleGroup>
@@ -652,14 +659,14 @@ export function ImageAnnotationOverlay({
                     size="sm"
                     onClick={undo}
                     disabled={(!labelDraft && history.length === 0) || saving}
-                    aria-label={gt("Undo")}
+                    aria-label={gt`Undo`}
                   >
                     <Undo2Icon />
-                    <span className="max-sm:sr-only">{gt("Undo")}</span>
+                    <span className="max-sm:sr-only">{gt`Undo`}</span>
                   </Button>
                   <div
                     role="radiogroup"
-                    aria-label={gt("Stroke color")}
+                    aria-label={gt`Stroke color`}
                     className="flex items-center"
                   >
                     {STROKE_COLORS.map((swatch) => (
@@ -675,6 +682,15 @@ export function ImageAnnotationOverlay({
                         onClick={() => {
                           setColor(swatch);
                           if (tool === "erase") setTool("draw");
+                          setLabelDraft((current) => {
+                            if (!current) return null;
+                            const colors = labelColors(swatch);
+                            return {
+                              ...current,
+                              ...colors,
+                              mark: current.mark ? { ...current.mark, ...colors } : null,
+                            };
+                          });
                         }}
                       >
                         <span
@@ -695,10 +711,10 @@ export function ImageAnnotationOverlay({
                 }}
                 disabled={saving}
               >
-                {gt("Cancel")}
+                {gt`Cancel`}
               </Button>
               <Button ref={doneButtonRef} size="sm" onClick={() => void done()} disabled={saving}>
-                {gt("Done")}
+                {gt`Done`}
               </Button>
             </>,
             toolbar,

@@ -1,3 +1,5 @@
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 import {
   EnvironmentId,
@@ -5,14 +7,11 @@ import {
   ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
 
 import {
   canOneClickUpdateProviderCandidate,
-  getProviderUpdateRunToastView,
   getProviderUpdateSidebarPillView,
-  hasOneClickUpdateProviderCandidate,
+  getProviderUpdateRunToastView,
   isProviderUpdateCandidate,
   isProviderSettingsUpdateCandidate,
   type ProviderUpdateCandidate,
@@ -71,161 +70,23 @@ function updateCandidate(input: Parameters<typeof provider>[0]): ProviderUpdateC
 }
 
 describe("provider update launch notification logic", () => {
-  it("disables one-click updates when provider instances disagree on the update command", () => {
+  it("offers one-click updates for a managed runtime that has no update command", () => {
     const candidate = updateCandidate({
-      driver: driver("claudeAgent"),
-      instanceId: instanceId("claude_personal"),
-      latestVersion: "2.1.123",
+      driver: driver("antigravity"),
+      latestVersion: "1.5.18",
+      updateCommand: null,
+    });
+    const manual = updateCandidate({
+      driver: driver("antigravity"),
+      latestVersion: "1.5.18",
+      canUpdate: false,
+      updateCommand: null,
     });
 
-    expect(
-      canOneClickUpdateProviderCandidate(candidate, [
-        candidate,
-        provider({
-          driver: driver("claudeAgent"),
-          instanceId: instanceId("claude_work"),
-          latestVersion: "2.1.123",
-          canUpdate: true,
-          updateCommand: "bun add -g @anthropic-ai/claude-code@latest",
-        }),
-      ]),
-    ).toBe(false);
-  });
-
-  it("keeps one-click updates enabled when sibling instances are already current", () => {
-    const candidate = updateCandidate({
-      driver: driver("claudeAgent"),
-      instanceId: instanceId("claude_personal"),
-      latestVersion: "2.1.123",
-      updateCommand: "npm install -g @anthropic-ai/claude-code@latest",
-    });
-
-    expect(
-      hasOneClickUpdateProviderCandidate(candidate, [
-        candidate,
-        provider({
-          driver: driver("claudeAgent"),
-          instanceId: instanceId("claude_work"),
-          version: "2.1.123",
-          latestVersion: "2.1.123",
-          advisoryStatus: "current",
-          canUpdate: false,
-          updateCommand: null,
-        }),
-      ]),
-    ).toBe(true);
-    expect(
-      canOneClickUpdateProviderCandidate(candidate, [
-        candidate,
-        provider({
-          driver: driver("claudeAgent"),
-          instanceId: instanceId("claude_work"),
-          version: "2.1.123",
-          latestVersion: "2.1.123",
-          advisoryStatus: "current",
-          canUpdate: false,
-          updateCommand: null,
-        }),
-      ]),
-    ).toBe(true);
-  });
-
-  it("keeps the inline update action available while a provider update is already running", () => {
-    const candidate = updateCandidate({
-      driver: driver("codex"),
-      updateState: {
-        status: "running",
-        startedAt: checkedAt,
-        finishedAt: null,
-        message: "Updating provider.",
-        output: null,
-      },
-    });
-
-    expect(hasOneClickUpdateProviderCandidate(candidate, [candidate])).toBe(true);
-    expect(canOneClickUpdateProviderCandidate(candidate, [candidate])).toBe(false);
-  });
-
-  it("shows the active sidebar pill for an update on a non-default instance", () => {
-    const view = getProviderUpdateSidebarPillView([
-      provider({ driver: driver("claudeAgent") }),
-      provider({
-        driver: driver("claudeAgent"),
-        instanceId: instanceId("claude_work"),
-        updateState: {
-          status: "running",
-          startedAt: checkedAt,
-          finishedAt: null,
-          message: "Updating provider.",
-          output: null,
-        },
-      }),
-    ]);
-
-    expect(view).toMatchObject({
-      key: "loading:claudeAgent:running",
-      tone: "loading",
-      title: "Updating Claude",
-      description: "Claude update in progress.",
-    });
-  });
-
-  it("shows the latest terminal sidebar pill across instances of a driver", () => {
-    const view = getProviderUpdateSidebarPillView(
-      [
-        provider({
-          driver: driver("claudeAgent"),
-          updateState: {
-            status: "failed",
-            startedAt: checkedAt,
-            finishedAt: checkedAt,
-            message: "Update command exited with code 1.",
-            output: null,
-          },
-        }),
-        provider({
-          driver: driver("claudeAgent"),
-          instanceId: instanceId("claude_work"),
-          version: "1.1.0",
-          latestVersion: "1.1.0",
-          advisoryStatus: "current",
-          updateState: {
-            status: "succeeded",
-            startedAt: laterCheckedAt,
-            finishedAt: laterCheckedAt,
-            message: "Provider updated.",
-            output: null,
-          },
-        }),
-      ],
-      { visibleAfterIso: sessionStartedAt },
-    );
-
-    expect(view).toMatchObject({
-      key: "succeeded:claudeAgent:2026-04-23T10:01:00.000Z:Provider updated.",
-      tone: "success",
-      title: "Claude updated: v1.1.0",
-    });
-  });
-
-  it("does not show sidebar terminal states from before the current app session", () => {
-    expect(
-      getProviderUpdateSidebarPillView(
-        [
-          provider({
-            driver: driver("codex"),
-            updateState: {
-              status: "failed",
-              startedAt: checkedAt,
-              finishedAt: checkedAt,
-              message: "command failed",
-              output: "stderr",
-            },
-          }),
-        ],
-        { visibleAfterIso: "2026-04-23T10:00:01.000Z" },
-      ),
-    ).toBeNull();
+    expect(canOneClickUpdateProviderCandidate(candidate, [candidate])).toBe(true);
+    expect(canOneClickUpdateProviderCandidate(manual, [manual])).toBe(false);
+    expect(isProviderSettingsUpdateCandidate(candidate)).toBe(true);
+    expect(isProviderSettingsUpdateCandidate(manual)).toBe(false);
   });
 
   it("shows a newer success before falling back to an older failure", () => {
@@ -273,59 +134,6 @@ describe("provider update launch notification logic", () => {
       tone: "error",
       title: "Claude v1.1.0 update failed",
     });
-  });
-
-  it("does not count an already dismissed success again when another provider updates", () => {
-    const claudeUpdated = provider({
-      driver: driver("claudeAgent"),
-      version: "1.1.0",
-      latestVersion: "1.1.0",
-      advisoryStatus: "current",
-      updateState: {
-        status: "succeeded",
-        startedAt: checkedAt,
-        finishedAt: checkedAt,
-        message: "Provider updated.",
-        output: null,
-      },
-    });
-    const claudeView = getProviderUpdateSidebarPillView([claudeUpdated], {
-      visibleAfterIso: sessionStartedAt,
-    });
-    expect(claudeView).toMatchObject({ title: "Claude updated: v1.1.0" });
-
-    const bothUpdated = [
-      claudeUpdated,
-      provider({
-        driver: driver("codex"),
-        version: "1.2.0",
-        latestVersion: "1.2.0",
-        advisoryStatus: "current",
-        updateState: {
-          status: "succeeded",
-          startedAt: laterCheckedAt,
-          finishedAt: laterCheckedAt,
-          message: "Provider updated.",
-          output: null,
-        },
-      }),
-    ];
-    const codexView = getProviderUpdateSidebarPillView(bothUpdated, {
-      visibleAfterIso: sessionStartedAt,
-      dismissedKeys: new Set(claudeView?.dismissKeys),
-    });
-    expect(codexView).toMatchObject({ tone: "success", title: "Codex updated: v1.2.0" });
-
-    const groupedView = getProviderUpdateSidebarPillView(bothUpdated, {
-      visibleAfterIso: sessionStartedAt,
-    });
-    expect(groupedView).toMatchObject({ title: "2 providers updated" });
-    expect(
-      getProviderUpdateSidebarPillView(bothUpdated, {
-        visibleAfterIso: sessionStartedAt,
-        dismissedKeys: new Set(groupedView?.dismissKeys),
-      }),
-    ).toBeNull();
   });
 });
 

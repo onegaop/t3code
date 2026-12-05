@@ -44,30 +44,26 @@ export function NoProjectsHero() {
   const openAddProject = () => openCommandPalette({ open: "add-project" });
 
   return (
-    <NewThreadPane addDisabledReason={gt("Add a project first")}>
+    <NewThreadPane addDisabledReason={gt`Add a project first`}>
       {/* Like a draft: the list centered above the composer docked at the bottom. */}
       <div className="flex min-h-0 flex-1 flex-col justify-end pt-1.5 [container:draft-hero/size] sm:pt-2">
         <div className="chat-composer-lane scrollbar-gutter-both flex min-h-0 w-full flex-1 items-center overflow-y-auto py-4 [@container_draft-hero_(max-height:440px)]:hidden">
           <div className="mx-auto flex w-full max-w-110 flex-col">
             <h1 className="sr-only">
-              <T>Add a project to start</T>
+              <T>What should we work on?</T>
             </h1>
-            <div role="list" aria-label={gt("Projects")} className="flex flex-col gap-0.5">
-              <DraftProjectGroupLabel>{gt("No projects yet")}</DraftProjectGroupLabel>
+            <div role="list" aria-label={gt`Projects`} className="flex flex-col gap-0.5">
+              <DraftProjectGroupLabel>{gt`No projects yet`}</DraftProjectGroupLabel>
               <DraftProjectRow
                 icon={<FolderPlusIcon className="size-4 shrink-0 text-foreground" />}
-                label={gt("Add project…")}
-                detail={gt("Open a folder or clone a repository")}
+                label={gt`Add project…`}
+                detail={gt`Open a folder or clone a repository`}
                 onSelect={openAddProject}
               />
               <DraftProjectRow
                 icon={<DownloadIcon className="size-4 shrink-0 text-foreground" />}
-                label={gt("Import conversations…")}
-                detail={gt("Continue from {claude}, {codex} or {pi}", {
-                  claude: "Claude Code",
-                  codex: "Codex",
-                  pi: "Pi",
-                })}
+                label={gt`Import conversations…`}
+                detail={gt`Continue from ${{ claude: "Claude Code" }}, ${{ codex: "Codex" }} or ${{ pi: "Pi" }}`}
                 onSelect={() => void navigate({ to: "/welcome" })}
               />
               {scratchTargetEnvironmentId === null && scratchOffReason === null ? null : (
@@ -77,8 +73,8 @@ export function NoProjectsHero() {
                     icon={
                       <MessageSquareDashedIcon className="size-4 shrink-0 text-muted-foreground" />
                     }
-                    label={gt("No project")}
-                    detail={scratchOffReason ?? gt("Its own folder, no git")}
+                    label={gt`No project`}
+                    detail={scratchOffReason ?? gt`Its own folder, no git`}
                     disabled={scratchTargetEnvironmentId === null}
                     shortcut={
                       scratchTargetEnvironmentId === null
@@ -135,9 +131,10 @@ function NewThreadPane({
   readonly children?: ReactNode;
 }) {
   const gt = useGT();
+  const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   return (
     <SidebarInset
-      {...workspaceAreaProps("home", 1, gt("Home"))}
+      {...contentArea}
       role="main"
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
@@ -157,7 +154,7 @@ function NewThreadPane({
               {/* A draft's "+" and details toggle, with nothing to act on yet. */}
               <Tooltip>
                 <TooltipTrigger render={<span data-pane-notch-add="" className="flex shrink-0" />}>
-                  <Button variant="bare" size="icon-xs" disabled aria-label={gt("New tab")}>
+                  <Button variant="bare" size="icon-xs" disabled aria-label={gt`New tab`}>
                     <PlusIcon />
                   </Button>
                 </TooltipTrigger>
@@ -171,7 +168,7 @@ function NewThreadPane({
               threadPanelPresentation="inline"
               threadPanelShortcutLabel={null}
               onToggleThreadPanel={() => {}}
-              disabledReason={gt("No thread yet")}
+              disabledReason={gt`No thread yet`}
             />
           </ChatPaneHeaderControls>
         </WorkspacePageHeader>

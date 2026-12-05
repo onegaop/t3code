@@ -1103,7 +1103,7 @@ describe("WorkflowRunsView", () => {
 
   it("says how long a finished run and its steps took in the UI language", async () => {
     // GTProvider leaves its locale in a cookie; this sets it back to English.
-    initializeI18n(() => {});
+    initializeI18n();
     setup(
       {
         runs: [run({ runId: "fix", title: "Fix", status: "completed", endedAt: at(2) })],
@@ -1120,6 +1120,6 @@ describe("WorkflowRunsView", () => {
 
     await expect.element(screen.getByText("所要時間 2分0秒")).toBeVisible();
     await expect.element(screen.getByText("2分0秒", { exact: true })).toBeVisible();
-    initializeI18n(() => {});
+    initializeI18n();
   });
 });

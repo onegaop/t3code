@@ -23,6 +23,7 @@ export type ComposerBannerGroup = "environment" | "attention";
 export interface ComposerBannerStackItem {
   readonly id: string;
   readonly variant: ComposerBannerVariant;
+  readonly announcementRole?: "status";
   readonly group?: ComposerBannerGroup;
   readonly icon: ReactNode;
   readonly title: ReactNode;
@@ -194,7 +195,7 @@ export function NoticeText({
             <InfoIcon />
           </PopoverTrigger>
           <PopoverPopup
-            aria-label={gt("Notice details")}
+            aria-label={gt`Notice details`}
             tooltipStyle
             side="top"
             className="max-w-[min(30rem,calc(100vw-2rem))] whitespace-normal wrap-anywhere [--inline-button-text-align:start] [--inline-button-white-space:normal] [&_[data-slot=inline-button]]:max-w-full"
@@ -219,7 +220,10 @@ function NoticeCard({
   const gt = useGT();
   return (
     <ComposerBanner.Root
-      role={item.variant === "error" || item.variant === "warning" ? "alert" : undefined}
+      role={
+        item.announcementRole ??
+        (item.variant === "error" || item.variant === "warning" ? "alert" : undefined)
+      }
       variant={item.variant}
       detached={detached}
       data-chat-composer-collapsed-controls="true"
@@ -230,8 +234,8 @@ function NoticeCard({
           <NoticeText
             detailsLabel={
               typeof item.title === "string"
-                ? gt("Show full title: {title}", { title: item.title })
-                : gt("Show title details")
+                ? gt`Show full title: ${{ title: item.title }}`
+                : gt`Show title details`
             }
             className={composerBannerTitleClassName}
           >
@@ -241,8 +245,8 @@ function NoticeCard({
             <NoticeText
               detailsLabel={
                 typeof item.title === "string"
-                  ? gt("Show details: {title}", { title: item.title })
-                  : gt("Show notice details")
+                  ? gt`Show details: ${{ title: item.title }}`
+                  : gt`Show notice details`
               }
               details={item.descriptionDetails}
               className={cn(composerBannerDetailClassName, "@max-[400px]:sr-only")}
@@ -257,7 +261,7 @@ function NoticeCard({
             {item.actions}
             {item.onDismiss ? (
               <ComposerBanner.Dismiss
-                aria-label={item.dismissLabel ?? gt("Dismiss warning")}
+                aria-label={item.dismissLabel ?? gt`Dismiss warning`}
                 onClick={item.onDismiss}
               />
             ) : null}

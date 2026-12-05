@@ -15,6 +15,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   triggerIcon,
   triggerLabel,
   iconOnly = false,
+  outlined = false,
   value,
   options,
   onChange,
@@ -23,6 +24,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   triggerIcon?: ReactNode;
   triggerLabel?: string;
   iconOnly?: boolean;
+  outlined?: boolean;
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
   onChange: (value: Value) => void;
@@ -34,10 +36,12 @@ export function PullRequestCompactFilterMenu<Value extends string>({
     <Menu>
       <MenuTrigger
         aria-label={
-          triggerLabel || iconOnly ? gt("{label}: {value}", { label, value: current.label }) : label
+          triggerLabel || iconOnly ? gt`${{ label }}: ${{ value: current.label }}` : label
         }
-        title={iconOnly ? gt("{label}: {value}", { label, value: current.label }) : undefined}
-        render={<Button variant="secondary" size={iconOnly ? "icon" : "default"} />}
+        title={iconOnly ? gt`${{ label }}: ${{ value: current.label }}` : undefined}
+        render={
+          <Button variant={outlined ? "ghost" : "secondary"} size={iconOnly ? "icon" : "default"} />
+        }
         className="min-w-0"
       >
         {iconOnly ? (

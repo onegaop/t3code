@@ -193,7 +193,7 @@ describe("ThemeImportDialog", () => {
       await setLanguage("en");
       __resetClientSettingsPersistenceForTests();
       // Restore the GT fallback locale for tests that render without an I18nProvider.
-      initializeI18n(() => {});
+      initializeI18n();
     }
   });
 
@@ -461,7 +461,7 @@ it("names an oversized file in a batch import in the UI language", async () => {
     [Symbol.dispose]() {
       setActiveLocale("en");
       // GTProvider leaves its locale in a cookie; this sets it back to English.
-      initializeI18n(() => {});
+      initializeI18n();
     },
   };
   await using _screen = await render(
@@ -495,7 +495,7 @@ it("names a duplicated theme in the UI language", async () => {
     [Symbol.dispose]() {
       useThemeEditorStore.getState().closeThemeEditor();
       // GTProvider leaves its locale in a cookie; this sets it back to English.
-      initializeI18n(() => {});
+      initializeI18n();
     },
   };
   await using _screen = await render(

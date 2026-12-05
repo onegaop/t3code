@@ -25,9 +25,11 @@ export const ChatCanvasContext = createContext<{
 
 export const useChatCanvas = () => useContext(ChatCanvasContext);
 
-/** Separate from the layout so canvas resizes do not re-render the timeline. */
-export const ChatCanvasTimelineContext = createContext<
-  ((element: HTMLElement | null) => void) | null
->(null);
+export const ChatCanvasTimelineContext = createContext<{
+  previewEndInset: number | null;
+  registerTimeline: (element: HTMLElement | null) => void;
+} | null>(null);
 
-export const useRegisterChatCanvasTimeline = () => useContext(ChatCanvasTimelineContext);
+/** Registers the scroller while keeping the context separate from the canvas model. */
+export const useRegisterChatCanvasTimeline = () =>
+  useContext(ChatCanvasTimelineContext)?.registerTimeline ?? null;

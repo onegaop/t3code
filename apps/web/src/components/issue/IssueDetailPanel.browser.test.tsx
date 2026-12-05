@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
-
 const url = "https://github.com/owner/repo/issues/7";
+
 const detail = vi.hoisted(() => ({
   tracker: "github",
   host: "github.com",
@@ -59,6 +59,9 @@ const state = vi.hoisted(() => ({
   comment: vi.fn(async (_value: unknown): Promise<AsyncResult.AsyncResult<void, string>> =>
     AsyncResult.success(undefined),
   ),
+  update: vi.fn(async (_value: unknown): Promise<AsyncResult.AsyncResult<void, string>> =>
+    AsyncResult.success(undefined),
+  ),
 }));
 
 vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => state.openLink }));
@@ -69,10 +72,15 @@ vi.mock(import("~/state/use-atom-command"), async (original) => {
     useAtomCommand: ((command, options) =>
       command.label === issueEnvironment.comment.label
         ? state.comment
-        : actual.useAtomCommand(command, options)) as typeof actual.useAtomCommand,
+        : command.label === issueEnvironment.update.label
+          ? state.update
+          : actual.useAtomCommand(command, options)) as typeof actual.useAtomCommand,
   };
 });
-vi.mock(import("./IssueThreadLinks"), () => ({ IssueThreadLinks: (() => null) as never }));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => true,
+}));
 vi.mock(import("~/state/issues"), async (original) => {
   const { Atom } = await import("effect/reactivity");
   const actual = await original();
@@ -127,7 +135,6 @@ vi.mock(import("~/state/issues"), async (original) => {
     },
   };
 });
-
 import { Sheet, SheetPopup } from "~/components/ui/sheet";
 import { IssueDetailPanel } from "./IssueDetailPanel";
 
@@ -144,6 +151,54 @@ function setComments(comments: IssueDetail["comments"]) {
 }
 
 describe("IssueDetailPanel", () => {
+  it("returns focus to Edit title after submitting the title", async () => {
+    setComments([]);
+    state.update.mockClear();
+    await using _screen = await render(
+      <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />,
+    );
+    const editTitleButton = page.getByRole("button", { name: "Edit title" });
+    const input = page.getByRole("textbox", { name: "Issue title" });
+    for (const title of [null, "", "Renamed issue"]) {
+      await act(() => (editTitleButton.element() as HTMLElement).click());
+      await expect.element(input).toHaveFocus();
+      if (title !== null) {
+        await userEvent.clear(input);
+        if (title) await userEvent.type(input, title);
+      }
+      await userEvent.keyboard("{Enter}");
+      await expect.element(input).not.toBeInTheDocument();
+      await expect.element(editTitleButton).toHaveFocus();
+    }
+    expect(state.update).toHaveBeenCalledOnce();
+    expect(state.update).toHaveBeenCalledWith(
+      expect.objectContaining({ input: expect.objectContaining({ title: "Renamed issue" }) }),
+    );
+  });
+
+  it("leaves focus alone when it moved elsewhere while the title saved", async () => {
+    setComments([]);
+    const saved = Promise.withResolvers<AsyncResult.AsyncResult<void, string>>();
+    state.update.mockClear().mockImplementationOnce(() => saved.promise);
+    await using _screen = await render(
+      <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />,
+    );
+    const input = page.getByRole("textbox", { name: "Issue title" });
+    const editDescriptionButton = page.getByRole("button", { name: "Edit description" });
+    await act(() =>
+      (page.getByRole("button", { name: "Edit title" }).element() as HTMLElement).click(),
+    );
+    await userEvent.clear(input);
+    await userEvent.type(input, "Renamed issue");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(state.update).toHaveBeenCalledOnce());
+    await act(() => (editDescriptionButton.element() as HTMLElement).focus());
+
+    await act(async () => saved.resolve(AsyncResult.success(undefined)));
+    await expect.element(input).not.toBeInTheDocument();
+    await expect.element(editDescriptionButton).toHaveFocus();
+  });
+
   it("opens the issue number through the link-target setting, not a popup", async () => {
     setComments([]);
     const threadRef = { environmentId: "env-1", threadId: "thread-1" } as never;

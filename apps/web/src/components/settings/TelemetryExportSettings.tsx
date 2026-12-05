@@ -20,21 +20,21 @@ const SIGNALS = [
     key: "otlpTracesUrl",
     sourceKey: "otlpTracesSource",
     variableKey: "otlpTracesVariable",
-    label: msg("Traces endpoint"),
+    label: msg`Traces endpoint`,
     signal: "traces",
   },
   {
     key: "otlpMetricsUrl",
     sourceKey: "otlpMetricsSource",
     variableKey: "otlpMetricsVariable",
-    label: msg("Metrics endpoint"),
+    label: msg`Metrics endpoint`,
     signal: "metrics",
   },
   {
     key: "otlpLogsUrl",
     sourceKey: "otlpLogsSource",
     variableKey: "otlpLogsVariable",
-    label: msg("Logs endpoint"),
+    label: msg`Logs endpoint`,
     signal: "logs",
   },
 ] as const;
@@ -43,8 +43,8 @@ type SignalDescriptor = (typeof SIGNALS)[number];
 type SignalKey = SignalDescriptor["key"];
 
 const OVERRIDE_LABELS = {
-  environment: msg("Set by environment"),
-  bootstrap: msg("Set by desktop"),
+  environment: msg`Set by environment`,
+  bootstrap: msg`Set by desktop`,
 } as const;
 
 function runningOverride(
@@ -69,29 +69,29 @@ function endpointStatus(
 ) {
   if (url === "") {
     return {
-      label: resolve(msg("Off", { $context: "export disabled" })),
+      label: resolve(msg({ context: "export disabled" })`Off`),
       tone: "neutral",
     } as const;
   }
-  if (check?.url !== url) return { label: resolve(msg("Not checked")), tone: "neutral" } as const;
+  if (check?.url !== url) return { label: resolve(msg`Not checked`), tone: "neutral" } as const;
   const { result } = check;
-  if (result === null) return { label: resolve(msg("Checking…")), tone: "warning" } as const;
+  if (result === null) return { label: resolve(msg`Checking…`), tone: "warning" } as const;
   switch (result._tag) {
     case "Accepted":
       return {
-        label: resolve(msg("Connected")),
-        detail: resolve(msg("{ms} ms", { ms: Math.round(result.latencyMs) })),
+        label: resolve(msg`Connected`),
+        detail: resolve(msg`${{ ms: Math.round(result.latencyMs) }} ms`),
         tone: "success",
       } as const;
     case "Rejected":
       return {
-        label: resolve(msg("Rejected")),
-        detail: resolve(msg("HTTP {status}", { status: result.status })),
+        label: resolve(msg`Rejected`),
+        detail: resolve(msg`HTTP ${{ status: result.status }}`),
         tone: "danger",
       } as const;
     case "Unreachable":
       return {
-        label: result.timedOut ? resolve(msg("Timed out")) : resolve(msg("Unreachable")),
+        label: result.timedOut ? resolve(msg`Timed out`) : resolve(msg`Unreachable`),
         tone: "danger",
       } as const;
   }
@@ -102,9 +102,9 @@ export function TelemetryExportSettings() {
   const { environment, scope } = useSettingsScope();
   if (scope.kind !== "environment" || !environment) {
     return (
-      <SettingsSection title={gt("OpenTelemetry export")} id="telemetry-export">
+      <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
         <SettingsScopeNotice target="environment">
-          {gt("Choose one environment to configure its telemetry exports.")}
+          {gt`Choose one environment to configure its telemetry exports.`}
         </SettingsScopeNotice>
       </SettingsSection>
     );
@@ -174,7 +174,7 @@ function TelemetryExportForm() {
   }, [canCheck]);
 
   return (
-    <SettingsSection title={gt("OpenTelemetry export")} id="telemetry-export">
+    <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
       <form
         className="grid gap-4 px-4 py-4 sm:px-5"
         onSubmit={async (event) => {
@@ -195,7 +195,7 @@ function TelemetryExportForm() {
           setSaving(false);
           if (result._tag === "Success") {
             setDraft({});
-            setMessage(gt("Saved. Restart the server to apply."));
+            setMessage(gt`Saved. Restart the server to apply.`);
           }
         }}
       >
@@ -208,12 +208,8 @@ function TelemetryExportForm() {
         {!canEdit && (
           <p className="text-meta text-muted-foreground">
             {environment
-              ? gt("This connection lacks permission to change settings on {environment}.", {
-                  environment: environment.label,
-                })
-              : gt(
-                  "This connection lacks permission to change settings on the selected environment.",
-                )}
+              ? gt`This connection lacks permission to change settings on ${{ environment: environment.label }}.`
+              : gt`This connection lacks permission to change settings on the selected environment.`}
           </p>
         )}
         {SIGNALS.map((descriptor) => {
@@ -246,7 +242,7 @@ function TelemetryExportForm() {
                   size="settings"
                   type="url"
                   pattern="[Hh][Tt][Tt][Pp][Ss]?://.*"
-                  title={gt("Enter an HTTP or HTTPS endpoint, or leave empty to disable export.")}
+                  title={gt`Enter an HTTP or HTTPS endpoint, or leave empty to disable export.`}
                   placeholder={`http://localhost:4318/v1/${signal}`}
                   value={values[key]}
                   disabled={saving || !canEdit}
@@ -294,9 +290,9 @@ function TelemetryExportForm() {
                       </T>
                     )
                   ) : running?.[key] ? (
-                    gt("Running: {url}", { url: running[key] })
+                    gt`Running: ${{ url: running[key] }}`
                   ) : (
-                    gt("Running: Disabled")
+                    gt`Running: Disabled`
                   )}
                 </p>
               )}
@@ -327,7 +323,7 @@ function TelemetryExportForm() {
               <T>Discard</T>
             </Button>
             <Button type="submit" size="xs" disabled={!changed || saving || !canEdit}>
-              {saving ? gt("Saving…") : gt("Save")}
+              {saving ? gt`Saving…` : gt`Save`}
             </Button>
           </div>
         </div>

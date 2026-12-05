@@ -151,10 +151,7 @@ export function useVoiceTranscriptionDestination() {
     label: device
       ? APPLE_SPEECH_LABEL
       : provider && environment
-        ? gt("{provider} via {environment}", {
-            provider: CLOUD_SPEECH_LABELS[provider],
-            environment: environment.label,
-          })
+        ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environment.label }}`
         : (environment?.label ?? null),
     prepared: supported && canDictate ? connection : null,
   };
@@ -182,29 +179,23 @@ export function useSpeechUnavailableReason(speech: {
   if (!canCapture || speech.available) return null;
   const where = destination.label;
   if (destination.prepared) {
-    return speech.status?.supported === false ? speech.status.reason : gt("Checking voice input.");
+    return speech.status?.supported === false ? speech.status.reason : gt`Checking voice input.`;
   }
-  if (!hydrated) return gt("Loading voice settings.");
-  if (!grant) return gt("Voice input is off. Turn it on in Settings > Voice.");
+  if (!hydrated) return gt`Loading voice settings.`;
+  if (!grant) return gt`Voice input is off. Turn it on in Settings > Voice.`;
   if (!connection || !environment?.serverConfig) {
     return where
-      ? gt("{destination} is not connected. Check Settings > Voice.", { destination: where })
-      : gt("The voice destination is not connected. Check Settings > Voice.");
+      ? gt`${{ destination: where }} is not connected. Check Settings > Voice.`
+      : gt`The voice destination is not connected. Check Settings > Voice.`;
   }
   if (environment.serverConfig.environment.capabilities.voiceTranscription !== true) {
     return where
-      ? gt("{destination} can't transcribe voice. Pick another destination in Settings > Voice.", {
-          destination: where,
-        })
-      : gt(
-          "The voice destination can't transcribe voice. Pick another destination in Settings > Voice.",
-        );
+      ? gt`${{ destination: where }} can't transcribe voice. Pick another destination in Settings > Voice.`
+      : gt`The voice destination can't transcribe voice. Pick another destination in Settings > Voice.`;
   }
   return where
-    ? gt("Voice input is not ready on {destination}. Check Settings > Voice.", {
-        destination: where,
-      })
-    : gt("Voice input is not ready on the voice destination. Check Settings > Voice.");
+    ? gt`Voice input is not ready on ${{ destination: where }}. Check Settings > Voice.`
+    : gt`Voice input is not ready on the voice destination. Check Settings > Voice.`;
 }
 
 export function useEnvironmentSpeechInput(input: HookInput) {
@@ -424,11 +415,9 @@ export function useEnvironmentSpeechInput(input: HookInput) {
           ? null
           : catalog
             ? m(
-                msg(
-                  "No model matches your language. Choose a model or change the language in Voice settings.",
-                ),
+                msg`No model matches your language. Choose a model or change the language in Voice settings.`,
               )
-            : m(msg("Could not load transcription models. Check the connection and try again.")),
+            : m(msg`Could not load transcription models. Check the connection and try again.`),
       }));
     },
   );
@@ -465,7 +454,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         session.cancel();
         toastManager.add({
           type: "error",
-          title: m(msg("Voice input is not available")),
+          title: m(msg`Voice input is not available`),
           description: latestStatus.reason,
         });
       } else if (latestStatus.state === "missing-model") {
@@ -480,7 +469,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         if (stillCurrent()) {
           toastManager.add({
             type: "error",
-            title: m(msg("Could not start voice input")),
+            title: m(msg`Could not start voice input`),
             description: error instanceof Error ? error.message : String(error),
           });
         }
@@ -515,7 +504,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
             ...current,
             downloading: false,
             error: m(
-              msg("The model downloaded, but this environment could not select it. Try again."),
+              msg`The model downloaded, but this environment could not select it. Try again.`,
             ),
           }));
           return;
@@ -534,7 +523,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         ...current,
         downloading: false,
         step: ready ? 1 : current.step,
-        error: ready ? null : m(msg("The model is not ready. Try downloading it again.")),
+        error: ready ? null : m(msg`The model is not ready. Try downloading it again.`),
       }));
     } catch {
       if (request !== startRequestRef.current) return;
@@ -542,7 +531,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         ...current,
         downloading: false,
         error: m(
-          msg("Could not download the model. Check this environment's connection and try again."),
+          msg`Could not download the model. Check this environment's connection and try again.`,
         ),
       }));
     }

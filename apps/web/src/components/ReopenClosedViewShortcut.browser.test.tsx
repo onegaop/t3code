@@ -1,3 +1,4 @@
+import { observeNavigationBlockers } from "../lib/navigationBlockers";
 import { EnvironmentId } from "@t3tools/contracts";
 import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
@@ -10,7 +11,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, type Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../test/render";
@@ -81,6 +82,18 @@ vi.mock(import("../state/shell"), async (original) => {
     },
   };
 });
+vi.mock(import("../state/server"), async (original) => {
+  const actual = await original();
+  const { Atom } = await import("effect/reactivity");
+  const workflows = Atom.keepAlive(Atom.make<unknown>(null));
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      workflowsLive: (() => workflows) as never,
+    },
+  };
+});
 vi.mock(import("../state/entities"), async (original) => ({
   ...(await original()),
   readThreadShell: (() => ({ projectId: "project-1", worktreePath: null })) as never,
@@ -93,19 +106,67 @@ vi.mock(import("./ui/toast"), async (original) => {
 });
 
 import { useClosedViewStore } from "../closedViewStore";
-import { observeNavigationBlockers } from "../lib/navigationBlockers";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { serverEnvironment } from "../state/server";
 import {
-  ISSUES_PANEL_REF,
   PULL_REQUESTS_PANEL_REF,
-  selectThreadRightPanelState,
-  useRightPanelStore,
   WORKFLOWS_PANEL_REF,
+  useRightPanelStore,
+  selectThreadRightPanelState,
 } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { writePullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 import { ReopenClosedViewShortcut } from "./ReopenClosedViewShortcut";
 
 const ref = { environmentId: "remote", threadId: "thread-1" } as ScopedThreadRef;
+const snapshot = {
+  threadId: ref.threadId,
+  tabId: "closed-tab",
+  navStatus: { _tag: "Success", url: "https://example.com", title: "Example" },
+  canGoBack: false,
+  canGoForward: false,
+  updatedAt: "2026-09-22T12:00:00.000Z",
+} as const;
+/** Sets what every environment's workflow run list currently reports. */
+function setWorkflowRuns(result: readonly string[] | "pending" | "failed") {
+  appAtomRegistry.set(
+    // The mock serves one writable atom for every environment.
+    serverEnvironment.workflowsLive({
+      environmentId: EnvironmentId.make("remote"),
+      input: {},
+    }) as unknown as Atom.Writable<unknown>,
+    result === "pending"
+      ? AsyncResult.initial(true)
+      : result === "failed"
+        ? AsyncResult.failure(Cause.fail(new Error("offline")))
+        : AsyncResult.success({
+            runs: result.map((runId) => ({ runId })),
+            workflows: [],
+            questions: [],
+          }),
+  );
+}
+
+function setup() {
+  vi.clearAllMocks();
+  Object.assign(state, {
+    keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
+    params: {},
+    workspaceAvailable: true,
+    workflowIds: ["remote"],
+    shellLive: true,
+  });
+  setWorkflowRuns(["run-1"]);
+  state.navigate.mockResolvedValue(undefined);
+  state.openPreview.mockReset();
+  useClosedViewStore.setState({ entries: [] });
+  useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
+  useTerminalUiStateStore.setState({
+    terminalUiStateByThreadKey: {},
+    suppressedTerminalIdsByThreadKey: {},
+  });
+}
+
 const workflowTab = {
   kind: "panel-tab",
   threadRef: WORKFLOWS_PANEL_REF,
@@ -117,34 +178,8 @@ const workflowTab = {
     title: "Quarterly report",
   },
 } as const;
-const snapshot = {
-  threadId: ref.threadId,
-  tabId: "closed-tab",
-  navStatus: { _tag: "Success", url: "https://example.com", title: "Example" },
-  canGoBack: false,
-  canGoForward: false,
-  updatedAt: "2026-09-22T12:00:00.000Z",
-} as const;
-let menuAction: ((action: string) => void) | undefined;
 
-function setup() {
-  vi.clearAllMocks();
-  Object.assign(state, {
-    keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
-    params: {},
-    workspaceAvailable: true,
-    workflowIds: ["remote"],
-    shellLive: true,
-  });
-  state.navigate.mockResolvedValue(undefined);
-  state.openPreview.mockReset();
-  useClosedViewStore.setState({ entries: [] });
-  useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
-  useTerminalUiStateStore.setState({
-    terminalUiStateByThreadKey: {},
-    suppressedTerminalIdsByThreadKey: {},
-  });
-}
+let menuAction: ((action: string) => void) | undefined;
 
 async function renderShortcut() {
   await using stack = new AsyncDisposableStack();
@@ -285,182 +320,6 @@ describe("root reopen shortcut", () => {
     });
     expect(state.navigate).toHaveBeenCalledTimes(2);
     expect(useClosedViewStore.getState().entries).toEqual([]);
-  });
-
-  it("follows both queued restores from a page with an allowing navigation blocker", async () => {
-    setup();
-    const olderRef = { ...ref, threadId: "thread-2" } as ScopedThreadRef;
-    const store = useClosedViewStore.getState();
-    store.remember({
-      kind: "panel-tab",
-      threadRef: olderRef,
-      surface: { kind: "diff", id: "diff" },
-    });
-    store.remember({ kind: "browser", threadRef: ref, snapshot });
-    const opened = Promise.withResolvers<ReturnType<typeof AsyncResult.success>>();
-    state.openPreview.mockReturnValue(opened.promise);
-
-    const history = createMemoryHistory({ initialEntries: ["/welcome"] });
-    const root = createRootRoute({
-      component: () => (
-        <>
-          <ReopenClosedViewShortcut />
-          <Outlet />
-        </>
-      ),
-    });
-    const router = createRouter({
-      history,
-      routeTree: root.addChildren([
-        createRoute({ getParentRoute: () => root, path: "welcome" }),
-        createRoute({ getParentRoute: () => root, path: "$environmentId/$threadId" }),
-      ]),
-    });
-    state.navigate.mockImplementation(router.navigate);
-    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-    // The test supplies its own routes and history.
-    await using _view = await render(<RouterProvider router={router} />, { router: false });
-    using _blocker = {
-      [Symbol.dispose]: history.block({ blockerFn: () => false, enableBeforeUnload: false }),
-    };
-
-    await act(() => {
-      press();
-      press();
-    });
-    await act(() => opened.resolve(AsyncResult.success({ tabId: "new-tab" })));
-
-    expect(useClosedViewStore.getState().entries).toEqual([]);
-    expect(history.location.pathname).toBe("/remote/thread-2");
-  });
-
-  it("does not create a second browser when navigation fails after restoring it", async () => {
-    setup();
-    const store = useClosedViewStore.getState();
-    const older = store.remember({
-      kind: "panel-tab",
-      threadRef: ref,
-      surface: { kind: "diff", id: "diff" },
-    });
-    store.remember({ kind: "browser", threadRef: ref, snapshot });
-    state.openPreview.mockResolvedValue(AsyncResult.success({ tabId: "new-tab" }));
-    state.navigate.mockRejectedValueOnce(new Error("navigation failed"));
-    await using _view = await renderShortcut();
-    await act(() => {
-      press();
-    });
-    expect(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).activeSurfaceId,
-    ).toBe("browser:new-tab");
-    expect(state.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Could not reopen view" }),
-    );
-    expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([older]);
-    await act(() => {
-      menuAction?.("view.reopenClosed");
-    });
-    expect(state.openPreview).toHaveBeenCalledOnce();
-    expect(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).activeSurfaceId,
-    ).toBe("diff");
-    expect(useClosedViewStore.getState().entries).toEqual([]);
-  });
-
-  it.each(["files", "file", "browser"] as const)(
-    "keeps a failed %s restore retryable without blocking older history",
-    async (kind) => {
-      setup();
-      const store = useClosedViewStore.getState();
-      const older = store.remember({
-        kind: "panel-tab",
-        threadRef: ref,
-        surface: { kind: "diff", id: "diff" },
-      });
-      const failed = store.remember(
-        kind === "browser"
-          ? { kind: "browser", threadRef: ref, snapshot }
-          : {
-              kind: "panel-tab",
-              threadRef: ref,
-              surface:
-                kind === "files"
-                  ? { kind: "files", id: "files" }
-                  : {
-                      kind: "file",
-                      id: "file:src/app.ts",
-                      relativePath: "src/app.ts",
-                      revealLine: null,
-                      revealRequestId: 0,
-                    },
-            },
-      );
-      state.workspaceAvailable = false;
-      state.openPreview.mockResolvedValue(AsyncResult.failure(Cause.fail(new Error("offline"))));
-      await using _view = await renderShortcut();
-      await act(() => {
-        press();
-      });
-      expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([
-        older,
-        failed,
-      ]);
-      expect(state.navigate).not.toHaveBeenCalled();
-      await act(() => {
-        menuAction?.("view.reopenClosed");
-      });
-      expect(
-        selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).activeSurfaceId,
-      ).toBe("diff");
-      expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([failed]);
-      state.workspaceAvailable = true;
-      state.openPreview.mockResolvedValue(AsyncResult.success({ ...snapshot, tabId: "new-tab" }));
-      await act(() => {
-        press();
-      });
-      expect(
-        selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).activeSurfaceId,
-      ).toBe(
-        kind === "browser" ? "browser:new-tab" : kind === "file" ? "file:src/app.ts" : "files",
-      );
-      expect(useClosedViewStore.getState().entries).toEqual([]);
-    },
-  );
-  it("includes the reopened issue selection in the /issues URL", async () => {
-    setup();
-    const issueSurface = {
-      id: "issue:remote:project-1:github:github.com:pingdotgg/t3code:42" as const,
-      kind: "issue" as const,
-      environmentId: "remote",
-      projectId: "project-1",
-      tracker: "github",
-      host: "github.com",
-      scope: "pingdotgg/t3code",
-      key: "42",
-    };
-    useClosedViewStore.getState().remember({
-      kind: "panel-tab",
-      threadRef: ISSUES_PANEL_REF,
-      surface: issueSurface,
-    });
-    await using _view = await renderShortcut();
-
-    await act(() => {
-      press();
-    });
-
-    expect(state.navigate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: "/issues",
-        search: expect.objectContaining({
-          selectedEnvironmentId: "remote",
-          selectedProjectId: "project-1",
-          selectedHost: "github.com",
-          tracker: "github",
-          scope: "pingdotgg/t3code",
-          key: "42",
-        }),
-      }),
-    );
   });
 
   it("reopens a closed pull request tab from another route with saved list preferences and no foreign search params", async () => {

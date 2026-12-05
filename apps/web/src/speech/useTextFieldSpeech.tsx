@@ -104,6 +104,7 @@ export function TextFieldSpeechControls({
       {showsMic ? (
         <ComposerSpeechButton
           state={speech.state}
+          recordingStartedAt={speech.recordingStartedAt}
           size="compact"
           shortcutLabel={speech.shortcutLabel}
           disabled={disabled}

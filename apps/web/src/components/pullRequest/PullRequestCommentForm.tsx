@@ -1,8 +1,8 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { useAtomCommand } from "~/state/use-atom-command";
 import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
-import { useEffect, useState, type RefObject } from "react";
+import { msg, select, T, useGT } from "gt-react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { m } from "~/i18n/messages";
 
@@ -13,7 +13,7 @@ import { toastManager } from "../ui/toast";
 import { useWorkItemCommentForm, WorkItemCommentForm } from "../workItem/WorkItemCommentForm";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
-import { pullRequestReviewKey } from "./pullRequestReviewStore";
+import { pullRequestReviewKey, usePullRequestReviewStore } from "./pullRequestReviewStore";
 import { useInlineActionConfirm } from "./useInlineActionConfirm";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
@@ -52,10 +52,14 @@ export function PullRequestCommentForm({
   onQuoted: () => void;
 }) {
   const gt = useGT();
+  const reviewKey = pullRequestReviewKey(reference);
+  const body = usePullRequestReviewStore((store) => store.commentBodies[reviewKey] ?? "");
+  const setCommentBody = usePullRequestReviewStore((store) => store.setCommentBody);
+  const clearCommentBody = usePullRequestReviewStore((store) => store.clearCommentBody);
   const postComment = useAtomCommand(pullRequestEnvironment.comment, {
     reportFailure: false,
   });
-  const inlineConfirm = useInlineActionConfirm(pullRequestReviewKey(reference));
+  const inlineConfirm = useInlineActionConfirm(reviewKey);
   const followUpAction =
     detail.state === "open" &&
     detail.capabilities.actions.includes("close") &&
@@ -67,17 +71,25 @@ export function PullRequestCommentForm({
         ? ("reopen" as const)
         : null;
 
-  const submit = async (action: "comment" | "close" | "reopen", text: string) => {
+  const submit = async (
+    action: "comment" | "close" | "reopen",
+    text: string,
+    draftText: string,
+  ) => {
     if (action !== "comment") {
       const result = await onCommentAction(text, action);
-      if (result.commentPosted) onClose();
+      if (result.commentPosted) {
+        clearCommentBody(reviewKey, draftText);
+        onClose();
+      }
       return result.commentPosted;
     }
     const result = await postComment({ environmentId, input: { ...reference, body: text } });
     if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: m(msg("Could not post the comment")) });
+      toastManager.add({ type: "error", title: m(msg`Could not post the comment`) });
       return false;
     }
+    clearCommentBody(reviewKey, draftText);
     onClose();
     onCommented();
     return true;
@@ -90,48 +102,62 @@ export function PullRequestCommentForm({
     active,
     textareaRef,
     locked: actionPending,
+    controlledDraft: { body, setBody: (next) => setCommentBody(reviewKey, next) },
     onSubmit: submit,
   });
 
   const [answeredQuoteRequest, setAnsweredQuoteRequest] = useState(quoteRequest);
   const [pendingQuotes, setPendingQuotes] = useState<ReadonlyArray<string>>([]);
-  const [caretAfterQuote, setCaretAfterQuote] = useState(false);
-  let quotes = pendingQuotes;
+  const [readyQuotes, setReadyQuotes] = useState<ReadonlyArray<string>>([]);
+  const appliedQuote = useRef<{
+    batch: ReadonlyArray<string>;
+    body: string;
+    caretMoved: boolean;
+  } | null>(null);
   if (quoteRequest !== answeredQuoteRequest) {
     setAnsweredQuoteRequest(quoteRequest);
-    if (quoteRequest) quotes = [...quotes, quoteRequest.text];
-  }
-  // A successful post clears the draft, so quotes wait until posting settles.
-  if (quotes.length > 0 && !form.locked) {
+    if (quoteRequest) setPendingQuotes((quotes) => [...quotes, quoteRequest.text]);
+  } else if (!form.locked && pendingQuotes.length > 0) {
+    setReadyQuotes(pendingQuotes);
     setPendingQuotes([]);
-    form.setBody([form.body.trimEnd(), ...quotes].filter((part) => part.length > 0).join("\n\n"));
-    setCaretAfterQuote(true);
-  } else if (quotes !== pendingQuotes) {
-    setPendingQuotes(quotes);
   }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveals the composer and moves the DOM caret after a quote lands
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a successful post clears its draft; quotes enter the external store once posting settles
+  useLayoutEffect(() => {
+    if (readyQuotes.length === 0 || appliedQuote.current?.batch === readyQuotes) return;
+    const current = usePullRequestReviewStore.getState().commentBodies[reviewKey] ?? "";
+    const next = [current.trimEnd(), ...readyQuotes].filter((part) => part.length > 0).join("\n\n");
+    appliedQuote.current = { batch: readyQuotes, body: next, caretMoved: false };
+    setCommentBody(reviewKey, next);
+  }, [readyQuotes, reviewKey, setCommentBody]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveals the composer and moves the DOM caret after the new text has rendered
   useEffect(() => {
     const textarea = textareaRef.current;
-    if (!caretAfterQuote || !textarea) return;
-    setCaretAfterQuote(false);
+    const applied = appliedQuote.current;
+    if (
+      !textarea ||
+      !applied ||
+      applied.batch !== readyQuotes ||
+      applied.caretMoved ||
+      body !== applied.body
+    )
+      return;
+    applied.caretMoved = true;
     onQuoted();
     textarea.focus({ preventScroll: true });
     textarea.setSelectionRange(textarea.value.length, textarea.value.length);
     textarea.scrollTop = textarea.scrollHeight;
-  }, [caretAfterQuote, textareaRef, onQuoted]);
+  }, [body, readyQuotes, textareaRef, onQuoted]);
 
   return (
     <WorkItemCommentForm
       form={form}
       textareaRef={textareaRef}
       completionScope={pullRequestCompletionScope(detail, environmentId, reference)}
-      label={gt(
-        "Comment on this {term, select, mr {merge request} cr {change request} other {pull request}}",
-        {
-          term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest),
-        },
-      )}
-      placeholder={gt("Leave a comment")}
+      label={gt`Comment on this ${select(
+        { term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest) },
+        { mr: "merge request", cr: "change request", other: "pull request" },
+      )}`}
+      placeholder={gt`Leave a comment`}
     >
       {followUpAction === null ? null : (
         <Button
@@ -155,16 +181,16 @@ export function PullRequestCommentForm({
               </span>
               <span className="col-start-1 row-start-1">
                 {form.submitting === "close"
-                  ? gt("Closing...")
+                  ? gt`Closing...`
                   : inlineConfirm.isArmed("close")
-                    ? gt("Confirm close?")
-                    : gt("Close with comment")}
+                    ? gt`Confirm close?`
+                    : gt`Close with comment`}
               </span>
             </span>
           ) : form.submitting === "reopen" ? (
-            gt("Reopening...")
+            gt`Reopening...`
           ) : (
-            gt("Reopen with comment")
+            gt`Reopen with comment`
           )}
         </Button>
       )}

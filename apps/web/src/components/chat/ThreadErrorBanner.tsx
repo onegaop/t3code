@@ -17,16 +17,16 @@ import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 export function copyAdminRequest() {
   void writeTextToClipboard(CHATGPT_WORKSPACE_ADMIN_REQUEST, {
     target: "admin request",
-    unavailableMessage: msg("Clipboard API is unavailable while copying admin request."),
-    failureMessage: msg("Failed to copy admin request to the clipboard."),
+    unavailableMessage: msg`Clipboard API is unavailable while copying admin request.`,
+    failureMessage: msg`Failed to copy admin request to the clipboard.`,
   }).then(
     () =>
       toastManager.add({
         type: "success",
-        title: m(msg("Request copied")),
-        description: m(msg("Send it to your workspace admin.")),
+        title: m(msg`Request copied`),
+        description: m(msg`Send it to your workspace admin.`),
       }),
-    () => toastManager.add({ type: "error", title: m(msg("Could not copy the request")) }),
+    () => toastManager.add({ type: "error", title: m(msg`Could not copy the request`) }),
   );
 }
 
@@ -111,12 +111,10 @@ export function threadErrorBannerItem(
     id: `thread-error:${bannerKey ?? error}`,
     variant: errorClass === "usage_limit" || chatGptLimit ? "warning" : "error",
     icon: chatGptLimit ? <OpenAI aria-hidden="true" /> : <CircleAlertIcon />,
-    title: chatGptLimit ? resolve(msg("ChatGPT usage limit reached")) : resolve(msg("Run failed")),
+    title: chatGptLimit ? resolve(msg`ChatGPT usage limit reached`) : resolve(msg`Run failed`),
     description: workspaceLimit
       ? resolve(
-          msg(
-            "You've reached your workspace's limit for using your ChatGPT plan in other apps. Copy a request to ask your workspace admin for increased usage limits.",
-          ),
+          msg`You've reached your workspace's limit for using your ChatGPT plan in other apps. Copy a request to ask your workspace admin for increased usage limits.`,
         )
       : chatGptLimit
         ? null
@@ -127,16 +125,16 @@ export function threadErrorBannerItem(
       ) : undefined,
     actions: workspaceLimit ? (
       <Button variant="ghost-muted" size="xs" onClick={copyAdminRequest}>
-        {resolve(msg("Copy request for admin"))}
+        {resolve(msg`Copy request for admin`)}
       </Button>
     ) : chatGptLimit ? (
       <ChatGptUsageButton variant="ghost-muted" size="xs" />
     ) : onRetry ? (
       <Button size="xs" variant="ghost-muted" disabled={retrying} onClick={onRetry}>
-        {retrying ? resolve(msg("Retrying...")) : resolve(msg("Retry"))}
+        {retrying ? resolve(msg`Retrying...`) : resolve(msg`Retry`)}
       </Button>
     ) : undefined,
-    dismissLabel: resolve(msg("Dismiss error")),
+    dismissLabel: resolve(msg`Dismiss error`),
     ...(onDismiss ? { onDismiss } : {}),
   };
 }

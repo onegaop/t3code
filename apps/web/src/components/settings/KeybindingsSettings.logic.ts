@@ -9,11 +9,12 @@ import {
 } from "@t3tools/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
+  duplicateSymbolLetterKey,
   parseKeybindingShortcut,
   parseKeybindingWhenExpression,
   US_SHIFTED_TO_UNSHIFTED_KEYS,
 } from "@t3tools/shared/keybindings";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import {
@@ -22,6 +23,7 @@ import {
   shortcutForContext,
   shortcutKeyFromEvent,
 } from "../../keybindings";
+import { getKeyboardLayoutMap } from "../../keyboardLayout";
 import { isMacPlatform } from "../../lib/utils";
 import { METRIC_OPTIONS, WINDOW_OPTIONS } from "../usage/usageShortcuts";
 
@@ -124,11 +126,11 @@ export function whenNodeRemoveLabel(
   depth: number,
   resolve: MessageResolver = m,
 ): string {
-  if (depth === 0) return resolve(msg("Clear all conditions"));
+  if (depth === 0) return resolve(msg`Clear all conditions`);
   if (node.type === "identifier" || (node.type === "not" && node.node.type === "identifier")) {
-    return resolve(msg("Remove condition"));
+    return resolve(msg`Remove condition`);
   }
-  return resolve(msg("Remove group and its conditions"));
+  return resolve(msg`Remove group and its conditions`);
 }
 
 function wrapWhenExpression(node: KeybindingWhenNode): string {
@@ -147,7 +149,7 @@ export function parseWhenExpressionDraft(
   if (!ast) {
     return {
       ok: false,
-      message: resolve(msg("Use variables with !, &&, ||, and parentheses.")),
+      message: resolve(msg`Use variables with !, &&, ||, and parentheses.`),
     };
   }
 
@@ -155,8 +157,8 @@ export function parseWhenExpressionDraft(
 }
 
 export const KEYBINDING_SOURCE_LABELS = {
-  Custom: msg("Custom", { $context: "keybinding source badge" }),
-  Project: msg("Project", { $context: "keybinding source badge" }),
+  Custom: msg({ context: "keybinding source badge" })`Custom`,
+  Project: msg({ context: "keybinding source badge" })`Project`,
 };
 
 function sourceForBinding(binding: ResolvedKeybindingRule): KeybindingSource {
@@ -284,14 +286,14 @@ export function keybindingConflictLabels(
 
 export interface KeybindingGroup {
   readonly id: string;
-  readonly title: string;
+  readonly title: string | Msg;
   readonly rows: ReadonlyArray<KeybindingRow>;
 }
 
 const KEYBINDING_GROUPS = [
   {
     id: "navigation",
-    title: msg("Navigation"),
+    title: msg`Navigation`,
     prefixes: [
       "navigation",
       "sidebar",
@@ -302,23 +304,23 @@ const KEYBINDING_GROUPS = [
       "editor",
     ],
   },
-  { id: "threads", title: msg("Threads"), prefixes: ["thread", "chat", "pullRequest"] },
-  { id: "composer", title: msg("Composer"), prefixes: ["composer", "modelPicker"] },
-  { id: "terminal", title: msg("Terminal"), prefixes: ["terminal"] },
-  { id: "preview", title: msg("Preview & diff"), prefixes: ["preview", "diff"] },
+  { id: "threads", title: msg`Threads`, prefixes: ["thread", "chat", "pullRequest"] },
+  { id: "composer", title: msg`Composer`, prefixes: ["composer", "modelPicker"] },
+  { id: "terminal", title: msg`Terminal`, prefixes: ["terminal"] },
+  { id: "preview", title: msg`Preview & diff`, prefixes: ["preview", "diff"] },
   {
     id: "appearance",
-    title: msg("Appearance"),
+    title: msg`Appearance`,
     prefixes: ["theme", "appearance", "themeEditor"],
   },
-  { id: "scripts", title: msg("Project scripts"), prefixes: ["script"] },
+  { id: "scripts", title: msg`Project scripts`, prefixes: ["script"] },
 ] as const;
 const OTHER_KEYBINDING_GROUP = {
   id: "other",
-  title: msg("Other", { $context: "keybinding group" }),
+  title: msg({ context: "keybinding group" })`Other`,
 } as const;
 
-function keybindingGroupFor(command: KeybindingCommand): { id: string; title: string } {
+function keybindingGroupFor(command: KeybindingCommand): { id: string; title: string | Msg } {
   const prefix = String(command).split(".")[0] ?? "";
   return (
     KEYBINDING_GROUPS.find((group) => (group.prefixes as ReadonlyArray<string>).includes(prefix)) ??
@@ -425,25 +427,37 @@ export function buildKeybindingRows(
   return rowsWithConflicts;
 }
 
+// Labels and queries can arrive decomposed (macOS input, pasted text), so "é" must match "e\u0301".
+function matchesSearchQuery(text: string, query: string): boolean {
+  return text.normalize("NFC").toLowerCase().includes(query.trim().normalize("NFC").toLowerCase());
+}
+
+export function commandMatchesQuery(
+  command: KeybindingCommand,
+  query: string,
+  resolve: MessageResolver = m,
+): boolean {
+  return matchesSearchQuery(`${command} ${commandLabel(command, resolve)}`, query);
+}
+
 export function filterKeybindingRows(
   rows: ReadonlyArray<KeybindingRow>,
   query: string,
   resolve: MessageResolver = m,
   platform = navigator.platform,
 ): ReadonlyArray<KeybindingRow> {
-  const normalizedQuery = query.trim().toLowerCase();
-  if (normalizedQuery.length === 0) return rows;
+  if (query.trim().length === 0) return rows;
+  const matches = (text: string) => matchesSearchQuery(text, query);
   return rows.filter((row) => {
     return (
-      row.command.toLowerCase().includes(normalizedQuery) ||
-      commandLabel(row.command, resolve).toLowerCase().includes(normalizedQuery) ||
-      row.key.toLowerCase().includes(normalizedQuery) ||
+      matches(row.command) ||
+      matches(commandLabel(row.command, resolve)) ||
+      matches(row.key) ||
       // The row shows the platform label ("Ctrl+K"), not the stored "mod+k".
-      formatShortcutLabel(row.binding.shortcut, platform).toLowerCase().includes(normalizedQuery) ||
-      row.when.toLowerCase().includes(normalizedQuery) ||
-      row.source.toLowerCase().includes(normalizedQuery) ||
-      (row.source !== "Default" &&
-        resolve(KEYBINDING_SOURCE_LABELS[row.source]).toLowerCase().includes(normalizedQuery))
+      matches(formatShortcutLabel(row.binding.shortcut, platform)) ||
+      matches(row.when) ||
+      matches(row.source) ||
+      (row.source !== "Default" && matches(resolve(KEYBINDING_SOURCE_LABELS[row.source])))
     );
   });
 }
@@ -508,112 +522,112 @@ export function buildKeybindingCommandOptions(
 }
 
 /** Friendly names for built-in commands, shown in the Shortcuts table and settings search. */
-const COMMAND_LABELS: Partial<Record<string, string>> = {
-  "workspace.focusNext": msg("Focus next workspace area"),
-  "workspace.focusPrevious": msg("Focus previous workspace area"),
-  "sidebar.toggle": msg("Toggle sidebar"),
-  "navigation.back": msg("Go back"),
-  "navigation.forward": msg("Go forward"),
-  "terminal.toggle": msg("Toggle terminal"),
-  "terminal.split": msg("Split terminal"),
-  "terminal.splitVertical": msg("Split terminal vertically"),
-  "terminal.new": msg("New terminal"),
-  "terminal.close": msg("Close terminal"),
-  "terminal.previous": msg("Terminal: Previous"),
-  "terminal.next": msg("Terminal: Next"),
-  "rightPanel.toggle": msg("Toggle side pane"),
-  "threadPanel.toggle": msg("Toggle thread panel"),
-  "rightPanel.close": msg("Close right panel"),
-  "view.reopenClosed": msg("Reopen closed tab"),
-  "pullRequest.copyNumber": msg("Copy pull request number"),
-  "diff.toggle": msg("Toggle diff panel"),
-  "pullRequests.toggle": msg("Toggle linked pull requests"),
-  "preview.toggle": msg("Toggle browser"),
-  "preview.refresh": msg("Reload browser"),
-  "preview.focusUrl": msg("Focus browser address"),
-  "preview.find": msg("Find on page in Preview"),
-  "preview.zoomIn": msg("Zoom in browser"),
-  "preview.zoomOut": msg("Zoom out browser"),
-  "preview.resetZoom": msg("Reset browser zoom"),
-  "commandPalette.toggle": msg("Command palette"),
-  "filePicker.toggle": msg("Open file"),
-  "projectSearch.toggle": msg("Search in project"),
-  "theme.select": msg("Select theme"),
-  "appearance.cycle": msg("Cycle appearance"),
-  "themeEditor.toggle": msg("Toggle theme editor"),
-  "composer.stash": msg("Stash prompt"),
-  "composer.sendAlternate": msg("Send with the opposite queue or steer action"),
-  "composer.sendBackground": msg("Start in background"),
-  "composer.sendAndNewThread": msg("Send and start a new thread"),
-  "composer.dictation": msg("Start or finish dictation"),
-  "composer.host": msg("Choose machine"),
-  "composer.effort": msg("Choose effort"),
-  "composer.mode": msg("Choose access mode"),
-  "composer.workspace": msg("Choose workspace"),
-  "composer.previousWorktree": msg("Use previous worktree"),
-  "composer.branch": msg("Choose branch"),
-  "chat.new": msg("New thread"),
-  "chat.newLocal": msg("New local thread"),
-  "chat.newWithoutProject": msg("New thread without a project"),
-  "chat.citeSelection": msg("Cite selection in composer"),
-  "chat.find": msg("Find in thread"),
-  "editor.openFavorite": msg("Open in editor"),
-  "modelPicker.toggle": msg("Choose model"),
-  "modelPicker.previousProvider": msg("Previous model provider"),
-  "modelPicker.nextProvider": msg("Next model provider"),
-  "thread.stop": msg("Stop run"),
-  "thread.steerQueuedMessage": msg("Send first queued message"),
-  "thread.editQueuedMessage": msg("Edit last queued message"),
-  "thread.previous": msg("Previous thread"),
-  "thread.next": msg("Next thread"),
-  "thread.copyReference": msg("Copy link to pull request or thread"),
-  "thread.settle": msg("Settle thread"),
-  "thread.pin": msg("Pin thread"),
-  "thread.undo": msg("Undo last thread action"),
-  "git.commitPush": msg("Commit and push"),
-  "tab.new": msg("New tab"),
-  "tab.close": msg("Close tab"),
-  "tab.next": msg("Next tab"),
-  "tab.previous": msg("Previous tab"),
-  "layout.splitRight": msg("New pane to the right"),
-  "layout.splitDown": msg("New pane below"),
-  "layout.fill": msg("Fill the window"),
-  "layout.focusLeft": msg("Focus pane on the left"),
-  "layout.focusRight": msg("Focus pane on the right"),
-  "layout.focusUp": msg("Focus pane above"),
-  "layout.focusDown": msg("Focus pane below"),
-  "layout.moveLeft": msg("Move pane left"),
-  "layout.moveRight": msg("Move pane right"),
-  "layout.moveUp": msg("Move pane up"),
-  "layout.moveDown": msg("Move pane down"),
-  "layout.focusFirstColumn": msg("Focus first column"),
-  "layout.focusLastColumn": msg("Focus last column"),
-  "layout.cycleColumnWidth": msg("Column width ⅓ ½ ⅔"),
-  "layout.centerColumn": msg("Center column"),
-  "layout.pullLeft": msg("Pull pane into the left column"),
-  "layout.pullRight": msg("Push pane out to its own column"),
-  "layout.shortcutSheet": msg("Show every shortcut"),
-  "layout.focusWorkspaceDown": msg("Next workspace"),
-  "layout.focusWorkspaceUp": msg("Previous workspace"),
-  "layout.moveToWorkspaceDown": msg("Send pane to the next workspace"),
-  "layout.moveToWorkspaceUp": msg("Send pane to the previous workspace"),
-  "layout.moveWorkspaceDown": msg("Move workspace down"),
-  "layout.moveWorkspaceUp": msg("Move workspace up"),
-  "layout.overview": msg("Overview", { $context: "shortcut, shows every workspace at once" }),
-  "usage.open": msg("Toggle usage"),
-  "usage.cost": msg("Show usage by cost"),
-  "usage.tokens": msg("Show usage by tokens"),
-  "usage.limits": msg("Show usage limits"),
-  "usage.period.day": msg("Show usage for the past 24 hours"),
-  "usage.period.week": msg("Show usage for the past 7 days"),
-  "usage.period.month": msg("Show usage for the past 30 days"),
-  "usage.period.quarter": msg("Show usage for the past 90 days"),
-  "composer.cycleHost": msg("Composer: Cycle Host"),
-  "composer.increaseEffort": msg("Composer: Increase Effort"),
-  "composer.decreaseEffort": msg("Composer: Decrease Effort"),
-  "thread.regenerateTitle": msg("Thread: Regenerate Title"),
-  "rightPanel.new": msg("Right Panel: New"),
-  "rightPanel.toggleMaximized": msg("Right Panel: Toggle Maximized"),
+const COMMAND_LABELS: Partial<Record<string, string | Msg>> = {
+  "workspace.focusNext": msg`Focus next workspace area`,
+  "workspace.focusPrevious": msg`Focus previous workspace area`,
+  "sidebar.toggle": msg`Toggle sidebar`,
+  "navigation.back": msg`Go back`,
+  "navigation.forward": msg`Go forward`,
+  "terminal.toggle": msg`Toggle terminal`,
+  "terminal.split": msg`Split terminal`,
+  "terminal.splitVertical": msg`Split terminal vertically`,
+  "terminal.new": msg`New terminal`,
+  "terminal.close": msg`Close terminal`,
+  "terminal.previous": msg`Terminal: Previous`,
+  "terminal.next": msg`Terminal: Next`,
+  "rightPanel.toggle": msg`Toggle side pane`,
+  "threadPanel.toggle": msg`Toggle thread panel`,
+  "rightPanel.close": msg`Close right panel`,
+  "view.reopenClosed": msg`Reopen closed tab`,
+  "pullRequest.copyNumber": msg`Copy pull request number`,
+  "diff.toggle": msg`Toggle diff panel`,
+  "pullRequests.toggle": msg`Toggle linked pull requests`,
+  "preview.toggle": msg`Toggle browser`,
+  "preview.refresh": msg`Reload browser`,
+  "preview.focusUrl": msg`Focus browser address`,
+  "preview.find": msg`Find on page in Preview`,
+  "preview.zoomIn": msg`Zoom in browser`,
+  "preview.zoomOut": msg`Zoom out browser`,
+  "preview.resetZoom": msg`Reset browser zoom`,
+  "commandPalette.toggle": msg`Command palette`,
+  "filePicker.toggle": msg`Open file`,
+  "projectSearch.toggle": msg`Search in project`,
+  "theme.select": msg`Select theme`,
+  "appearance.cycle": msg`Cycle appearance`,
+  "themeEditor.toggle": msg`Toggle theme editor`,
+  "composer.stash": msg`Stash prompt`,
+  "composer.sendAlternate": msg`Send with the opposite queue or steer action`,
+  "composer.sendBackground": msg`Start in background`,
+  "composer.sendAndNewThread": msg`Send and start a new thread`,
+  "composer.dictation": msg`Start or finish dictation`,
+  "composer.host": msg`Choose machine`,
+  "composer.effort": msg`Choose effort`,
+  "composer.mode": msg`Choose access mode`,
+  "composer.workspace": msg`Choose workspace`,
+  "composer.previousWorktree": msg`Use previous worktree`,
+  "composer.branch": msg`Choose branch`,
+  "chat.new": msg`New thread`,
+  "chat.newLocal": msg`New local thread`,
+  "chat.newWithoutProject": msg`New thread without a project`,
+  "chat.citeSelection": msg`Cite selection in composer`,
+  "chat.find": msg`Find in thread`,
+  "editor.openFavorite": msg`Open in editor`,
+  "modelPicker.toggle": msg`Choose model`,
+  "modelPicker.previousProvider": msg`Previous model provider`,
+  "modelPicker.nextProvider": msg`Next model provider`,
+  "thread.stop": msg`Stop run`,
+  "thread.steerQueuedMessage": msg`Send first queued message`,
+  "thread.editQueuedMessage": msg`Edit last queued message`,
+  "thread.previous": msg`Previous thread`,
+  "thread.next": msg`Next thread`,
+  "thread.copyReference": msg`Copy link to pull request or thread`,
+  "thread.settle": msg`Settle thread`,
+  "thread.pin": msg`Pin thread`,
+  "thread.undo": msg`Undo last thread action`,
+  "git.commitPush": msg`Commit and push`,
+  "tab.new": msg`New tab`,
+  "tab.close": msg`Close tab`,
+  "tab.next": msg`Next tab`,
+  "tab.previous": msg`Previous tab`,
+  "layout.splitRight": msg`New pane to the right`,
+  "layout.splitDown": msg`New pane below`,
+  "layout.fill": msg`Fill the window`,
+  "layout.focusLeft": msg`Focus pane on the left`,
+  "layout.focusRight": msg`Focus pane on the right`,
+  "layout.focusUp": msg`Focus pane above`,
+  "layout.focusDown": msg`Focus pane below`,
+  "layout.moveLeft": msg`Move pane left`,
+  "layout.moveRight": msg`Move pane right`,
+  "layout.moveUp": msg`Move pane up`,
+  "layout.moveDown": msg`Move pane down`,
+  "layout.focusFirstColumn": msg`Focus first column`,
+  "layout.focusLastColumn": msg`Focus last column`,
+  "layout.cycleColumnWidth": msg`Column width ⅓ ½ ⅔`,
+  "layout.centerColumn": msg`Center column`,
+  "layout.pullLeft": msg`Pull pane into the left column`,
+  "layout.pullRight": msg`Push pane out to its own column`,
+  "layout.shortcutSheet": msg`Show every shortcut`,
+  "layout.focusWorkspaceDown": msg`Next workspace`,
+  "layout.focusWorkspaceUp": msg`Previous workspace`,
+  "layout.moveToWorkspaceDown": msg`Send pane to the next workspace`,
+  "layout.moveToWorkspaceUp": msg`Send pane to the previous workspace`,
+  "layout.moveWorkspaceDown": msg`Move workspace down`,
+  "layout.moveWorkspaceUp": msg`Move workspace up`,
+  "layout.overview": msg({ context: "shortcut, shows every workspace at once" })`Overview`,
+  "usage.open": msg`Toggle usage`,
+  "usage.cost": msg`Show usage by cost`,
+  "usage.tokens": msg`Show usage by tokens`,
+  "usage.limits": msg`Show usage limits`,
+  "usage.period.day": msg`Show usage for the past 24 hours`,
+  "usage.period.week": msg`Show usage for the past 7 days`,
+  "usage.period.month": msg`Show usage for the past 30 days`,
+  "usage.period.quarter": msg`Show usage for the past 90 days`,
+  "composer.cycleHost": msg`Composer: Cycle Host`,
+  "composer.increaseEffort": msg`Composer: Increase Effort`,
+  "composer.decreaseEffort": msg`Composer: Decrease Effort`,
+  "thread.regenerateTitle": msg`Thread: Regenerate Title`,
+  "rightPanel.new": msg`Right Panel: New`,
+  "rightPanel.toggleMaximized": msg`Right Panel: Toggle Maximized`,
 };
 
 export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
@@ -621,14 +635,12 @@ export function commandLabel(command: KeybindingCommand, resolve: MessageResolve
   if (label) return resolve(label);
   const raw = String(command);
   const threadJump = /^thread\.jump\.(\d)$/.exec(raw);
-  if (threadJump) return resolve(msg("Jump to thread {n}", { n: threadJump[1] }));
+  if (threadJump) return resolve(msg`Jump to thread ${{ n: threadJump[1] }}`);
   const modelJump = /^modelPicker\.jump\.(\d)$/.exec(raw);
-  if (modelJump) return resolve(msg("Pick model {n}", { n: modelJump[1] }));
+  if (modelJump) return resolve(msg`Pick model ${{ n: modelJump[1] }}`);
   if (raw.startsWith("script.") && raw.endsWith(".run")) {
     return resolve(
-      msg("Run script: {name}", {
-        name: titleCaseCommandSegment(raw.slice("script.".length, -".run".length)),
-      }),
+      msg`Run script: ${{ name: titleCaseCommandSegment(raw.slice("script.".length, -".run".length)) }}`,
     );
   }
   return raw.split(".").map(titleCaseCommandSegment).join(": ");
@@ -648,6 +660,8 @@ function recordedLayoutShortcutKey(
   event: Pick<KeyboardEvent, "key" | "code" | "shiftKey" | "altKey">,
   platform: string,
 ): string {
+  const letterKey = duplicateSymbolLetterKey(event, getKeyboardLayoutMap());
+  if (letterKey) return letterKey;
   const physicalKey = shortcutKeyFromEvent(event, platform);
   const layoutKey = event.key.toLowerCase();
   if (layoutKey.length !== 1 || (event.altKey && isMacPlatform(platform))) return physicalKey;

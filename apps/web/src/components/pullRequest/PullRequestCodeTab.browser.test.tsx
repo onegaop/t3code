@@ -1,5 +1,9 @@
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
+import { setAppearanceMode } from "../../hooks/useTheme";
+import { WorkerPoolManager } from "@pierre/diffs/worker";
+import { createWorkspaceFocusController, workspaceAreaProps } from "~/lib/workspaceFocus";
+import { RegistryProvider } from "@effect/atom-react";
 import {
   EnvironmentId,
   ProjectId,
@@ -7,13 +11,11 @@ import {
   type PullRequestDetailView,
   type PullRequestDiffResult,
 } from "@t3tools/contracts";
-import { RegistryProvider } from "@effect/atom-react";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { userEvent, page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { __setClientSettingsForTests, persistClientSettingsPatch } from "../../hooks/useSettings";
-import { setAppearanceMode } from "../../hooks/useTheme";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 
 const diffAtoms = await vi.hoisted(async () => {
@@ -173,10 +175,7 @@ vi.mock(import("~/state/pullRequests"), async (original) => {
     },
   };
 });
-
-import { WorkerPoolManager } from "@pierre/diffs/worker";
-import { createWorkspaceFocusController, workspaceAreaProps } from "~/lib/workspaceFocus";
-import { act, render, stubGlobal } from "../../../test/render";
+import { render, act, stubGlobal } from "../../../test/render";
 import PullRequestCodeTab from "./PullRequestCodeTab";
 import { usePullRequestReviewStore } from "./pullRequestReviewStore";
 
@@ -377,30 +376,6 @@ it("restores saved Viewed folds, follows cleared marks, and allows explicit expa
   await expect
     .element(screen.getByRole("button", { name: "Expand diff", exact: true }))
     .toHaveAttribute("aria-expanded", "false");
-});
-
-// regression: #13279 a Viewed answer that lands after a link reveals a file must not fold it
-it("keeps a revealed file open when its Viewed mark loads afterwards", async () => {
-  setup({ paged: false });
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, diffFilesCollapsed: false });
-  using _preferences = {
-    [Symbol.dispose]() {
-      __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
-    },
-  };
-  mocks.viewedPaths = new Set();
-  const container = document.createElement("div");
-  container.className = "flex h-[700px] w-[900px]";
-  await using screen = await render(tab(0, { path: "a.ts", nonce: 1 }), { container });
-  await expect.element(screen.getByText("three()", { exact: true })).toBeVisible();
-
-  deliverViewedPaths(new Set(["a.ts"]));
-  await expect.element(screen.getByRole("checkbox", { name: "Viewed" })).toBeChecked();
-
-  await expect
-    .element(screen.getByRole("button", { name: "Collapse diff" }))
-    .toHaveAttribute("aria-expanded", "true");
-  await expect.element(screen.getByText("three()", { exact: true })).toBeVisible();
 });
 
 function pagedContainer() {

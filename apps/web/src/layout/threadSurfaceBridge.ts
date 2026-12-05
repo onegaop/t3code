@@ -4,6 +4,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { PreviewAnnotationPayload, ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
 
+import type { AttachPreviewFile } from "../components/media/mediaContent";
 import type { PersistentTerminalLaunchContext } from "../components/ThreadTerminalSurfaces";
 import type { ComposerImageAttachment } from "../composerDraftStore";
 import type { TerminalContextSelection } from "../lib/terminalContext";
@@ -18,6 +19,7 @@ export interface ThreadChatBridge {
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
   ) => void;
+  readonly attachFile?: AttachPreviewFile | undefined;
   readonly addTerminalContext: (selection: TerminalContextSelection) => void;
   /** Where the thread's terminal starts a session the chat asked for (a project script). */
   readonly terminalLaunchContext: PersistentTerminalLaunchContext | null;

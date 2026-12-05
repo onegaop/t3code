@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { Atom } from "effect/reactivity";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -47,9 +47,7 @@ const licenseManifestAtom = Atom.make(
     if (response.status < 200 || response.status >= 300) {
       return yield* new LicenseManifestLoadError({
         message: m(
-          msg("The license manifest request failed with status {status}.", {
-            status: String(response.status),
-          }),
+          msg`The license manifest request failed with status ${{ status: String(response.status) }}.`,
         ),
       });
     }
@@ -61,7 +59,7 @@ const licenseManifestAtom = Atom.make(
           message:
             error instanceof Error
               ? (thrownErrorMessage(error, m) ?? error.message)
-              : m(msg("The license manifest could not load.")),
+              : m(msg`The license manifest could not load.`),
         }),
     });
   }).pipe(
@@ -74,7 +72,7 @@ const licenseManifestAtom = Atom.make(
       orElse: () =>
         Effect.fail(
           new LicenseManifestLoadError({
-            message: m(msg("The license manifest took too long to load.")),
+            message: m(msg`The license manifest took too long to load.`),
           }),
         ),
     }),
@@ -93,51 +91,56 @@ function LicenseNoticeRow({
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const messages = useMessages();
+  const gt = useGT();
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
       <article>
-        <CollapsibleTrigger className="group flex w-full min-w-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-          <span className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:surface-ghost-hover">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-label text-foreground">{entry.name}</span>
-              <Tooltip>
-                <TooltipTrigger
-                  render={<span tabIndex={0} className="block text-meta text-muted-foreground" />}
-                >
-                  {entry.version}
-                </TooltipTrigger>
-                <TooltipPopup side="top">
-                  {formatLicenseBundles(entry.bundles, messages)}
-                </TooltipPopup>
-              </Tooltip>
+        <div className="flex items-center">
+          <CollapsibleTrigger className="group flex w-full min-w-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+            <span className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:surface-ghost-hover">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-label text-foreground">{entry.name}</span>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={<span tabIndex={0} className="block text-meta text-muted-foreground" />}
+                  >
+                    {entry.version}
+                  </TooltipTrigger>
+                  <TooltipPopup side="top">
+                    {formatLicenseBundles(entry.bundles, messages)}
+                  </TooltipPopup>
+                </Tooltip>
+              </span>
+              <Badge
+                variant="secondary"
+                size="lg"
+                className="min-w-0 max-w-2/5"
+                title={entry.license}
+              >
+                <span className="truncate">{entry.license}</span>
+              </Badge>
+              <ChevronRightIcon
+                aria-hidden
+                className="size-3.5 shrink-0 text-dim-foreground transition-transform duration-200 group-data-panel-open:rotate-90"
+              />
             </span>
-            <Badge
-              variant="secondary"
-              size="lg"
-              className="min-w-0 max-w-2/5"
-              title={entry.license}
+          </CollapsibleTrigger>
+          {entry.sourceUrl ? (
+            <Button
+              aria-label={gt`View project source for ${{ name: entry.name }}`}
+              className="me-3 shrink-0"
+              render={<a href={entry.sourceUrl} rel="noreferrer noopener" target="_blank" />}
+              size="icon-micro"
+              title={gt`Project source`}
+              variant="ghost-muted"
             >
-              <span className="truncate">{entry.license}</span>
-            </Badge>
-            <ChevronRightIcon
-              aria-hidden
-              className="size-3.5 shrink-0 text-dim-foreground transition-transform duration-200 group-data-panel-open:rotate-90"
-            />
-          </span>
-        </CollapsibleTrigger>
+              <ExternalLinkIcon aria-hidden className="size-3" />
+            </Button>
+          ) : null}
+        </div>
         <CollapsiblePanel>
           {open ? (
             <div className="space-y-3 px-4 pt-1 pb-4">
-              {entry.sourceUrl ? (
-                <Button
-                  render={<a href={entry.sourceUrl} rel="noreferrer noopener" target="_blank" />}
-                  size="xs"
-                  variant="secondary"
-                >
-                  <ExternalLinkIcon aria-hidden />
-                  <T>Project source</T>
-                </Button>
-              ) : null}
               <pre className="max-w-[76ch] whitespace-pre-wrap break-words font-mono text-xs/5 text-foreground">
                 {entry.noticeText}
               </pre>
@@ -153,7 +156,7 @@ function LicenseNoticeRow({
 function ProjectSourceSection() {
   const gt = useGT();
   return (
-    <SettingsSection title={gt("Project source")}>
+    <SettingsSection title={gt`Project source`}>
       <ContentButton
         variant="card-row"
         render={
@@ -203,7 +206,7 @@ export function OpenSourceLicensesPanel() {
   const errorMessage =
     result._tag === "Failure" && !result.waiting
       ? Option.match(Cause.findErrorOption(result.cause), {
-          onNone: () => gt("The license manifest could not load."),
+          onNone: () => gt`The license manifest could not load.`,
           onSome: (error) => error.message,
         })
       : null;
@@ -211,14 +214,27 @@ export function OpenSourceLicensesPanel() {
   return (
     <SettingsPageContainer>
       <SettingsToolbar>
-        <SettingsSearchField
-          value={query}
-          onChange={setQuery}
-          placeholder={gt("Search licenses")}
-        />
+        <SettingsSearchField value={query} onChange={setQuery} placeholder={gt`Search licenses`} />
       </SettingsToolbar>
       <ProjectSourceSection />
-      <SettingsSection title={gt("Third-party notices")}>
+      <SettingsSection
+        title={gt`Third-party notices`}
+        headerAction={
+          manifest ? (
+            <span className="whitespace-nowrap text-meta text-muted-foreground tabular-nums">
+              {filteredEntries.length === entries.length
+                ? gt`${plural(
+                    { count: entries.length },
+                    {
+                      one: part`${{ count: entries.length }} notice`,
+                      other: part`${{ count: entries.length }} notices`,
+                    },
+                  )}`
+                : gt`${{ filtered: filteredEntries.length }} of ${{ total: entries.length }}`}
+            </span>
+          ) : null
+        }
+      >
         {manifest ? (
           <div className="divide-y divide-divider">
             {filteredEntries.length > 0 ? (
@@ -244,7 +260,7 @@ export function OpenSourceLicensesPanel() {
         ) : errorMessage !== null ? (
           <LicenseManifestError message={errorMessage} onRetry={retry} />
         ) : (
-          <SettingsLoadingRows label={gt("Loading open-source notices")} />
+          <SettingsLoadingRows label={gt`Loading open-source notices`} />
         )}
       </SettingsSection>
     </SettingsPageContainer>

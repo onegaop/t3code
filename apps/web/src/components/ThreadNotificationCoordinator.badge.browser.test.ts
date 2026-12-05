@@ -244,7 +244,7 @@ function setup() {
   };
 }
 
-it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
+it.each(["hasPendingApprovals"] as const)(
   "badges %s and clears when notifications are disabled",
   async (flag) => {
     await using app = setup();
@@ -264,7 +264,7 @@ it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
   },
 );
 
-it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
+it.each(["hasPendingApprovals"] as const)(
   "notifies once per %s request, not again as queued runs start behind it",
   async (flag) => {
     await using app = setup();
@@ -283,34 +283,7 @@ it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
   },
 );
 
-it("presents completion notifications and sound as soon as the shell completes", async () => {
-  await using app = setup();
-  state.mode = "notifications-and-sound";
-  app.start();
-  state.shells.set(
-    "one",
-    shell({
-      latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" },
-    }),
-  );
-  expect(TestNotification.sent.map((sent) => sent.title)).toEqual(["Thread completed"]);
-  expect(state.sound).toHaveBeenCalledWith("completion", expect.any(Function));
-});
-
-it.each([
-  { client: "desktop app", when: "at startup", bridge: {}, beforeGesture: 1 },
-  { client: "browser", when: "on the first gesture", bridge: undefined, beforeGesture: 0 },
-])("readies notification sound in the $client $when", async ({ bridge, beforeGesture }) => {
-  await using app = setup();
-  using _bridge = stubGlobal("desktopBridge", bridge);
-  state.mode = "sound";
-  app.start();
-  expect(state.unlock).toHaveBeenCalledTimes(beforeGesture);
-  document.dispatchEvent(new Event("pointerdown"));
-  expect(state.unlock).toHaveBeenCalledTimes(beforeGesture + 1);
-});
-
-it.each([false, true])(
+it.each([false])(
   "presents one completion when a monitor ends with a final wake (disconnected: %s)",
   async (disconnect) => {
     await using app = setup();

@@ -23,7 +23,7 @@ import {
   UserRoundIcon,
   UserRoundXIcon,
 } from "lucide-react";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
@@ -52,14 +52,14 @@ export function AddToChatIconButton({ onClick }: { onClick: () => void }) {
           <Button
             size="icon-xs"
             variant="ghost-muted"
-            aria-label={gt("Add to chat")}
+            aria-label={gt`Add to chat`}
             onClick={onClick}
           />
         }
       >
         <MessageSquarePlusIcon className="size-3" />
       </TooltipTrigger>
-      <TooltipPopup>{gt("Add to chat")}</TooltipPopup>
+      <TooltipPopup>{gt`Add to chat`}</TooltipPopup>
     </Tooltip>
   );
 }
@@ -103,19 +103,19 @@ function reviewDecisionPresentation(decision: PullRequestReviewDecision) {
     case "approved":
       return {
         Icon: UserCheckIcon,
-        label: msg("Approved", { $context: "review decision" }),
+        label: msg({ context: "review decision" })`Approved`,
         toneClassName: CHECK_STATUS_PRESENTATION.success.toneClassName,
       };
     case "changes-requested":
       return {
         Icon: UserRoundXIcon,
-        label: msg("Changes requested"),
+        label: msg`Changes requested`,
         toneClassName: "text-warning-foreground",
       };
     case "review-required":
       return {
         Icon: UserRoundIcon,
-        label: msg("Awaiting review"),
+        label: msg`Awaiting review`,
         toneClassName: "text-dim-foreground",
       };
   }
@@ -171,8 +171,8 @@ function resolvePullRequestConflict(
   }
   return {
     label: input.baseBranch
-      ? resolve(msg("Conflicts with {baseBranch}", { baseBranch: input.baseBranch }))
-      : resolve(msg("Has conflicts")),
+      ? resolve(msg`Conflicts with ${{ baseBranch: input.baseBranch }}`)
+      : resolve(msg`Has conflicts`),
     toneClassName: "text-destructive",
     Icon: PullRequestGlyph.conflicting,
   };
@@ -243,43 +243,43 @@ export function PullRequestConflictGlyph({
 
 const CHECK_STATUS_PRESENTATION = {
   pending: {
-    label: msg("Running", { $context: "check status" }),
+    label: msg({ context: "check status" })`Running`,
     Icon: Spinner,
     toneClassName: "text-warning-foreground",
   },
   "action-required": {
-    label: msg("Awaiting action"),
+    label: msg`Awaiting action`,
     Icon: CircleDotIcon,
     toneClassName: "text-warning-foreground",
   },
   success: {
-    label: msg("Passed", { $context: "check status" }),
+    label: msg({ context: "check status" })`Passed`,
     Icon: CircleCheckIcon,
     toneClassName: "text-success-foreground",
   },
   failure: {
-    label: msg("Failed", { $context: "check status" }),
+    label: msg({ context: "check status" })`Failed`,
     Icon: CircleXIcon,
     toneClassName: "text-destructive",
   },
   cancelled: {
-    label: msg("Cancelled", { $context: "check status" }),
+    label: msg({ context: "check status" })`Cancelled`,
     Icon: OctagonXIcon,
     toneClassName: "text-dim-foreground",
   },
   skipped: {
-    label: msg("Skipped", { $context: "check status" }),
+    label: msg({ context: "check status" })`Skipped`,
     Icon: CircleSlashIcon,
     toneClassName: "text-dim-foreground",
   },
   neutral: {
-    label: msg("Neutral", { $context: "check status" }),
+    label: msg({ context: "check status" })`Neutral`,
     Icon: CircleDashedIcon,
     toneClassName: "text-dim-foreground",
   },
 } as const satisfies Record<
   PullRequestCheckStatus,
-  { label: string; Icon: typeof CircleCheckIcon | typeof Spinner; toneClassName: string }
+  { label: string | Msg; Icon: typeof CircleCheckIcon | typeof Spinner; toneClassName: string }
 >;
 
 function isWorkflowApprovalCheck(check: Pick<PullRequestCheck, "status" | "url">): boolean {
@@ -295,7 +295,7 @@ export function pullRequestCheckStatusLabel(
   resolve: MessageResolver = m,
 ): string {
   return isWorkflowApprovalCheck(check)
-    ? resolve(msg("Awaiting approval"))
+    ? resolve(msg`Awaiting approval`)
     : resolve(CHECK_STATUS_PRESENTATION[check.status].label);
 }
 
@@ -311,23 +311,23 @@ export function PullRequestCheckStatusIcon({ status }: { status: PullRequestChec
 
 const CHECKS_STATE_PRESENTATION = {
   passing: {
-    label: msg("All checks have passed"),
+    label: msg`All checks have passed`,
     Icon: CircleCheckIcon,
     toneClassName: CHECK_STATUS_PRESENTATION.success.toneClassName,
   },
   failing: {
-    label: msg("Some checks were not successful"),
+    label: msg`Some checks were not successful`,
     Icon: CircleXIcon,
     toneClassName: "text-destructive",
   },
   pending: {
-    label: msg("Some checks haven't completed yet"),
+    label: msg`Some checks haven't completed yet`,
     Icon: CircleDotIcon,
     toneClassName: "text-warning-foreground",
   },
 } as const satisfies Record<
   PullRequestChecksState,
-  { label: string; Icon: typeof CircleCheckIcon; toneClassName: string }
+  { label: string | Msg; Icon: typeof CircleCheckIcon; toneClassName: string }
 >;
 
 export function pullRequestChecksStatePresentation(
@@ -350,11 +350,11 @@ export function pullRequestChecksState(
 
 const REVIEW_OUTCOME_PRESENTATION = {
   approved: {
-    label: msg("Approved", { $context: "review outcome" }),
-    verb: msg("approved", { $context: "review outcome, shown after the reviewer's name" }),
-    staleLabel: msg("Approved earlier changes", {
-      $context: "tooltip: this approval was given before the latest commits were pushed",
-    }),
+    label: msg({ context: "review outcome" })`Approved`,
+    verb: msg({ context: "review outcome, shown after the reviewer's name" })`approved`,
+    staleLabel: msg({
+      context: "tooltip: this approval was given before the latest commits were pushed",
+    })`Approved earlier changes`,
     Icon: CircleCheckIcon,
     toneClassName: "text-success-foreground",
     ringClassName: "ring-2 ring-success",
@@ -363,14 +363,12 @@ const REVIEW_OUTCOME_PRESENTATION = {
     badgeVariant: "success",
   },
   "changes-requested": {
-    label: msg("Changes requested"),
-    verb: msg("requested changes", {
-      $context: "review outcome, shown after the reviewer's name",
-    }),
-    staleLabel: msg("Changes requested earlier changes", {
-      $context:
+    label: msg`Changes requested`,
+    verb: msg({ context: "review outcome, shown after the reviewer's name" })`requested changes`,
+    staleLabel: msg({
+      context:
         "tooltip: the reviewer requested changes on an older version, before the latest commits",
-    }),
+    })`Changes requested earlier changes`,
     Icon: CircleXIcon,
     toneClassName: "text-destructive",
     ringClassName: "ring-2 ring-destructive",
@@ -379,13 +377,13 @@ const REVIEW_OUTCOME_PRESENTATION = {
     badgeVariant: "error",
   },
   dismissed: {
-    label: msg("Review dismissed"),
-    verb: msg("had a review dismissed", {
-      $context: "review outcome, shown after the pull request author's name",
-    }),
-    staleLabel: msg("Review dismissed earlier changes", {
-      $context: "tooltip: a review of an older version, before the latest commits, was dismissed",
-    }),
+    label: msg`Review dismissed`,
+    verb: msg({
+      context: "review outcome, shown after the pull request author's name",
+    })`had a review dismissed`,
+    staleLabel: msg({
+      context: "tooltip: a review of an older version, before the latest commits, was dismissed",
+    })`Review dismissed earlier changes`,
     Icon: CircleDashedIcon,
     toneClassName: "text-dim-foreground",
     ringClassName: "ring-2 ring-muted-foreground/60",
@@ -397,9 +395,9 @@ const REVIEW_OUTCOME_PRESENTATION = {
 } as const satisfies Record<
   PullRequestReviewOutcome,
   {
-    label: string;
-    verb: string;
-    staleLabel: string;
+    label: string | Msg;
+    verb: string | Msg;
+    staleLabel: string | Msg;
     Icon: typeof CircleCheckIcon;
     toneClassName: string;
     ringClassName: string;
@@ -575,7 +573,7 @@ export function PullRequestActorLabel({
                 href={profileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={gt("Open {login}'s profile", { login })}
+                aria-label={gt`Open ${{ login }}'s profile`}
               />
             }
             onClick={(event) => {
@@ -588,12 +586,13 @@ export function PullRequestActorLabel({
         )
       }
       label={
-        tooltipDetail === undefined ? (
+        tooltipDetail === undefined && !profileUrl ? (
           name
         ) : (
           <span className="flex flex-col gap-0.5">
             <span>{name}</span>
-            <span>{tooltipDetail}</span>
+            {tooltipDetail === undefined ? null : <span>{tooltipDetail}</span>}
+            {profileUrl ? <span>{gt`Open profile`}</span> : null}
           </span>
         )
       }
@@ -633,21 +632,37 @@ export function pullRequestChecksCountLabel(
   const failed = count(["failure", "cancelled"]);
   if (failed > 0) {
     return resolve(
-      msg("{count, plural, one {{count} failed} other {{count} failed}}", { count: failed }),
+      msg`${plural(
+        { count: failed },
+        {
+          one: part`${{ count: failed }} failed`,
+          other: part`${{ count: failed }} failed`,
+        },
+      )}`,
     );
   }
   const awaitingAction = count(["action-required"]);
   if (awaitingAction > 0) {
     return resolve(
-      msg("{count, plural, one {{count} awaiting action} other {{count} awaiting action}}", {
-        count: awaitingAction,
-      }),
+      msg`${plural(
+        { count: awaitingAction },
+        {
+          one: part`${{ count: awaitingAction }} awaiting action`,
+          other: part`${{ count: awaitingAction }} awaiting action`,
+        },
+      )}`,
     );
   }
   const running = count(["pending"]);
   if (running > 0) {
     return resolve(
-      msg("{count, plural, one {{count} running} other {{count} running}}", { count: running }),
+      msg`${plural(
+        { count: running },
+        {
+          one: part`${{ count: running }} running`,
+          other: part`${{ count: running }} running`,
+        },
+      )}`,
     );
   }
   return null;
@@ -657,7 +672,7 @@ export function summarizePullRequestChecks(
   checks: ReadonlyArray<PullRequestCheck>,
   resolve: MessageResolver = m,
 ): string {
-  if (checks.length === 0) return resolve(msg("No checks reported"));
+  if (checks.length === 0) return resolve(msg`No checks reported`);
   const actionRequired = checks.filter((check) => check.status === "action-required");
   const workflowApprovalRequired = actionRequired.filter(isWorkflowApprovalCheck).length;
   const otherActionRequired = actionRequired.length - workflowApprovalRequired;
@@ -666,37 +681,50 @@ export function summarizePullRequestChecks(
   ).length;
   const pending = checks.filter((check) => check.status === "pending").length;
   const passed = checks.filter((check) => check.status === "success").length;
-  if (failed > 0)
-    return resolve(msg("{failed} of {total} failing", { failed, total: checks.length }));
+  if (failed > 0) return resolve(msg`${{ failed }} of ${{ total: checks.length }} failing`);
   if (workflowApprovalRequired > 0 && otherActionRequired > 0) {
     return resolve(
-      msg(
-        "{workflows, plural, one {{workflows} workflow} other {{workflows} workflows}} and {checks, plural, one {{checks} check} other {{checks} checks}} awaiting action",
-        { workflows: workflowApprovalRequired, checks: otherActionRequired },
-      ),
+      msg`${plural(
+        { workflows: workflowApprovalRequired },
+        {
+          one: part`${{ workflows: workflowApprovalRequired }} workflow`,
+          other: part`${{ workflows: workflowApprovalRequired }} workflows`,
+        },
+      )} and ${plural(
+        { checks: otherActionRequired },
+        {
+          one: part`${{ checks: otherActionRequired }} check`,
+          other: part`${{ checks: otherActionRequired }} checks`,
+        },
+      )} awaiting action`,
     );
   }
   if (workflowApprovalRequired > 0) {
     return resolve(
-      msg(
-        "{count, plural, one {{count} workflow awaiting approval} other {{count} workflows awaiting approval}}",
+      msg`${plural(
         { count: workflowApprovalRequired },
-      ),
+        {
+          one: part`${{ count: workflowApprovalRequired }} workflow awaiting approval`,
+          other: part`${{ count: workflowApprovalRequired }} workflows awaiting approval`,
+        },
+      )}`,
     );
   }
   if (otherActionRequired > 0) {
     return resolve(
-      msg(
-        "{count, plural, one {{count} check awaiting action} other {{count} checks awaiting action}}",
+      msg`${plural(
         { count: otherActionRequired },
-      ),
+        {
+          one: part`${{ count: otherActionRequired }} check awaiting action`,
+          other: part`${{ count: otherActionRequired }} checks awaiting action`,
+        },
+      )}`,
     );
   }
-  if (pending > 0)
-    return resolve(msg("{pending} of {total} running", { pending, total: checks.length }));
+  if (pending > 0) return resolve(msg`${{ pending }} of ${{ total: checks.length }} running`);
   return passed === checks.length
-    ? resolve(msg("All checks passed"))
-    : resolve(msg("{passed} of {total} passing", { passed, total: checks.length }));
+    ? resolve(msg`All checks passed`)
+    : resolve(msg`${{ passed }} of ${{ total: checks.length }} passing`);
 }
 
 export function PullRequestMetaLine({

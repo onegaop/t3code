@@ -1,5 +1,5 @@
 import type { ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part, select } from "gt-react";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { XIcon } from "lucide-react";
 import { Button } from "../ui/button";
@@ -24,6 +24,7 @@ export function PullRequestStackHeader({
   onClose?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const term = changeRequestTermKind(terminology);
   return (
     <MenuGroupLabel>
       <div className="flex items-center justify-between gap-2">
@@ -35,10 +36,13 @@ export function PullRequestStackHeader({
           <span className="truncate text-meta text-muted-foreground">
             {size === undefined
               ? `#${number}`
-              : gt(
-                  "{count, plural, one {{count} {term, select, mr {merge request} cr {change request} other {pull request}}} other {{count} {term, select, mr {merge requests} cr {change requests} other {pull requests}}}}",
-                  { count: size, term: changeRequestTermKind(terminology) },
-                )}
+              : gt`${plural(
+                  { count: size },
+                  {
+                    one: part`${{ count: size }} ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`,
+                    other: part`${{ count: size }} ${select({ term }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}`,
+                  },
+                )}`}
           </span>
         </span>
         {notice ? (
@@ -46,11 +50,11 @@ export function PullRequestStackHeader({
             render={<span role="status" className="text-meta" />}
             label={notice}
           >
-            {stale ? gt("May be stale") : gt("Refreshing…")}
+            {stale ? gt`May be stale` : gt`Refreshing…`}
           </SharedTooltipTrigger>
         ) : null}
         {onClose ? (
-          <Button variant="bare" size="icon-xs" aria-label={gt("Close stack")} onClick={onClose}>
+          <Button variant="bare" size="icon-xs" aria-label={gt`Close stack`} onClick={onClose}>
             <XIcon />
           </Button>
         ) : null}

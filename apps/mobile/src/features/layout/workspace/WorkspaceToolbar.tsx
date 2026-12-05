@@ -80,12 +80,18 @@ export function WorkspaceToolbar(props: {
     workspace.dispatch({ type: "search", tab: selectedTab });
     if (props.sidebar && !panes.primarySidebarVisible) togglePrimarySidebar();
   }, [workspace, selectedTab, props.sidebar, panes.primarySidebarVisible, togglePrimarySidebar]);
-  const searchHistory = useThreadSearchHistory((query) => {
-    enterSearch();
-    workspace.dispatch({ type: "query", query, tab: "threads" });
-    searchRef.current?.setText(query);
-    searchRef.current?.focus();
-  });
+  const searchHistory = useThreadSearchHistory(
+    (query) => {
+      enterSearch();
+      workspace.dispatch({ type: "query", query, tab: "threads" });
+      searchRef.current?.setText(query);
+      searchRef.current?.focus();
+    },
+    () => {
+      workspace.dispatch({ type: "query", query: "", tab: "threads" });
+      searchRef.current?.setText("");
+    },
+  );
   const focusSearch = () => {
     if (!isTabActive(selectedTab)) return false;
     if (duoSearch || !NATIVE_LIQUID_GLASS_SUPPORTED) enterSearch();
@@ -150,7 +156,7 @@ export function WorkspaceToolbar(props: {
   const searchButton = foldedSearch ? (
     <Toolbar.Button
       identifier="workspace-search"
-      accessibilityLabel={searchVisible ? gt("Close search") : searchLabel}
+      accessibilityLabel={searchVisible ? gt`Close search` : searchLabel}
       icon={searchVisible ? "xmark" : "magnifyingglass"}
       onPress={searchVisible ? () => searchRef.current?.cancelSearch() : focusSearch}
       separateBackground

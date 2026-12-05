@@ -19,7 +19,7 @@ import {
   type ResetCreditChoice,
 } from "@t3tools/shared/usageLimits";
 import { GaugeIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { Fragment, useLayoutEffect, useState } from "react";
 
 import { usePrimarySettings } from "../../hooks/useSettings";
@@ -45,14 +45,14 @@ import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsC
 import { PROVIDER_PRESENTATION } from "./usageProviders";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-const PACE: Record<LimitPace, { readonly label: string; readonly icon: typeof GaugeIcon }> = {
+const PACE: Record<LimitPace, { readonly label: string | Msg; readonly icon: typeof GaugeIcon }> = {
   ahead: {
-    label: msg("Ahead of pace: spending faster than the window elapses"),
+    label: msg`Ahead of pace: spending faster than the window elapses`,
     icon: TrendingUpIcon,
   },
-  on: { label: msg("On pace with the window"), icon: GaugeIcon },
+  on: { label: msg`On pace with the window`, icon: GaugeIcon },
   under: {
-    label: msg("Under pace: headroom left for the rest of the window"),
+    label: msg`Under pace: headroom left for the rest of the window`,
     icon: TrendingDownIcon,
   },
 };
@@ -145,20 +145,11 @@ function WindowBar({
   const summary =
     timeLeft === null
       ? resetsIn
-        ? gt("{label}: {remaining}% left, {resetsIn}", { label, remaining, resetsIn })
-        : gt("{label}: {remaining}% left", { label, remaining })
+        ? gt`${{ label }}: ${{ remaining }}% left, ${{ resetsIn }}`
+        : gt`${{ label }}: ${{ remaining }}% left`
       : resetsIn
-        ? gt("{label}: {remaining}% left, {timeLeft}% of the window left, {resetsIn}", {
-            label,
-            remaining,
-            timeLeft,
-            resetsIn,
-          })
-        : gt("{label}: {remaining}% left, {timeLeft}% of the window left", {
-            label,
-            remaining,
-            timeLeft,
-          });
+        ? gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left, ${{ resetsIn }}`
+        : gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left`;
 
   return (
     <SharedTooltipTrigger
@@ -173,10 +164,8 @@ function WindowBar({
       }
       label={
         <div className="flex flex-col gap-0.5">
-          <span className="text-foreground">{gt("{remaining}% left", { remaining })}</span>
-          {timeLeft !== null ? (
-            <span>{gt("{timeLeft}% of the window left", { timeLeft })}</span>
-          ) : null}
+          <span className="text-foreground">{gt`${{ remaining }}% left`}</span>
+          {timeLeft !== null ? <span>{gt`${{ timeLeft }}% of the window left`}</span> : null}
           {timeLeft !== null ? (
             <span className="text-muted-foreground">
               <T>The line is where even spending would be.</T>
@@ -184,7 +173,7 @@ function WindowBar({
           ) : null}
           {pace ? <Text variant="meta">{m(PACE[pace].label)}</Text> : null}
           {resetsAt ? (
-            <span className="text-muted-foreground">{gt("Resets {resetsAt}", { resetsAt })}</span>
+            <span className="text-muted-foreground">{gt`Resets ${{ resetsAt }}`}</span>
           ) : null}
           {resetsIn ? <span className="text-muted-foreground">{resetsIn}</span> : null}
         </div>
@@ -250,7 +239,7 @@ export function LimitWindows({
             </span>
             <WindowBar color={color} window={window} now={now} />
             <Text variant="meta" numeric>
-              {gt("{remaining}% left", { remaining: remainingPercent(window) })}
+              {gt`${{ remaining: remainingPercent(window) }}% left`}
             </Text>
           </Fragment>
         );
@@ -259,11 +248,11 @@ export function LimitWindows({
   );
 }
 
-const OUTCOME_TEXT: Record<ProviderConsumeResetCreditOutcome, string> = {
-  reset: msg("Reset applied. Your windows have cleared."),
-  nothingToReset: msg("Nothing to reset right now."),
-  noCredit: msg("No reset credit left."),
-  alreadyRedeemed: msg("That credit was already redeemed."),
+const OUTCOME_TEXT: Record<ProviderConsumeResetCreditOutcome, string | Msg> = {
+  reset: msg`Reset applied. Your windows have cleared.`,
+  nothingToReset: msg`Nothing to reset right now.`,
+  noCredit: msg`No reset credit left.`,
+  alreadyRedeemed: msg`That credit was already redeemed.`,
 };
 
 export function useResetCredit(environmentId: EnvironmentId) {
@@ -364,7 +353,7 @@ export function ResetCredits({
               disabled={busy || !canManageProviders}
               onClick={() => confirm(choice)}
             >
-              {busy ? gt("Using…") : choice.actionLabel}
+              {busy ? gt`Using…` : choice.actionLabel}
             </Button>
           ) : null}
         </div>

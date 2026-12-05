@@ -35,8 +35,8 @@ export function PairingPendingSurface() {
         <Link2Icon />
       </StandalonePageIcon>
       <StandaloneCardHeader
-        title={gt("Pairing with this environment")}
-        description={gt("Validating the pairing link and preparing your session.")}
+        title={gt`Pairing with this environment`}
+        description={gt`Validating the pairing link and preparing your session.`}
       />
       <div className="flex justify-end">
         <Button disabled size="standard">
@@ -62,7 +62,7 @@ export function PairingRouteSurface({
   const [autoPairToken] = useState(peekPairingTokenFromUrl);
   const [credential, setCredential] = useState(autoPairToken ?? "");
   const [failure, setFailure] = useState<PairingFailure | null>(() =>
-    initialErrorMessage ? { title: m(msg("Could not pair")), message: initialErrorMessage } : null,
+    initialErrorMessage ? { title: m(msg`Could not pair`), message: initialErrorMessage } : null,
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const autoSubmitAttemptedRef = useRef(false);
@@ -116,7 +116,7 @@ export function PairingRouteSurface({
         {failed ? <UnlinkIcon /> : <Link2Icon />}
       </StandalonePageIcon>
       <StandaloneCardHeader
-        title={failed ? gt("Pairing failed") : gt("Pairing backend")}
+        title={failed ? gt`Pairing failed` : gt`Pairing backend`}
         description={describeAuthGate(auth.bootstrapMethods, messages)}
       />
 
@@ -128,7 +128,7 @@ export function PairingRouteSurface({
             <AlertDescription>{failure.message}</AlertDescription>
             <AlertAction>
               <Button
-                aria-label={gt("Dismiss")}
+                aria-label={gt`Dismiss`}
                 onClick={() => setFailure(null)}
                 size="icon-xs"
                 variant="ghost-muted"
@@ -141,7 +141,7 @@ export function PairingRouteSurface({
 
         <Input
           id="pairing-token"
-          aria-label={gt("Pairing token")}
+          aria-label={gt`Pairing token`}
           font="mono"
           autoCapitalize="none"
           autoComplete="off"
@@ -149,7 +149,7 @@ export function PairingRouteSurface({
           disabled={isSubmitting}
           nativeInput
           onChange={(event) => setCredential(event.currentTarget.value)}
-          placeholder={gt("Paste a one-time token or pairing secret")}
+          placeholder={gt`Paste a one-time token or pairing secret`}
           spellCheck={false}
           value={credential}
         />
@@ -165,7 +165,7 @@ export function PairingRouteSurface({
           </Button>
           <Button disabled={isSubmitting} size="standard" type="submit">
             {isSubmitting ? <Spinner /> : null}
-            {isSubmitting ? gt("Pairing…") : failed ? gt("Try again") : gt("Continue")}
+            {isSubmitting ? gt`Pairing…` : failed ? gt`Try again` : gt`Continue`}
             {isSubmitting ? null : <Kbd>⏎</Kbd>}
           </Button>
         </div>
@@ -200,12 +200,12 @@ export function HostedPairingRouteSurface() {
   );
   const [message, setMessage] = useState(() =>
     origin
-      ? m(msg("This link adds a backend to this browser. Continue only if you trust it."))
+      ? m(msg`This link adds a backend to this browser. Continue only if you trust it.`)
       : request
-        ? m(msg("This pairing link has an invalid backend host."))
-        : m(msg("This pairing link is missing its backend host or token.")),
+        ? m(msg`This pairing link has an invalid backend host.`)
+        : m(msg`This pairing link is missing its backend host or token.`),
   );
-  const [errorTitle, setErrorTitle] = useState(() => m(msg("Pairing link incomplete")));
+  const [errorTitle, setErrorTitle] = useState(() => m(msg`Pairing link incomplete`));
   const [canRetry, setCanRetry] = useState(false);
   // Nothing is sent to the link's host until the user confirms.
   // The token stays in the URL until then: the root route picks this page from it.
@@ -214,24 +214,24 @@ export function HostedPairingRouteSurface() {
   const submitHostedPairingRequest = async () => {
     if (!request) {
       setStatus("error");
-      setErrorTitle(gt("Pairing link incomplete"));
-      setMessage(gt("This pairing link is missing its backend host or token."));
+      setErrorTitle(gt`Pairing link incomplete`);
+      setMessage(gt`This pairing link is missing its backend host or token.`);
       setCanRetry(false);
       return;
     }
 
     if (tokenSubmittedRef.current) {
       setStatus("error");
-      setErrorTitle(gt("Token already used"));
+      setErrorTitle(gt`Token already used`);
       setMessage(
-        gt("This one-time pairing token was already submitted. Request a new pairing link."),
+        gt`This one-time pairing token was already submitted. Request a new pairing link.`,
       );
       setCanRetry(false);
       return;
     }
 
     setStatus("pairing");
-    setMessage(gt("Connecting to this backend."));
+    setMessage(gt`Connecting to this backend.`);
     setCanRetry(false);
     tokenSubmittedRef.current = true;
     stripPairingTokenFromUrl();
@@ -244,21 +244,18 @@ export function HostedPairingRouteSurface() {
       setStatus("paired");
       setMessage(
         request.label
-          ? gt("{environment} is saved in this browser.", { environment: request.label })
-          : gt("The environment is saved in this browser."),
+          ? gt`${{ environment: request.label }} is saved in this browser.`
+          : gt`The environment is saved in this browser.`,
       );
       return;
     }
 
     tokenSubmittedRef.current = false;
     setStatus("error");
-    setErrorTitle(gt("Could not pair"));
+    setErrorTitle(gt`Could not pair`);
     setCanRetry(true);
     setMessage(
-      gt(
-        "{error} If the backend accepted this one-time token, request a new pairing link before retrying.",
-        { error: errorMessageFromUnknown(squashAtomCommandFailure(result)) },
-      ),
+      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result)) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
     );
   };
 
@@ -270,15 +267,15 @@ export function HostedPairingRouteSurface() {
       <StandaloneCardHeader
         title={
           status === "paired"
-            ? gt("Backend paired")
+            ? gt`Backend paired`
             : status === "error"
-              ? gt("Pairing failed")
+              ? gt`Pairing failed`
               : status === "confirm"
-                ? gt("Add this backend?")
-                : gt("Pairing backend")
+                ? gt`Add this backend?`
+                : gt`Pairing backend`
         }
         description={
-          status === "error" ? gt("This browser could not pair with the backend.") : message
+          status === "error" ? gt`This browser could not pair with the backend.` : message
         }
       />
 
@@ -365,43 +362,39 @@ function describePairingFailure(error: unknown): PairingFailure {
   switch (tag) {
     case "PrimaryEnvironmentPairingCredentialRejectedError":
       return {
-        title: m(msg("Token not accepted")),
+        title: m(msg`Token not accepted`),
         message: m(
-          msg(
-            "This token is invalid, expired, or already used. Request a new pairing link and try again.",
-          ),
+          msg`This token is invalid, expired, or already used. Request a new pairing link and try again.`,
         ),
       };
     case "PrimaryEnvironmentPairingCredentialRequiredError":
       return {
-        title: m(msg("Token required")),
-        message: m(msg("Paste a pairing token to continue.")),
+        title: m(msg`Token required`),
+        message: m(msg`Paste a pairing token to continue.`),
       };
     case "PrimaryEnvironmentAuthSessionTimeoutError":
       return {
-        title: m(msg("Session did not start")),
+        title: m(msg`Session did not start`),
         message: m(
-          msg("The server accepted the token but the session did not start. Reload the app."),
+          msg`The server accepted the token but the session did not start. Reload the app.`,
         ),
       };
     case "PrimaryEnvironmentRequestError":
       return isPrimaryEnvironmentRequestError(error) && error.responded
         ? {
-            title: m(msg("Server error (HTTP {status})", { status: error.status })),
+            title: m(msg`Server error (HTTP ${{ status: error.status }})`),
             message: m(
-              msg("This T3 Code server answered with an error. Try again, or check its logs."),
+              msg`This T3 Code server answered with an error. Try again, or check its logs.`,
             ),
           }
         : {
-            title: m(msg("Server unreachable")),
+            title: m(msg`Server unreachable`),
             message: m(
-              msg(
-                "Could not reach this T3 Code server. Check that it is running and reachable from this browser.",
-              ),
+              msg`Could not reach this T3 Code server. Check that it is running and reachable from this browser.`,
             ),
           };
     default:
-      return { title: m(msg("Could not pair")), message: errorMessageFromUnknown(error) };
+      return { title: m(msg`Could not pair`), message: errorMessageFromUnknown(error) };
   }
 }
 
@@ -414,7 +407,7 @@ function errorMessageFromUnknown(error: unknown): string {
     return error;
   }
 
-  return m(msg("Authentication failed."));
+  return m(msg`Authentication failed.`);
 }
 
 function describeAuthGate(
@@ -423,11 +416,11 @@ function describeAuthGate(
 ): string {
   if (bootstrapMethods.includes("desktop-bootstrap")) {
     return resolve(
-      msg("This environment expects a trusted pairing credential before the app can connect."),
+      msg`This environment expects a trusted pairing credential before the app can connect.`,
     );
   }
 
-  return resolve(msg("Enter a pairing token to start a session with this environment."));
+  return resolve(msg`Enter a pairing token to start a session with this environment.`);
 }
 
 function describeSupportedMethods(
@@ -439,23 +432,17 @@ function describeSupportedMethods(
     bootstrapMethods.includes("one-time-token")
   ) {
     return resolve(
-      msg(
-        "Desktop-managed pairing and one-time pairing tokens are both accepted for this environment.",
-      ),
+      msg`Desktop-managed pairing and one-time pairing tokens are both accepted for this environment.`,
     );
   }
 
   if (bootstrapMethods.includes("desktop-bootstrap")) {
     return resolve(
-      msg(
-        "This environment is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
-      ),
+      msg`This environment is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.`,
     );
   }
 
   return resolve(
-    msg(
-      "This environment accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
-    ),
+    msg`This environment accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.`,
   );
 }

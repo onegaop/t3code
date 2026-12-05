@@ -1,8 +1,11 @@
+import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
+import "~/index.css";
+
 import { RegistryProvider } from "@effect/atom-react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent, type Locator } from "vite-plus/test/browser";
+import { userEvent, page, type Locator } from "vite-plus/test/browser";
 
-import { act, render } from "../../../test/render";
+import { render, act } from "../../../test/render";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import * as atomCommands from "../../state/use-atom-command";
 
@@ -47,8 +50,6 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
     };
   }) as never,
 }));
-
-import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { KeybindingsSettingsPanel } from "./KeybindingsSettings";
 
 // The modal dialog's inert layer swallows pointer events in this harness, so drive the DOM.

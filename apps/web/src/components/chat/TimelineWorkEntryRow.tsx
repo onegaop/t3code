@@ -51,7 +51,7 @@ import {
   turnItemNeedsDetailFetch,
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { claudeSkillInvocation } from "@t3tools/shared/toolActivity";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, select, part, plural } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   workEntryDisplayIndicatesToolFailure,
@@ -63,6 +63,8 @@ import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { workGroupImageGallery } from "./markdownImageGallery";
 import { McpSignInAction } from "./McpSignInAction";
+import { useMcpServerIcon } from "./McpServerIconsContext";
+import { McpSignInCard } from "./McpSignInCard";
 import * as DateTime from "effect/DateTime";
 import {
   ChevronRightIcon,
@@ -174,10 +176,17 @@ export function threadReadLabel(
     ...target,
     status,
     text: resolve(
-      msg(
-        "{status, select, inProgress {Reading thread “{title}”} completed {Read thread “{title}”} failed {Failed to read thread “{title}”} declined {Declined to read thread “{title}”} stopped {Stopped reading thread “{title}”} other {Reading thread “{title}”}}",
-        { status, title: target.title },
-      ),
+      msg`${select(
+        { status },
+        {
+          inProgress: part`Reading thread “${{ title: target.title }}”`,
+          completed: part`Read thread “${{ title: target.title }}”`,
+          failed: part`Failed to read thread “${{ title: target.title }}”`,
+          declined: part`Declined to read thread “${{ title: target.title }}”`,
+          stopped: part`Stopped reading thread “${{ title: target.title }}”`,
+          other: part`Reading thread “${{ title: target.title }}”`,
+        },
+      )}`,
     ),
   };
 }
@@ -294,16 +303,17 @@ type WorkEntryRowProps = {
   onContentReady?: (() => void) | undefined;
   /** A failed test run reads in the error tone, keeping its own tool icon. */
   severeFailure?: boolean | undefined;
+  groupAnchorKey?: string | undefined;
 };
 
 export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEntryRowProps) {
-  const ctx = use(TimelineRowCtx);
   const item = props.workEntry.projectedItem?.item;
   const childThreadId =
     item?.type === "notification" ? notificationChildThreadId(item.source) : undefined;
   if (item?.type !== "notification" || childThreadId === undefined) {
     return <WorkEntryLogRow {...props} />;
   }
+  const ctx = use(TimelineRowCtx);
   return (
     <SubagentNotificationLink
       parentRef={scopeThreadRef(ctx.activeThreadEnvironmentId, item.threadId)}
@@ -339,8 +349,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     displayLabel,
     expandable = true,
     severeFailure = false,
+    groupAnchorKey,
   } = props;
   const ctx = use(TimelineRowCtx);
+  const serverIcon = useMcpServerIcon(workEntry.toolSource?.key);
   const gt = useGT();
   const m = useMessages();
   const { threadRef, onImageExpand, timestampFormat } = ctx;
@@ -359,23 +371,24 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       ? notificationChildThreadId(workEntry.projectedItem.item.source)
       : undefined;
   const groupView = use(WorkGroupViewCtx);
-  const [expanded, setExpanded] = useState(
-    () => groupView?.state.expandedEntries.has(workEntry.id) ?? false,
-  );
+  const expandedEntries =
+    groupView?.state.expandedEntries ?? ctx.workGroupViewState.expandedEntries;
+  const [expanded, setExpanded] = useState(() => expandedEntries.has(workEntry.id));
   const syncLayout = useSyncLayout();
   const onInitialOutputReady = () => {
     if (groupView) groupView.onContentReady?.(workEntry.id);
-    else props.onContentReady?.();
+    else if (props.onContentReady) props.onContentReady();
+    else if (groupAnchorKey !== undefined)
+      ctx.onWorkEntryContentReady?.(groupAnchorKey, workEntry.id);
   };
   const toggleExpanded = () => {
     const next = !expanded;
-    if (groupView) {
-      groupView.onToggleEntry(!next, workEntry.id);
-      if (next) groupView.state.expandedEntries.add(workEntry.id);
-      else groupView.state.expandedEntries.delete(workEntry.id);
-    } else {
-      props.onToggleEntry?.(!next);
-    }
+    if (groupView) groupView.onToggleEntry(!next, workEntry.id);
+    else if (props.onToggleEntry) props.onToggleEntry(!next);
+    else if (groupAnchorKey !== undefined)
+      ctx.onToggleWorkEntry(groupAnchorKey, !next, workEntry.id);
+    if (next) expandedEntries.add(workEntry.id);
+    else expandedEntries.delete(workEntry.id);
     setExpanded(next);
     syncLayout();
   };
@@ -386,8 +399,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const previewText =
     isReasoning && expanded
       ? workEntry.toolLifecycleStatus === "inProgress"
-        ? gt("Thinking")
-        : gt("Thought")
+        ? gt`Thinking`
+        : gt`Thought`
       : questionHeading || (displayLabel ?? workEntryDisplayLabel(workEntry, workspaceRoot, m));
   const item = workEntry.projectedItem?.item;
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
@@ -403,6 +416,23 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   }, [labelOnly, expanded, previewText]);
   const wrapLabel = expanded && labelOnly;
   if (item?.type === "approval_request") return <ApprovalWorkEntryRow item={item} />;
+  const notice = workEntry.structuredPayload;
+  // The sign-in that finishes a server an agent added for the user; other notices stay rows.
+  if (
+    notice?.type === "system_notice" &&
+    notice.mcpSignIn?.requested === true &&
+    notice.providerThreadId !== null
+  ) {
+    return (
+      <McpSignInCard
+        environmentId={ctx.activeThreadEnvironmentId}
+        threadId={notice.threadId}
+        providerThreadId={notice.providerThreadId}
+        server={notice.mcpSignIn.server}
+        noticeAt={DateTime.toEpochMillis(notice.updatedAt)}
+      />
+    );
+  }
   if (item?.type === "error" && item.status === "failed") {
     const warning = item.failure.class === "usage_limit";
     const resetAt = item.failure.resetAt;
@@ -415,8 +445,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       : null;
     const label = warning
       ? resetTime
-        ? gt("Usage limit reached. Retry after {resetTime}.", { resetTime })
-        : gt("Usage limit reached.")
+        ? gt`Usage limit reached. Retry after ${{ resetTime }}.`
+        : gt`Usage limit reached.`
       : workEntry.label;
     const retryRunId =
       item.runId !== null &&
@@ -492,7 +522,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const entryIconName = replacesIcon ? "circle-alert" : workEntryIconName(workEntry);
   const entryToolIcon = replacesIcon
     ? undefined
-    : (workEntry.toolIcon ?? workEntry.toolSource?.icon);
+    : (workEntry.toolIcon ?? workEntry.toolSource?.icon ?? serverIcon);
   const editItem = workEntry.projectedItem?.item ?? workEntry.structuredPayload;
   const editCounts =
     editItem?.type === "file_change" &&
@@ -523,12 +553,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     payload?.type === "dynamic_tool"
       ? claudeSkillInvocation(payload.toolName, payload.input)
       : undefined;
-  const plainOutput =
-    toolGroupAction(workEntry) === "read"
-      ? workEntryReadOutput(workEntry, workspaceRoot)
-      : skill
-        ? (skill.args ?? null)
-        : undefined;
+  const fileRead = toolGroupAction(workEntry) === "read";
+  const plainOutput = fileRead
+    ? workEntryReadOutput(workEntry, workspaceRoot)
+    : skill
+      ? (skill.args ?? null)
+      : undefined;
   const viewedImagePath = workEntryViewedImagePath(workEntry);
   const shownImage = workEntriesViewedImages([workEntry])[0];
   const viewedImage =
@@ -557,10 +587,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         ? plainOutput
         : buildToolCallExpandedBody(workEntry, workspaceRoot, previewText, m)
       : null;
-  const plainOutputFetches =
+  const plainBody = expandedBody ? (
+    <pre className={WORK_LOG_OUTPUT_CLASS_NAME}>{expandedBody}</pre>
+  ) : null;
+  const showsPlainToolOutput =
     plainOutput !== undefined &&
-    workEntry.projectedItem !== undefined &&
-    turnItemNeedsDetailFetch(workEntry.projectedItem.item);
+    item !== undefined &&
+    (turnItemNeedsDetailFetch(item) ||
+      (fileRead && item.type === "dynamic_tool" && item.output != null));
   // A notice's details repeat its row, so it expands only to show text the row cuts off.
   const canExpandProjectedItem =
     expandable &&
@@ -571,7 +605,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           inspectedItem ||
           viewedImage ||
           workEntry.questionAnswer ||
-          plainOutputFetches ||
+          showsPlainToolOutput ||
           (isReasoning && workEntry.detail?.trim()),
         ));
   const iconWrapperClass = cn(
@@ -597,16 +631,25 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const accessiblePreview = [
     [threadLabel?.text ?? previewText, answerPreview].filter(Boolean).join(": "),
     editCounts
-      ? gt(
-          "{additions, plural, one {{additions} addition} other {{additions} additions}}, {deletions, plural, one {{deletions} deletion} other {{deletions} deletions}}",
-          editCounts,
-        )
+      ? gt`${plural(
+          { additions: editCounts.additions },
+          {
+            one: part`${{ count: editCounts.additions }} addition`,
+            other: part`${{ count: editCounts.additions }} additions`,
+          },
+        )}, ${plural(
+          { deletions: editCounts.deletions },
+          {
+            one: part`${{ count: editCounts.deletions }} deletion`,
+            other: part`${{ count: editCounts.deletions }} deletions`,
+          },
+        )}`
       : null,
   ]
     .filter(Boolean)
     .join(", ");
   const accessibleDisplayText = showFailedIndicator
-    ? gt("{label}, tool call failed", { label: accessiblePreview })
+    ? gt`${{ label: accessiblePreview }}, tool call failed`
     : accessiblePreview;
   const rowToggleProps = canExpandProjectedItem
     ? {
@@ -635,7 +678,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         <span
           className={iconWrapperClass}
           role={showFailedIndicator ? "img" : undefined}
-          aria-label={showFailedIndicator ? gt("Tool call failed") : undefined}
+          aria-label={showFailedIndicator ? gt`Tool call failed` : undefined}
         >
           <ToolActivityIconView
             icon={entryToolIcon}
@@ -678,8 +721,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                   parseRawHtml={false}
                   extensions={
                     workEntry.toolLifecycleStatus === "inProgress"
-                      ? thoughtPreviewMarkdown(gt("Thinking"))
-                      : thoughtPreviewMarkdown(gt("Thought"))
+                      ? thoughtPreviewMarkdown(gt`Thinking`)
+                      : thoughtPreviewMarkdown(gt`Thought`)
                   }
                 />
               ) : threadLabel ? (
@@ -737,8 +780,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               className="shrink-0 rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               aria-label={
                 createdThread.title != null
-                  ? gt("Open {title}", { title: createdThread.title })
-                  : gt("Open created thread")
+                  ? gt`Open ${{ title: createdThread.title }}`
+                  : gt`Open created thread`
               }
               onClick={(event) => {
                 event.stopPropagation();
@@ -751,7 +794,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           ) : null}
           {notifiedSubagentThreadId ? (
             <InlineButton
-              aria-label={gt("Open subagent thread")}
+              aria-label={gt`Open subagent thread`}
               onClick={(event) => {
                 event.stopPropagation();
                 ctx.onOpenThread(notifiedSubagentThreadId);
@@ -797,7 +840,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       !labelOnly &&
       !workEntry.questionAnswer &&
       canExpandProjectedItem &&
-      (expandedBody || inspectedItem || viewedImage || plainOutputFetches) ? (
+      (expandedBody || inspectedItem || viewedImage || showsPlainToolOutput) ? (
         <WorkLogDetails kind={item?.type === "file_change" ? "compact-panel" : "panel"}>
           {viewedImage && threadRef ? (
             <ChatMarkdownAssetImage
@@ -822,22 +865,21 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               onImageExpand={expandImage}
               source={ctx.turnItemSource}
             />
+          ) : showsPlainToolOutput && workEntry.projectedItem ? (
+            <FetchedToolOutput
+              onInitialOutputReady={onInitialOutputReady}
+              projectedItem={workEntry.projectedItem}
+              environmentId={ctx.activeThreadEnvironmentId}
+              fileRead={fileRead}
+              cwd={ctx.markdownCwd ?? workspaceRoot}
+              workspaceRoot={workspaceRoot}
+              fallbackBody={plainBody}
+              onImageExpand={expandImage}
+              source={ctx.turnItemSource}
+              showsViewedImage={Boolean(viewedImage)}
+            />
           ) : (
-            <>
-              {expandedBody ? (
-                <pre className={WORK_LOG_OUTPUT_CLASS_NAME}>{expandedBody}</pre>
-              ) : null}
-              {plainOutputFetches && workEntry.projectedItem ? (
-                <FetchedToolOutput
-                  onInitialOutputReady={onInitialOutputReady}
-                  projectedItem={workEntry.projectedItem}
-                  environmentId={ctx.activeThreadEnvironmentId}
-                  onImageExpand={expandImage}
-                  source={ctx.turnItemSource}
-                  showImages={viewedImage === null}
-                />
-              ) : null}
-            </>
+            plainBody
           )}
         </WorkLogDetails>
       ) : null}

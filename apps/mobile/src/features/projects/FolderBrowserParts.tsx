@@ -37,7 +37,7 @@ export function ProjectPathInput(props: FolderPathField & { readonly autoFocus: 
   const gt = useGT();
   return (
     <TextInput
-      accessibilityLabel={gt("Folder path")}
+      accessibilityLabel={gt`Folder path`}
       className="min-h-12 rounded-[24px] px-4 py-2.5 text-base leading-snug"
       value={props.value}
       onChangeText={(text) => props.onChangeText(resolvePastedPath(props.value, text))}
@@ -166,8 +166,8 @@ export function FolderSearchBar(props: {
       />
       <TextInput
         className="min-h-9 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 py-0 text-sm"
-        accessibilityLabel={gt("Search folders")}
-        placeholder={gt("Search folders")}
+        accessibilityLabel={gt`Search folders`}
+        placeholder={gt`Search folders`}
         value={props.value}
         onChangeText={props.onChangeText}
         autoCapitalize="none"
@@ -181,7 +181,7 @@ export function FolderSearchBar(props: {
       {props.value.length > 0 ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Clear search")}
+          accessibilityLabel={gt`Clear search`}
           hitSlop={14}
           onPress={() => props.onChangeText("")}
           className="active:opacity-70"

@@ -1,7 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, PullRequestDetail, PullRequestRef } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
-import { useState } from "react";
+import { msg, T, useGT, select } from "gt-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
 import { m } from "~/i18n/messages";
@@ -37,7 +37,6 @@ export function PullRequestTitleEditor({
   const update = useAtomCommand(pullRequestEnvironment.update, { reportFailure: false });
   const gt = useGT();
   const [titleSaving, setTitleSaving] = useState(false);
-
   const saveTitle = async (next: string) => {
     const title = next.trim();
     if (!canWriteSourceControl || titleSaving) return;
@@ -54,10 +53,10 @@ export function PullRequestTitleEditor({
       onValueChange(title);
       toastManager.add({
         type: "error",
-        title: m(msg("The title could not be saved")),
+        title: m(msg`The title could not be saved`),
         description: readableFailure(
           squashAtomCommandFailure(result),
-          m(msg("The host refused the new title.")),
+          m(msg`The host refused the new title.`),
         ),
       });
     }
@@ -71,12 +70,10 @@ export function PullRequestTitleEditor({
       onDraftChange={onValueChange}
       saving={titleSaving}
       canSave={canWriteSourceControl}
-      label={gt(
-        "{term, select, mr {Merge request} cr {Change request} other {Pull request}} title",
-        {
-          term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest),
-        },
-      )}
+      label={gt`${select(
+        { term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest) },
+        { mr: "Merge request", cr: "Change request", other: "Pull request" },
+      )} title`}
       onSave={(next) => void saveTitle(next)}
     />
   );
@@ -106,6 +103,16 @@ export function WorkItemTitleEditor({
   onSave: (draft: string) => void;
 }) {
   const gt = useGT();
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const editing = draft !== null;
+  const wasEditing = useRef(editing);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus the edit button once the committed title replaces the field
+  useLayoutEffect(() => {
+    if (wasEditing.current && !editing && document.activeElement === document.body) {
+      editButtonRef.current?.focus({ preventScroll: true });
+    }
+    wasEditing.current = editing;
+  }, [editing]);
   if (draft === null) {
     return (
       <PullRequestDetailTitleRow className="group gap-1">
@@ -119,7 +126,8 @@ export function WorkItemTitleEditor({
         />
         {canEdit ? (
           <PullRequestEditButton
-            aria-label={gt("Edit title")}
+            ref={editButtonRef}
+            aria-label={gt`Edit title`}
             onClick={() => onDraftChange(title)}
           />
         ) : null}
@@ -127,7 +135,17 @@ export function WorkItemTitleEditor({
     );
   }
   return (
-    <div className="space-y-2">
+    <div
+      className="space-y-2"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        onDraftChange(null);
+      }}
+    >
       <Input
         autoFocus
         size="sm"
@@ -140,10 +158,6 @@ export function WorkItemTitleEditor({
           if (event.key === "Enter") {
             event.preventDefault();
             onSave(draft);
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            onDraftChange(null);
           }
         }}
       />
@@ -157,7 +171,7 @@ export function WorkItemTitleEditor({
           disabled={!canSave || saving || draft.trim().length === 0}
           onClick={() => onSave(draft)}
         >
-          {saving ? gt("Saving...") : gt("Save")}
+          {saving ? gt`Saving...` : gt`Save`}
         </Button>
       </div>
     </div>

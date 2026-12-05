@@ -1,6 +1,5 @@
-import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { type EnvironmentId, FilesystemBrowseError } from "@t3tools/contracts";
+export { resolveAddProjectEnvironment } from "@t3tools/client-runtime/operations/projects";
+import { FilesystemBrowseError } from "@t3tools/contracts";
 import {
   isHostPath,
   normalizeProjectPathForComparison,
@@ -72,29 +71,6 @@ export function resolveNewProjectLocation(input: {
 export function isWholeHostLocationPath(path: string): boolean {
   const trimmed = path.trim();
   return trimmed === "~" || isHostPath(trimmed);
-}
-
-export function resolveAddProjectEnvironment<
-  T extends {
-    readonly environmentId: EnvironmentId;
-    readonly connectionState: EnvironmentConnectionPhase;
-  },
->(environmentOptions: ReadonlyArray<T>, requestedEnvironmentId: EnvironmentId | null): T | null {
-  if (requestedEnvironmentId !== null) {
-    return (
-      environmentOptions.find(
-        (environment) =>
-          environment.environmentId === requestedEnvironmentId &&
-          canCreateProjectInEnvironment(environment.connectionState),
-      ) ?? null
-    );
-  }
-
-  return (
-    environmentOptions.find((environment) =>
-      canCreateProjectInEnvironment(environment.connectionState),
-    ) ?? null
-  );
 }
 
 interface StackRoute {

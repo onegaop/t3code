@@ -1,5 +1,5 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { useGT } from "gt-react";
+import { useGT, plural, part, select } from "gt-react";
 import { ArrowRightIcon, ChevronDownIcon } from "lucide-react";
 import { Fragment, useState, type ComponentProps } from "react";
 
@@ -181,14 +181,7 @@ export function PullRequestStackGroup({
     <button
       type="button"
       aria-expanded={open}
-      aria-label={gt(
-        "{count, plural, other {Stack of {count} {term, select, mr {merge requests} cr {change requests} other {pull requests}} from {reference}}}",
-        {
-          count: entries.length,
-          term: changeRequestTermKind(terminology),
-          reference: `#${bottom.number}`,
-        },
-      )}
+      aria-label={gt`Stack of ${{ count: entries.length }} ${select({ term: changeRequestTermKind(terminology) }, { mr: "merge requests", cr: "change requests", other: "pull requests" })} from #${{ number: bottom.number }}`}
       onClick={() => setOpen((value) => !value)}
       className={cn(
         PULL_REQUEST_ROW_CLASS,
@@ -286,8 +279,8 @@ export function PullRequestStackGroup({
             <span className="flex items-center gap-1.25">
               <PullRequestGlyph.draft aria-hidden className="size-3 shrink-0" />
               {entries.length === 2
-                ? gt("Both drafts", { $context: "a stack of two draft pull requests" })
-                : gt("{count, plural, other {All {count} drafts}}", { count: entries.length })}
+                ? gt({ context: "a stack of two draft pull requests" })`Both drafts`
+                : gt`${plural({ count: entries.length }, { other: part`All ${{ count: entries.length }} drafts` })}`}
             </span>
           ) : (
             pullRequestRowStatus(worst, sameRank ? "" : `#${worst.number}: `)

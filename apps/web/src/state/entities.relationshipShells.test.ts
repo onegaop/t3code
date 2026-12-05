@@ -6,8 +6,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { selectThreadRelationshipShells } from "./entities";
 
-type Projection = Parameters<typeof selectThreadRelationshipShells>[1];
-
 const shell = (id: string, parentThreadId: string | null = null) =>
   ({
     id,
@@ -16,6 +14,8 @@ const shell = (id: string, parentThreadId: string | null = null) =>
   }) as unknown as OrchestrationV2ThreadShell;
 
 const threadId = "current" as OrchestrationV2ThreadShell["id"];
+
+type Projection = Parameters<typeof selectThreadRelationshipShells>[1];
 
 describe("selectThreadRelationshipShells", () => {
   it("keeps the thread, its parent, its siblings, its children and the threads its projection names", () => {

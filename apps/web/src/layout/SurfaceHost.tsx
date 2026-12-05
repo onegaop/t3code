@@ -33,6 +33,7 @@ import {
 import { noteStripScroll, PaneMotionSnapshot, usePaneMotion } from "../motion/paneMotion";
 import {
   ChatPanelAnimationSuppressionProvider,
+  usePanelAnimationSettings,
   usePanelNavigationSuppression,
 } from "../panelAnimations";
 import {
@@ -171,7 +172,7 @@ function UnseenPeekDot({ side, tabId }: { side: "left" | "right"; tabId: string 
     <Button
       variant="ghost"
       size="icon-fixed-xs"
-      aria-label={side === "left" ? gt("New pane to the left") : gt("New pane to the right")}
+      aria-label={side === "left" ? gt`New pane to the left` : gt`New pane to the right`}
       data-layout-unseen-peek={side}
       className={cn(
         "absolute top-1/2 z-30 -translate-y-1/2",
@@ -2117,10 +2118,12 @@ const LayoutChatSurfaceBody = memo(function LayoutChatSurfaceBody({
   // Panel motion holds off for this chat's own first frame and thread swaps.
   // The window-wide suppression flips on every navigation, and every focus
   // move navigates, so it re-rendered every mounted chat twice per keypress.
+  const { active: panelAnimationsActive } = usePanelAnimationSettings();
   const panelAnimationsSuppressed = usePanelNavigationSuppression(
     shownTarget.kind === "draft"
       ? `draft:${shownTarget.draftId}`
       : scopedThreadKey(shownTarget.threadRef),
+    panelAnimationsActive,
   );
   // Paint the pane before rendering ChatView in a separate task. Avoid transitions, whose
   // interruption can destroy the composer editor beneath the pane. The first frame after a

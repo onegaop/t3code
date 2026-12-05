@@ -2,7 +2,7 @@ import { Badge } from "~/components/ui/badge";
 import { Spinner } from "~/components/ui/spinner";
 import { AuthFilesystemReadScope, type ProjectContentMatch } from "@t3tools/contracts";
 
-import { T, useGT, useMessages } from "gt-react";
+import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { CaseSensitiveIcon, RegexIcon, WholeWordIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -86,10 +86,10 @@ function EmptyContentSearchDialog(props: { readonly escapeLabel: string }) {
   const gt = useGT();
   return (
     <CommandPaletteContent
-      aria-label={gt("Search project contents")}
+      aria-label={gt`Search project contents`}
       escapeLabel={props.escapeLabel}
-      footerActionLabel={gt("Open file")}
-      inputProps={{ disabled: true, placeholder: gt("Search project contents…"), iconSize: "sm" }}
+      footerActionLabel={gt`Open file`}
+      inputProps={{ disabled: true, placeholder: gt`Search project contents…`, iconSize: "sm" }}
       mode="none"
       panelSize="fill"
       testId="project-content-search"
@@ -114,6 +114,7 @@ function OpenContentSearchDialog(props: {
   const { target } = props;
   const gt = useGT();
   const messages = useMessages();
+  const locale = useLocale();
   const { resolvedTheme } = useTheme();
   const renderedAppearance = useRenderedAppearance();
   const [query, setQuery] = useState("");
@@ -121,6 +122,7 @@ function OpenContentSearchDialog(props: {
   const [wholeWord, setWholeWord] = useState(false);
   const [useRegex, setUseRegex] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [scrollSelectionIntoView, setScrollSelectionIntoView] = useState(true);
 
   const [visibleCount, setVisibleCount] = useState(VISIBLE_MATCH_WINDOW);
 
@@ -141,6 +143,7 @@ function OpenContentSearchDialog(props: {
   if (resultsFor !== matches) {
     setResultsFor(matches);
     setSelectedIndex(0);
+    setScrollSelectionIntoView(true);
     setVisibleCount(VISIBLE_MATCH_WINDOW);
   }
   if (selectedIndex >= visibleCount) {
@@ -173,36 +176,39 @@ function OpenContentSearchDialog(props: {
   const resultCount =
     search.canReadFiles && search.hasQuery && !showSearchStatus
       ? search.truncated
-        ? gt(
-            "{fileCount, plural, one {{results}+ results in {files} file} other {{results}+ results in {files} files}}",
+        ? gt`${{ results: matches.length.toLocaleString(locale) }}+ results in ${plural(
+            { fileCount },
             {
-              fileCount,
-              results: matches.length.toLocaleString(),
-              files: fileCount.toLocaleString(),
+              one: part`${{ files: fileCount.toLocaleString(locale) }} file`,
+              other: part`${{ files: fileCount.toLocaleString(locale) }} files`,
             },
-          )
-        : gt(
-            "{resultCount, plural, one {{results} result} other {{results} results}} in {fileCount, plural, one {{files} file} other {{files} files}}",
+          )}`
+        : gt`${plural(
+            { resultCount: matches.length },
             {
-              resultCount: matches.length,
-              results: matches.length.toLocaleString(),
-              fileCount,
-              files: fileCount.toLocaleString(),
+              one: part`${{ results: matches.length.toLocaleString(locale) }} result`,
+              other: part`${{ results: matches.length.toLocaleString(locale) }} results`,
             },
-          )
+          )} in ${plural(
+            { fileCount },
+            {
+              one: part`${{ files: fileCount.toLocaleString(locale) }} file`,
+              other: part`${{ files: fileCount.toLocaleString(locale) }} files`,
+            },
+          )}`
       : null;
 
   return (
     <CommandPaletteContent
-      aria-label={gt("Search file contents in {project}", { project: target.projectName })}
+      aria-label={gt`Search file contents in ${{ project: target.projectName }}`}
       escapeLabel={props.escapeLabel}
-      footerActionLabel={gt("Open file")}
+      footerActionLabel={gt`Open file`}
       inputAccessory={
         <div className="absolute inset-e-2.5 top-1/2 flex shrink-0 -translate-y-1/2 items-center gap-0.5 rounded-control border border-border surface-well p-0.5">
           <SearchOptionButton
             active={caseSensitive}
             disabled={!search.canReadFiles}
-            label={gt("Match case")}
+            label={gt`Match case`}
             onClick={() => setCaseSensitive((current) => !current)}
           >
             <CaseSensitiveIcon aria-hidden="true" />
@@ -210,7 +216,7 @@ function OpenContentSearchDialog(props: {
           <SearchOptionButton
             active={wholeWord}
             disabled={!search.canReadFiles}
-            label={gt("Match whole word")}
+            label={gt`Match whole word`}
             onClick={() => setWholeWord((current) => !current)}
           >
             <WholeWordIcon aria-hidden="true" />
@@ -218,7 +224,7 @@ function OpenContentSearchDialog(props: {
           <SearchOptionButton
             active={useRegex}
             disabled={!search.canReadFiles}
-            label={gt("Use regular expression")}
+            label={gt`Use regular expression`}
             onClick={() => setUseRegex((current) => !current)}
           >
             <RegexIcon aria-hidden="true" />
@@ -229,14 +235,16 @@ function OpenContentSearchDialog(props: {
         iconSize: "sm",
         className: "pe-30",
         disabled: !search.canReadFiles,
-        placeholder: gt("Search in {project}", { project: target.projectName }),
+        placeholder: gt`Search in ${{ project: target.projectName }}`,
         onKeyDown: (event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
           if (event.key === "ArrowDown" && matches.length > 0) {
             event.preventDefault();
+            setScrollSelectionIntoView(true);
             setSelectedIndex((current) => (current + 1) % matches.length);
           } else if (event.key === "ArrowUp" && matches.length > 0) {
             event.preventDefault();
+            setScrollSelectionIntoView(true);
             setSelectedIndex((current) => (current - 1 + matches.length) % matches.length);
           } else if (event.key === "Enter") {
             if (!canOpenMatches) {
@@ -283,12 +291,12 @@ function OpenContentSearchDialog(props: {
       {matches.length === 0 ? (
         <div className="flex flex-1 items-center justify-center px-6 text-center text-body text-muted-foreground">
           {search.isCheckingAccess
-            ? gt("Checking file access…")
+            ? gt`Checking file access…`
             : !search.canReadFiles
               ? search.error
               : search.hasQuery && !search.isPending && !search.error
-                ? gt("No results found.")
-                : gt("Type to search across your project.")}
+                ? gt`No results found.`
+                : gt`Type to search across your project.`}
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1" scrollFade>
@@ -317,15 +325,20 @@ function OpenContentSearchDialog(props: {
                       type="button"
                       key={`${match.path}:${match.lineNumber}:${match.resultIndex}`}
                       ref={
-                        match.resultIndex === selectedIndex ? scrollSelectedRowIntoView : undefined
+                        scrollSelectionIntoView && match.resultIndex === selectedIndex
+                          ? scrollSelectedRowIntoView
+                          : undefined
                       }
                       className={cn(
-                        "flex h-7 w-full min-w-0 items-center gap-3 px-3 text-left font-mono text-meta rounded-control hover:bg-(--search-hit-fill) disabled:pointer-events-none",
+                        "flex h-7 w-full min-w-0 scroll-mt-2 items-center gap-3 px-3 text-left font-mono text-meta rounded-control hover:bg-(--search-hit-fill) disabled:pointer-events-none",
                         match.resultIndex === selectedIndex &&
                           "bg-(--search-hit-fill) text-strong-foreground",
                       )}
                       disabled={!canOpenMatches}
-                      onMouseEnter={() => setSelectedIndex(match.resultIndex)}
+                      onMouseEnter={() => {
+                        setScrollSelectionIntoView(false);
+                        setSelectedIndex(match.resultIndex);
+                      }}
                       onClick={() => openMatch(match)}
                     >
                       <span className="w-10 shrink-0 text-right tabular-nums text-(--search-line-number)">

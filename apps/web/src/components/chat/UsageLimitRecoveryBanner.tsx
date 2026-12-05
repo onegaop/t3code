@@ -49,8 +49,8 @@ function formatTimeUntil(ms: number, resolve: MessageResolver = m): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
   const hours = Math.floor(minutes / 60);
   return hours > 0
-    ? resolve(msg("in {hours}h {minutes}m", { hours, minutes: minutes % 60 }))
-    : resolve(msg("in {minutes}m", { minutes }));
+    ? resolve(msg`in ${{ hours }}h ${{ minutes: minutes % 60 }}m`)
+    : resolve(msg`in ${{ minutes }}m`);
 }
 
 /** Counts down to the reset. It re-renders once a minute, never per frame. */
@@ -61,7 +61,7 @@ function ResetCountdown({ resetAt }: { resetAt: string }) {
   const remainingMs = deadline - Date.parse(`${useNowMinute()}:00.000Z`);
   return !passed && remainingMs > 0
     ? formatTimeUntil(remainingMs, messages)
-    : messages(msg("now", { $context: "the usage limit resets now" }));
+    : messages(msg({ context: "the usage limit resets now" })`now`);
 }
 
 function parseEpochMs(isoDate: string | null): number | null {
@@ -133,15 +133,15 @@ export function usageLimitRecoveryBannerItem(
       <ResetCountdown resetAt={displayAt} />
     ) : formattedTime !== null ? (
       resetPassed ? (
-        resolve(msg("Reset {time}", { time: formattedTime }))
+        resolve(msg`Reset ${{ time: formattedTime }}`)
       ) : (
-        resolve(msg("Resets {time}", { time: formattedTime }))
+        resolve(msg`Resets ${{ time: formattedTime }}`)
       )
     ) : (
-      resolve(msg("Reset time unavailable; retry manually"))
+      resolve(msg`Reset time unavailable; retry manually`)
     );
   const dismiss = props.onDismiss
-    ? { dismissLabel: resolve(msg("Dismiss usage limit notice")), onDismiss: props.onDismiss }
+    ? { dismissLabel: resolve(msg`Dismiss usage limit notice`), onDismiss: props.onDismiss }
     : {};
   if (!chatGptLimit) {
     return {
@@ -151,18 +151,8 @@ export function usageLimitRecoveryBannerItem(
       icon: resumesUpcoming ? <TimerIcon /> : <GaugeIcon />,
       title:
         resumesUpcoming && displayAt
-          ? resolve(
-              msg("Resumes {time}", {
-                time: formatUpcomingTimestamp(
-                  displayAt,
-                  timestampFormat,
-                  undefined,
-                  undefined,
-                  resolve,
-                ),
-              }),
-            )
-          : resolve(msg("Usage limit reached")),
+          ? resolve(msg`Resumes ${{ time: formattedTime ?? "" }}`)
+          : resolve(msg`Usage limit reached`),
       description: resetDescription,
       actions: recoveryActions,
       ...dismiss,
@@ -174,10 +164,10 @@ export function usageLimitRecoveryBannerItem(
     variant: "warning",
     group: "environment",
     icon: <OpenAI aria-hidden="true" />,
-    title: resolve(msg("ChatGPT usage limit reached")),
+    title: resolve(msg`ChatGPT usage limit reached`),
     description: workspaceLimit
       ? resolve(
-          msg("You've reached your workspace's limit for using your ChatGPT plan in other apps."),
+          msg`You've reached your workspace's limit for using your ChatGPT plan in other apps.`,
         )
       : resetDescription,
     actions: (
@@ -212,8 +202,8 @@ function RecoveryActions(props: RecoveryProps) {
     if (action === "snooze" && !snoozed && Date.parse(resetAt) <= Date.now()) {
       toastManager.add({
         type: "error",
-        title: m(msg("Could not snooze thread")),
-        description: m(msg("The reset time has passed. Retry the thread manually.")),
+        title: m(msg`Could not snooze thread`),
+        description: m(msg`The reset time has passed. Retry the thread manually.`),
       });
       // The deadline timer can lag after a throttled tab or sleep; disable now.
       deadlineStore(Date.parse(resetAt)).refresh();
@@ -231,9 +221,9 @@ function RecoveryActions(props: RecoveryProps) {
         type: "error",
         title:
           action === "resume"
-            ? m(msg("Could not change auto-resume"))
-            : m(msg("Could not snooze thread")),
-        description: thrownErrorMessage(cause, m) ?? m(msg("An error occurred.")),
+            ? m(msg`Could not change auto-resume`)
+            : m(msg`Could not snooze thread`),
+        description: thrownErrorMessage(cause, m) ?? m(msg`An error occurred.`),
       });
     }
     setPending(false);
@@ -249,7 +239,7 @@ function RecoveryActions(props: RecoveryProps) {
           disabled={pending || (!snoozed && resetPassed)}
           onClick={() => void toggle("snooze")}
         >
-          {pending ? gt("Saving...") : snoozed ? gt("Wake now") : gt("Snooze until reset")}
+          {pending ? gt`Saving...` : snoozed ? gt`Wake now` : gt`Snooze until reset`}
         </Button>
       ) : null}
       <Button
@@ -259,12 +249,12 @@ function RecoveryActions(props: RecoveryProps) {
         onClick={() => void toggle("resume")}
       >
         {pending
-          ? gt("Saving...")
+          ? gt`Saving...`
           : scheduled
-            ? gt("Cancel auto-resume")
+            ? gt`Cancel auto-resume`
             : resetPassed
-              ? gt("Resume now")
-              : gt("Resume at reset")}
+              ? gt`Resume now`
+              : gt`Resume at reset`}
       </Button>
     </div>
   );

@@ -77,7 +77,7 @@ const historyError = "Resource history could not start.";
 
 function setup({ retryFails = false, holdRetry = false } = {}) {
   // GTProvider leaves its locale in a cookie; this sets it back to English.
-  initializeI18n(() => {});
+  initializeI18n();
   const readAt = DateTime.makeUnsafe(0);
   const aggregate = {
     processCount: 0,

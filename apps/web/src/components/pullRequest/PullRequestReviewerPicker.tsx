@@ -40,22 +40,18 @@ const TRUNCATED_LABELS: Record<
 > = {
   unsearchable: (_error, resolve) =>
     resolve(
-      msg(
-        "This repository has more people with access than are listed here. Ask for the rest on the host.",
-      ),
+      msg`This repository has more people with access than are listed here. Ask for the rest on the host.`,
     ),
   searchable: (_error, resolve) =>
     resolve(
-      msg("This repository has more people with access than are listed here. Search to find them."),
+      msg`This repository has more people with access than are listed here. Search to find them.`,
     ),
   "search-failed": (error, resolve) =>
     resolve(
-      msg("Only the people already listed are matched: the host search failed. {error}", {
-        error: error ?? "",
-      }),
+      msg`Only the people already listed are matched: the host search failed. ${{ error: error ?? "" }}`,
     ),
   "search-truncated": (_error, resolve) =>
-    resolve(msg("More people match than the host returned. Keep typing to narrow it down.")),
+    resolve(msg`More people match than the host returned. Keep typing to narrow it down.`),
 };
 
 export function PullRequestReviewerPicker({
@@ -132,14 +128,12 @@ export function PullRequestReviewerPicker({
     toastManager.add({
       type: "error",
       title: requested
-        ? m(msg("Could not ask {logins} for a review", { logins }))
-        : m(msg("Could not take back the review request to {logins}", { logins })),
+        ? m(msg`Could not ask ${{ logins }} for a review`)
+        : m(msg`Could not take back the review request to ${{ logins }}`),
       description: readableFailure(
         squashAtomCommandFailure(result),
         m(
-          msg(
-            "The host refused it. Check that you have write access on this repository, and that they still have access to it.",
-          ),
+          msg`The host refused it. Check that you have write access on this repository, and that they still have access to it.`,
         ),
       ),
     });
@@ -172,14 +166,14 @@ export function PullRequestReviewerPicker({
   return (
     <PullRequestCandidatePicker
       icon={<UserPlusIcon className="size-3.5" />}
-      label={gt("Request a review")}
+      label={gt`Request a review`}
       allowed={allowed}
-      disabledReason={gt("Asking someone to review needs write access on this repository")}
+      disabledReason={gt`Asking someone to review needs write access on this repository`}
       open={open}
       onOpenChange={onOpenChange}
       query={query}
       onQueryChange={setQuery}
-      searchLabel={gt("Search people with access")}
+      searchLabel={gt`Search people with access`}
       popupWidth="reviewers"
       isPending={(candidatesQuery.isPending && candidatesQuery.data === null) || searchPending}
       error={
@@ -190,9 +184,9 @@ export function PullRequestReviewerPicker({
             : null
       }
       candidates={candidates}
-      emptyLabel={gt("Nobody else has access to this repository.")}
-      noMatchLabel={gt("Nobody with access matches that.")}
-      errorLabel={gt("The people with access could not be read.")}
+      emptyLabel={gt`Nobody else has access to this repository.`}
+      noMatchLabel={gt`Nobody with access matches that.`}
+      errorLabel={gt`The people with access could not be read.`}
       truncated={truncation !== null}
       truncatedLabel={truncation === null ? "" : TRUNCATED_LABELS[truncation](searchError, resolve)}
       candidateKey={(candidate) => `${candidate.kind}:${candidate.id}`}
@@ -210,10 +204,10 @@ export function PullRequestReviewerPicker({
         hasGroups
           ? (candidate) =>
               candidate.isRequested
-                ? gt("Already asked")
+                ? gt`Already asked`
                 : candidate.suggestion !== undefined
-                  ? gt("Suggested", { $context: "group of suggested reviewers" })
-                  : gt("Everyone with access")
+                  ? gt({ context: "group of suggested reviewers" })`Suggested`
+                  : gt`Everyone with access`
           : undefined
       }
     >
@@ -238,12 +232,17 @@ export function PullRequestReviewerPicker({
         return (
           <>
             <PullRequestActorLabel actor={candidate} className="shrink-0" />
+            {candidate.kind === "team" ? (
+              <span className="shrink-0 text-meta text-muted-foreground">
+                <T>Team</T>
+              </span>
+            ) : null}
             <span className="min-w-0 flex-1 truncate text-muted-foreground">{reason}</span>
             {selected && candidate.isRequested ? (
-              <Badge variant="warning">{gt("Pending", { $context: "review state" })}</Badge>
+              <Badge variant="warning">{gt({ context: "review state" })`Pending`}</Badge>
             ) : selected ? (
               <CheckIcon
-                aria-label={gt("Asking", { $context: "reviewer is being asked" })}
+                aria-label={gt({ context: "reviewer is being asked" })`Asking`}
                 className="size-3.5 shrink-0 opacity-60"
               />
             ) : null}

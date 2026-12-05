@@ -151,14 +151,14 @@ export function WorkspacePaneDivider(props: WorkspacePaneDividerProps) {
           collapsable={false}
           className={cn("w-full items-center justify-center", android ? "h-[56px]" : "h-full")}
           accessibilityActions={[
-            { name: "increment", label: gt("Make pane wider") },
-            { name: "decrement", label: gt("Make pane narrower") },
+            { name: "increment", label: gt`Make pane wider` },
+            { name: "decrement", label: gt`Make pane narrower` },
           ]}
           accessibilityLabel={props.accessibilityLabel}
           accessibilityRole="adjustable"
           accessibilityValue={{
             now: Math.round(currentWidth),
-            text: gt("{width} points wide", { width: Math.round(currentWidth) }),
+            text: gt`${{ width: Math.round(currentWidth) }} points wide`,
           }}
           onAccessibilityAction={handleAccessibilityAction}
         >

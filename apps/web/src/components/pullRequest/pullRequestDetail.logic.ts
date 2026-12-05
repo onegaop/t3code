@@ -14,6 +14,7 @@ import {
   sourceControlClients,
   type ChangeRequestTerminology,
 } from "@t3tools/client-runtime/source-control-clients";
+import { projectChangeRequestUrl } from "@t3tools/client-runtime/change-request-links";
 import * as Schema from "effect/Schema";
 import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
@@ -45,22 +46,21 @@ import {
   type VcsRef,
 } from "@t3tools/contracts";
 import {
-  legacyThreadPullRequestKey,
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
 } from "@t3tools/client-runtime/thread-pull-requests";
 
-import { msg } from "gt-react";
+import { msg, select, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import { inferReviewCommentFenceLanguage, type ReviewCommentContext } from "~/reviewCommentContext";
 
-export const PULL_REQUEST_MERGE_METHOD_LABELS: Record<PullRequestMergeMethod, string> = {
-  merge: msg("Merge"),
-  squash: msg("Squash and merge"),
-  rebase: msg("Rebase and merge"),
-  "fast-forward": msg("Fast-forward merge"),
+export const PULL_REQUEST_MERGE_METHOD_LABELS: Record<PullRequestMergeMethod, string | Msg> = {
+  merge: msg`Merge`,
+  squash: msg`Squash and merge`,
+  rebase: msg`Rebase and merge`,
+  "fast-forward": msg`Fast-forward merge`,
 };
 
 export function allowsSinglePullRequestMerge(input: {
@@ -234,14 +234,6 @@ export function threadPullRequestPanelTarget(thread: {
   readonly branchPullRequest?: ThreadLinkedPullRequest | null | undefined;
 }) {
   const current = resolveThreadCurrentPullRequestLink(thread.pullRequests ?? []);
-  const legacy = thread.linkedPullRequest;
-  if (
-    current !== null &&
-    legacy != null &&
-    threadPullRequestKeysEqual(current, legacyThreadPullRequestKey(legacy))
-  ) {
-    return legacy;
-  }
   if (current !== null) {
     return {
       projectId: thread.projectId,
@@ -251,21 +243,21 @@ export function threadPullRequestPanelTarget(thread: {
       url: current.url,
     };
   }
-  return legacy ?? thread.branchPullRequest ?? null;
+  return thread.linkedPullRequest ?? thread.branchPullRequest ?? null;
 }
 
 export function pullRequestHandoffLabels(inThisThread: boolean, resolve: MessageResolver = m) {
   // Beside a composer a remark's Fix shares its header with Add to chat.
   return inThisThread
     ? {
-        fixFinding: resolve(msg("Fix", { $context: "verb, fix a review finding" })),
-        fixCheck: resolve(msg("Fix in this thread")),
-        fixFindings: resolve(msg("Fix findings in this thread")),
+        fixFinding: resolve(msg({ context: "verb, fix a review finding" })`Fix`),
+        fixCheck: resolve(msg`Fix in this thread`),
+        fixFindings: resolve(msg`Fix findings in this thread`),
       }
     : {
-        fixFinding: resolve(msg("Fix in a thread")),
-        fixCheck: resolve(msg("Fix", { $context: "verb, fix a review finding" })),
-        fixFindings: resolve(msg("Fix findings in a thread")),
+        fixFinding: resolve(msg`Fix in a thread`),
+        fixCheck: resolve(msg({ context: "verb, fix a review finding" })`Fix`),
+        fixFindings: resolve(msg`Fix findings in a thread`),
       };
 }
 
@@ -340,7 +332,7 @@ export function describePullRequestChecks(
   checks: ReadonlyArray<PullRequestCheck>,
   resolve: MessageResolver = m,
 ) {
-  if (checks.length === 0) return [resolve(msg("No checks reported"))];
+  if (checks.length === 0) return [resolve(msg`No checks reported`)];
   const failed = checks.filter(
     (check) => check.status === "failure" || check.status === "cancelled",
   ).length;
@@ -349,18 +341,16 @@ export function describePullRequestChecks(
   const passed = checks.filter((check) => check.status === "success").length;
   const parts: string[] = [];
   const total = checks.length;
-  if (failed > 0) parts.push(resolve(msg("{failed} of {total} failing", { failed, total })));
+  if (failed > 0) parts.push(resolve(msg`${{ failed }} of ${{ total }} failing`));
   if (actionRequired > 0) {
-    parts.push(
-      resolve(msg("{actionRequired} of {total} awaiting action", { actionRequired, total })),
-    );
+    parts.push(resolve(msg`${{ actionRequired }} of ${{ total }} awaiting action`));
   }
-  if (pending > 0) parts.push(resolve(msg("{pending} of {total} running", { pending, total })));
+  if (pending > 0) parts.push(resolve(msg`${{ pending }} of ${{ total }} running`));
   if (parts.length === 0) {
     return [
       passed === total
-        ? resolve(msg("All checks passed"))
-        : resolve(msg("{passed} of {total} passing", { passed, total })),
+        ? resolve(msg`All checks passed`)
+        : resolve(msg`${{ passed }} of ${{ total }} passing`),
     ];
   }
   return parts;
@@ -959,6 +949,7 @@ export function buildPullRequestRail(
     | "reviewThreads"
     | "reviewRequests"
     | "mergedAt"
+    | "mergedBy"
     | "closedAt"
   >,
 ): ReadonlyArray<PullRequestRailEntry> {
@@ -1032,7 +1023,14 @@ export function buildPullRequestRail(
     ...requests,
     ...reviews,
     ...(detail.mergedAt
-      ? [{ kind: "merged" as const, id: "merged", at: detail.mergedAt, actor: null }]
+      ? [
+          {
+            kind: "merged" as const,
+            id: "merged",
+            at: detail.mergedAt,
+            actor: detail.mergedBy ?? null,
+          },
+        ]
       : []),
     ...(detail.closedAt && !detail.mergedAt
       ? [{ kind: "closed" as const, id: "closed", at: detail.closedAt, actor: null }]
@@ -1650,7 +1648,7 @@ export function isPullRequestNotFound(failure: unknown): boolean {
   return isPullRequestOperationError(failure) && failure.reason === "not-found";
 }
 
-const OPERATION_PREFIX = /^Pull request operation \w+ failed:\s*/iu;
+const OPERATION_PREFIX = /^(?:Pull request|Issue) operation \w+ failed:\s*/iu;
 
 const HOST_LABELS = sourceControlClients.definitions
   .map((definition) => definition.label.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
@@ -1707,7 +1705,7 @@ export function checkoutFailureDescription(failure: unknown): string {
     : failure;
   return readableFailure(
     description,
-    m(msg("Check that the branch still exists and is not checked out elsewhere, then try again.")),
+    m(msg`Check that the branch still exists and is not checked out elsewhere, then try again.`),
   );
 }
 
@@ -1777,6 +1775,36 @@ export function resolvePullRequestReferenceHost(
   if (reference.host !== undefined || !identity?.provider) return reference;
   const host = sourceControlClients.get(identity.provider).checkoutChangeRequestHost(identity);
   return host === null ? reference : { ...reference, host };
+}
+
+/**
+ * The provider that serves a reference and its page there. A reference naming another host than
+ * the project's (a TanStack Source PR in a GitHub checkout) belongs to that host, not the project.
+ */
+export function pullRequestReferenceHostTarget(
+  reference: PullRequestRef,
+  identity: RepositoryIdentity | null | undefined,
+): { readonly provider: SourceControlProviderKind | undefined; readonly url: string | null } {
+  // Only another forge's own public host is foreign: a self-hosted project host has no public
+  // definition, and stays the project's.
+  const definition =
+    reference.host === undefined
+      ? undefined
+      : sourceControlClients.findByPublicHost(reference.host);
+  if (reference.host === undefined || !definition || definition.kind === identity?.provider) {
+    return {
+      provider: identity?.provider,
+      url: projectChangeRequestUrl(identity, reference.repository, reference.number),
+    };
+  }
+  return {
+    provider: definition.kind,
+    url: definition.changeRequestUrl({
+      host: reference.host,
+      repository: reference.repository,
+      number: reference.number,
+    }),
+  };
 }
 
 interface PullRequestDetailSnapshotRef {
@@ -2007,10 +2035,7 @@ export function buildPullRequestTimeline(
       at: detail.createdAt,
       kind: "opened" as const,
       title: resolve(
-        msg(
-          "opened this {term, select, mr {merge request} cr {change request} other {pull request}}",
-          { term },
-        ),
+        msg`opened this ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`,
       ),
       body: null,
       markdown: false,
@@ -2027,7 +2052,7 @@ export function buildPullRequestTimeline(
       id: commit.oid,
       at: commit.committedDate,
       kind: "commit" as const,
-      title: resolve(msg("Commit {sha}", { sha: commit.oid.slice(0, 7) })),
+      title: resolve(msg`Commit ${{ sha: commit.oid.slice(0, 7) }}`),
       body: commit.messageHeadline || null,
       markdown: false,
       url: null,
@@ -2074,10 +2099,7 @@ export function buildPullRequestTimeline(
             at: detail.mergedAt,
             kind: "merged" as const,
             title: resolve(
-              msg(
-                "{term, select, mr {Merge request} cr {Change request} other {Pull request}} merged",
-                { term },
-              ),
+              msg`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} merged`,
             ),
             body: null,
             markdown: false,
@@ -2099,10 +2121,7 @@ export function buildPullRequestTimeline(
             at: detail.closedAt,
             kind: "closed" as const,
             title: resolve(
-              msg(
-                "{term, select, mr {Merge request} cr {Change request} other {Pull request}} closed",
-                { term },
-              ),
+              msg`${select({ term }, { mr: "Merge request", cr: "Change request", other: "Pull request" })} closed`,
             ),
             body: null,
             markdown: false,

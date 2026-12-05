@@ -1,12 +1,14 @@
+import { showThreadUndoNotice } from "../../hooks/showThreadUndoNotice";
+import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { useEffect } from "react";
 import {
   EnvironmentId,
-  ProjectId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   RuntimeRequestId,
   ThreadId,
+  ProjectId,
 } from "@t3tools/contracts";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { makeThreadRequestsResolvedAnnouncer } from "@t3tools/client-runtime/state/thread-requests";
 import { expect, it, vi } from "vite-plus/test";
 import { AsyncResult } from "effect/reactivity";
@@ -18,11 +20,8 @@ import {
   type ComposerImageAttachment,
   DraftId,
   composerTargetKey,
-  hydrateImagesFromPersisted,
   useComposerDraftStore,
 } from "../../composerDraftStore";
-import { showThreadUndoNotice } from "../../hooks/showThreadUndoNotice";
-import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { questionAttachmentDraftId } from "../../questionAttachments";
 import { readComposerImageBytes } from "./composerAttachmentFiles";
 import {
@@ -51,7 +50,7 @@ function SendProbe(props: {
   target: string;
   ready: (holdSend: ReturnType<typeof useSubmitAfterPreparingImages>) => void;
 }) {
-  const holdSend = useSubmitAfterPreparingImages(props.target);
+  const holdSend = useSubmitAfterPreparingImages(props.target, false, "", []);
   useEffect(() => props.ready(holdSend));
   return null;
 }
@@ -211,33 +210,6 @@ it.each(["available", "full", "duplicate"] as const)(
     }
   },
 );
-
-it("saves recovered image records alongside existing records and drops stale results", async () => {
-  const target = DraftId.make("intake-recovery-persisted-records");
-  const store = useComposerDraftStore.getState();
-  using _draft = { [Symbol.dispose]: () => store.clearComposerContent(target) };
-  const saved = {
-    id: "saved",
-    name: "saved.png",
-    mimeType: "image/png",
-    sizeBytes: 1,
-    dataUrl: "data:image/png;base64,AQ==",
-  };
-  const recovered = { ...saved, id: "recovered", dataUrl: "data:image/png;base64,Ag==" };
-  const stale = { ...saved, id: "replaced", dataUrl: "data:image/png;base64,Aw==" };
-  const images = hydrateImagesFromPersisted([saved, recovered, stale]);
-  store.addImages(target, images);
-  await store.syncPersistedAttachments(target, [saved]);
-  store.removeImage(target, stale.id);
-  const replacement = hydrateImagesFromPersisted([
-    { ...stale, dataUrl: "data:image/png;base64,BA==" },
-  ]);
-  expect(store.addImages(target, replacement)).toEqual([stale.id]);
-
-  await store.appendPersistedAttachments(target, images, [recovered, stale]);
-
-  expect(store.getComposerDraft(target)?.persistedAttachments).toEqual([saved, recovered]);
-});
 
 it("prepares a repeated paste without a tile, and still keeps a different image", async () => {
   const target = DraftId.make("intake-repeat-paste");

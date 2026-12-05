@@ -25,7 +25,7 @@ import {
   TerminalIcon,
   type LucideIcon,
 } from "lucide-react";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
   Children,
   memo,
@@ -132,7 +132,7 @@ export interface ComposerCommandGroup {
 }
 
 function providerLabel(provider: ProviderDriverKind, resolve: MessageResolver): string {
-  return PROVIDER_DISPLAY_NAMES[provider] ?? resolve(msg("Provider"));
+  return PROVIDER_DISPLAY_NAMES[provider] ?? resolve(msg`Provider`);
 }
 
 function composerCommandItemGroup(
@@ -146,34 +146,34 @@ function composerCommandItemGroup(
     case "provider-slash-command":
       return { key: `provider:${item.provider}`, label: providerLabel(item.provider, resolve) };
     case "skill": {
-      if (triggerKind === "slash-command") return { key: "skills", label: resolve(msg("Skills")) };
+      if (triggerKind === "slash-command") return { key: "skills", label: resolve(msg`Skills`) };
       // `$` groups skills by where they come from, which replaces the per-row source badge.
       const source = resolveProviderSkillSourceKind(item.skill);
       if (source === "personal") {
         return {
           key: "skills:personal",
-          label: resolve(msg("Personal", { $context: "skill source group" })),
+          label: resolve(msg({ context: "skill source group" })`Personal`),
         };
       }
       if (source === "repo" || source === "project") {
         return {
           key: "skills:project",
-          label: resolve(msg("Project", { $context: "skill source group" })),
+          label: resolve(msg({ context: "skill source group" })`Project`),
         };
       }
-      if (source === "app") return { key: "skills:app", label: resolve(msg("Plugins")) };
+      if (source === "app") return { key: "skills:app", label: resolve(msg`Plugins`) };
       return { key: `skills:${item.provider}`, label: providerLabel(item.provider, resolve) };
     }
     case "path":
-      return { key: "paths", label: resolve(msg("Files and folders")) };
+      return { key: "paths", label: resolve(msg`Files and folders`) };
     case "pull-request":
-      return { key: "pull-requests", label: resolve(msg("Pull requests")) };
+      return { key: "pull-requests", label: resolve(msg`Pull requests`) };
     case "thread":
-      return { key: "threads", label: resolve(msg("Threads")) };
+      return { key: "threads", label: resolve(msg`Threads`) };
     case "environment":
-      return { key: "environments", label: resolve(msg("Machines")) };
+      return { key: "environments", label: resolve(msg`Machines`) };
     case "model":
-      return { key: "models", label: resolve(msg("Models")) };
+      return { key: "models", label: resolve(msg`Models`) };
   }
 }
 
@@ -238,6 +238,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     props.triggerKind === "pull-request" &&
     !groups.some((group) => group.key === "pull-requests");
   const highlightScrollTopRef = useRef<number | null>(null);
+  const pointerHighlightedItemIdRef = useRef<string | null>(null);
   const previousActiveItemIdRef = useRef(props.activeItemId);
   const [descriptionDismissed, setDescriptionDismissed] = useState(false);
   const [highlightedItemId, setHighlightedItemId] = useState(props.activeItemId);
@@ -246,13 +247,22 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     setDescriptionDismissed(false);
   }
 
+  const onPointerHighlight = (itemId: string) => {
+    pointerHighlightedItemIdRef.current = itemId;
+    props.onHighlightedItemChange(itemId);
+  };
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the highlighted menu item's DOM node into view
   useLayoutEffect(() => {
+    const pointerHighlightedItemId = pointerHighlightedItemIdRef.current;
+    pointerHighlightedItemIdRef.current = null;
     if (!props.activeItemId || !listRef.current) return;
     const el = listRef.current.querySelector<HTMLElement>(
       `[data-composer-item-id="${CSS.escape(props.activeItemId)}"]`,
     );
-    el?.scrollIntoView({ block: "nearest" });
+    if (pointerHighlightedItemId !== props.activeItemId) {
+      el?.scrollIntoView({ block: "nearest" });
+    }
     highlightScrollTopRef.current =
       el?.closest('[data-slot="scroll-area-viewport"]')?.scrollTop ?? null;
   }, [props.activeItemId]);
@@ -304,10 +314,14 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     <Command
       autoHighlight={false}
       mode="none"
-      onItemHighlighted={(highlightedValue) => {
-        props.onHighlightedItemChange(
-          typeof highlightedValue === "string" ? highlightedValue : null,
-        );
+      onItemHighlighted={(highlightedValue, { reason }) => {
+        const itemId = typeof highlightedValue === "string" ? highlightedValue : null;
+        if (reason === "pointer" && itemId !== null && itemId !== props.activeItemId) {
+          onPointerHighlight(itemId);
+          return;
+        }
+        pointerHighlightedItemIdRef.current = null;
+        props.onHighlightedItemChange(itemId);
       }}
     >
       <ComposerMenuSurface
@@ -340,13 +354,13 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
           >
             {pullRequestsPending ? (
               <CommandGroup>
-                <CommandGroupLabel>{gt("Pull requests")}</CommandGroupLabel>
+                <CommandGroupLabel>{gt`Pull requests`}</CommandGroupLabel>
                 <div
                   role="status"
                   className="flex min-h-8 items-center gap-2 px-2 text-meta text-dim-foreground"
                 >
                   <Spinner aria-hidden className="size-[15px] shrink-0" />
-                  <span className="min-w-0 truncate">{gt("Loading pull requests...")}</span>
+                  <span className="min-w-0 truncate">{gt`Loading pull requests...`}</span>
                 </div>
               </CommandGroup>
             ) : null}
@@ -362,7 +376,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                     resolvedTheme={props.resolvedTheme}
                     isActive={props.activeItemId === item.id}
                     descriptionDismissed={props.activeItemId === item.id && descriptionDismissed}
-                    onHighlight={props.onHighlightedItemChange}
+                    onDescriptionDismissedChange={setDescriptionDismissed}
+                    onPointerHighlight={onPointerHighlight}
                     onSelect={props.onSelect}
                   />
                 ))}
@@ -391,16 +406,16 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
               <span className="min-w-0 truncate">
                 {props.isLoading
                   ? props.triggerKind === "skill" || props.triggerKind === "slash-command"
-                    ? gt("Searching workspace skills...")
+                    ? gt`Searching workspace skills...`
                     : props.triggerKind === "pull-request"
-                      ? gt("Finding pull request...")
-                      : gt("Searching workspace files...")
+                      ? gt`Finding pull request...`
+                      : gt`Searching workspace files...`
                   : (props.emptyStateText ??
                     (props.triggerKind === "skill"
-                      ? gt("No skills found. Try / to browse provider commands.")
+                      ? gt`No skills found. Try / to browse provider commands.`
                       : props.triggerKind === "path"
-                        ? gt("No matching files or folders.")
-                        : gt("No matching command.")))}
+                        ? gt`No matching files or folders.`
+                        : gt`No matching command.`))}
               </span>
             </div>
           </div>
@@ -416,18 +431,18 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                         <ArrowDownIcon />
                       </>,
                     ],
-                    label: gt("Navigate"),
+                    label: gt`Navigate`,
                   },
                   {
                     keys: [<CornerDownLeftIcon key="enter" />],
                     label:
                       props.triggerKind === "slash-command"
-                        ? gt("Run", { $context: "verb, runs the highlighted command" })
-                        : gt("Insert", { $context: "verb, inserts the highlighted item" }),
+                        ? gt({ context: "verb, runs the highlighted command" })`Run`
+                        : gt({ context: "verb, inserts the highlighted item" })`Insert`,
                   },
-                  { keys: ["esc"], label: gt("Close") },
+                  { keys: ["esc"], label: gt`Close` },
                 ]
-              : [{ keys: ["esc"], label: gt("Close") }]
+              : [{ keys: ["esc"], label: gt`Close` }]
           }
         />
       </ComposerMenuSurface>
@@ -536,7 +551,8 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
   resolvedTheme: "light" | "dark";
   isActive: boolean;
   descriptionDismissed: boolean;
-  onHighlight: (itemId: string | null) => void;
+  onDescriptionDismissedChange: (dismissed: boolean) => void;
+  onPointerHighlight: (itemId: string) => void;
   onSelect: (item: ComposerCommandItem) => void;
 }) {
   const m = useMessages();
@@ -562,7 +578,13 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
       data-composer-item-id={props.item.id}
       active={props.isActive}
       onMouseMove={() => {
-        if (!props.isActive) props.onHighlight(props.item.id);
+        if (!props.isActive) props.onPointerHighlight(props.item.id);
+      }}
+      onMouseEnter={() => {
+        if (props.isActive) props.onDescriptionDismissedChange(false);
+      }}
+      onMouseLeave={() => {
+        if (props.isActive) props.onDescriptionDismissedChange(true);
       }}
       onClick={() => {
         props.onSelect(props.item);
@@ -651,9 +673,9 @@ export function composerSuggestionOptionId(listId: string, itemId: string): stri
   return `${listId}-${encodeURIComponent(JSON.stringify(itemId))}`;
 }
 
-const LISTBOX_LABEL_BY_TRIGGER: Record<ComposerTriggerKind, string> = {
-  path: msg("Files and folders"),
-  "pull-request": msg("Pull requests and threads"),
-  "slash-command": msg("Commands"),
-  skill: msg("Skills"),
+const LISTBOX_LABEL_BY_TRIGGER: Record<ComposerTriggerKind, string | Msg> = {
+  path: msg`Files and folders`,
+  "pull-request": msg`Pull requests and threads`,
+  "slash-command": msg`Commands`,
+  skill: msg`Skills`,
 };

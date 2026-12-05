@@ -39,7 +39,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       aria-expanded={threadPanelOpen}
       onClick={threadPanelPresentation === "popover" ? undefined : onToggleThreadPanel}
       disabled={disabledReason !== null}
-      aria-label={gt("Toggle thread details panel")}
+      aria-label={gt`Toggle thread details panel`}
       variant="ghost"
       size="icon-sm"
     >
@@ -52,8 +52,8 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       label={
         disabledReason ??
         (threadPanelShortcutLabel
-          ? gt("Toggle thread details ({shortcut})", { shortcut: threadPanelShortcutLabel })
-          : gt("Toggle thread details"))
+          ? gt`Toggle thread details (${{ shortcut: threadPanelShortcutLabel }})`
+          : gt`Toggle thread details`)
       }
       side="bottom"
     >
@@ -88,11 +88,11 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
   const gt = useGT();
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   if (mobileSidebarSheetMounted) return null;
-  const label = maximized ? gt("Restore panel size") : gt("Maximize panel");
+  const label = maximized ? gt`Restore panel size` : gt`Maximize panel`;
   const tooltipLabel = shortcutLabel
     ? maximized
-      ? gt("Restore panel size ({shortcut})", { shortcut: shortcutLabel })
-      : gt("Maximize panel ({shortcut})", { shortcut: shortcutLabel })
+      ? gt`Restore panel size (${{ shortcut: shortcutLabel }})`
+      : gt`Maximize panel (${{ shortcut: shortcutLabel }})`
     : label;
   return (
     <SharedTooltipTrigger

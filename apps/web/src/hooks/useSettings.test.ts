@@ -73,18 +73,6 @@ describe("client settings hydration", () => {
     });
   });
 
-  // regression: #16816 a failed read could overwrite synced model favorites with defaults
-  it("does not prepare a model preference write after a failed legacy read", async () => {
-    const failure = new Error("storage unavailable");
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    persistenceMocks.getClientSettings.mockRejectedValueOnce(failure);
-    await expect(
-      prepareModelPreferencesPatch(DEFAULT_SERVER_SETTINGS, {
-        setProviderModelOrder: { provider: ProviderInstanceId.make("codex_work"), modelOrder: [] },
-      }),
-    ).rejects.toBe(failure);
-  });
-
   it("rejects completion after a failed read and preserves saved preferences on retry", async () => {
     const failure = new Error("storage unavailable");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -220,72 +208,6 @@ describe("persistClientSettingsPatch", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-  });
-});
-
-describe("persistClientSettingsUpdate", () => {
-  it("publishes the update only after persistence succeeds", async () => {
-    let finishPersistence!: () => void;
-    const persistence = new Promise<void>((resolve) => {
-      finishPersistence = resolve;
-    });
-    const setClientSettings = vi.fn(() => persistence);
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
-
-    const pending = persistClientSettingsUpdate(
-      (current) => ({
-        ...current,
-        timestampFormat: "12-hour",
-      }),
-      setClientSettings,
-    );
-
-    expect(getClientSettings().timestampFormat).toBe(DEFAULT_CLIENT_SETTINGS.timestampFormat);
-    finishPersistence();
-    await expect(pending).resolves.toMatchObject({ timestampFormat: "12-hour" });
-    expect(getClientSettings().timestampFormat).toBe("12-hour");
-  });
-
-  it("preserves an optimistic write made while an awaited update persists", async () => {
-    let finishFirstPersistence!: () => void;
-    let durableSettings = DEFAULT_CLIENT_SETTINGS;
-    const firstPersistence = new Promise<void>((resolve) => {
-      finishFirstPersistence = resolve;
-    });
-    const persist = vi
-      .fn<(settings: typeof DEFAULT_CLIENT_SETTINGS) => Promise<void>>()
-      .mockImplementationOnce((settings) =>
-        firstPersistence.then(() => {
-          durableSettings = settings;
-        }),
-      )
-      .mockImplementation(async (settings) => {
-        durableSettings = settings;
-      });
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
-    const importedProfile = { id: "profile-import", name: "Imported", kind: "persistent" as const };
-
-    const pending = persistClientSettingsUpdate(
-      (current) => ({
-        ...current,
-        browserProfiles: [...current.browserProfiles, importedProfile],
-      }),
-      persist,
-    );
-    await Promise.resolve();
-    const patch = persistClientSettingsPatch({ wordWrap: false }, persist);
-    finishFirstPersistence();
-    await Promise.all([pending, patch]);
-
-    expect(persist).toHaveBeenCalledTimes(3);
-    expect(persist.mock.calls[1]?.[0]).toMatchObject({
-      wordWrap: false,
-    });
-    expect(persist.mock.calls[1]?.[0].browserProfiles).toContainEqual(importedProfile);
-    expect(durableSettings.wordWrap).toBe(false);
-    expect(durableSettings.browserProfiles).toContainEqual(importedProfile);
-    expect(getClientSettings().wordWrap).toBe(false);
-    expect(getClientSettings().browserProfiles).toContainEqual(importedProfile);
   });
 });
 

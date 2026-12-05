@@ -67,7 +67,7 @@ function Input({
       className={
         cn(
           !unstyled &&
-            "surface-well kbd-in-control relative inline-flex w-full rounded-[var(--control-radius)] text-prompt text-foreground has-focus-visible:surface-focus has-aria-invalid:surface-invalid has-focus-visible:has-aria-invalid:surface-invalid-focus has-disabled:opacity-64",
+            "surface-well kbd-in-control relative inline-flex w-full rounded-[var(--control-radius)] text-prompt text-foreground has-focus-visible:surface-focus has-aria-invalid:surface-invalid has-focus-visible:has-aria-invalid:surface-invalid-focus has-disabled:opacity-64 has-autofill:[--surface-fill:color-mix(in_srgb,var(--foreground)_4%,var(--well-fill))] dark:has-autofill:[--surface-fill:color-mix(in_srgb,var(--foreground)_8%,var(--well-fill))]",
           !unstyled && size === "compact" && "rounded-md",
           font === "mono" && "font-mono tabular-nums",
           className,

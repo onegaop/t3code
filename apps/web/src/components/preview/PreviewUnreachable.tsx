@@ -17,12 +17,12 @@ interface Props {
 }
 
 const SUGGESTIONS = [
-  msg("Confirming the dev server is running"),
-  msg("Checking the proxy and the firewall"),
-  msg("Checking your connection"),
+  msg`Confirming the dev server is running`,
+  msg`Checking the proxy and the firewall`,
+  msg`Checking your connection`,
 ] as const;
 
-const MOVE_SUGGESTION = msg("Opening it in the environment’s browser, which reaches its network");
+const MOVE_SUGGESTION = msg`Opening it in the environment’s browser, which reaches its network`;
 
 export function PreviewFileNotShown({
   url,
@@ -100,7 +100,7 @@ export function PreviewUnreachable({
               />
             }
           >
-            {gt("{host} isn’t responding", { host })}
+            {gt`${{ host }} isn’t responding`}
           </TooltipTrigger>
           <TooltipPopup side="bottom">
             <span className="flex flex-col gap-0.5">
@@ -115,7 +115,10 @@ export function PreviewUnreachable({
           </p>
           <ul className="flex flex-col gap-2">
             {suggestions.map((suggestion) => (
-              <li key={suggestion} className="flex items-center gap-2 text-body text-foreground">
+              <li
+                key={typeof suggestion === "string" ? suggestion : suggestion.$_hash}
+                className="flex items-center gap-2 text-body text-foreground"
+              >
                 <Dot aria-hidden className="size-3.5 shrink-0 text-dim-foreground" />
                 {m(suggestion)}
               </li>

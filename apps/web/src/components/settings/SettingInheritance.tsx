@@ -1,5 +1,8 @@
+import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_SERVER_SETTINGS,
+  globalIdleCompaction,
+  IdleCompactionMode,
   PROJECT_FILE_BACKED_SETTINGS,
   type ProjectFileBackedSettingKey,
   resolveEnvironmentMachineKind,
@@ -9,7 +12,7 @@ import {
 import { ArrowUpRightIcon, ChevronRightIcon, FolderGit2Icon, LayersIcon } from "lucide-react";
 import { createContext, type ReactNode } from "react";
 import * as Equal from "effect/Equal";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
@@ -36,17 +39,17 @@ interface InheritanceLayer {
   readonly set: boolean;
 }
 
-const WRITING_STYLE_LABELS: Record<string, string> = {
-  repo_conventions: msg("Repository conventions"),
-  conventional_commits: msg("Conventional Commits"),
-  custom: msg("Custom instructions"),
+const WRITING_STYLE_LABELS: Record<string, string | Msg> = {
+  repo_conventions: msg`Repository conventions`,
+  conventional_commits: msg`Conventional Commits`,
+  custom: msg`Custom instructions`,
 };
 
-const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string> = {
-  balanced: msg("Balanced"),
-  performance: msg("Performance"),
-  "battery-saver": msg("Battery saver"),
-  custom: msg("Advanced", { $context: "background activity power profile" }),
+const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
+  balanced: msg`Balanced`,
+  performance: msg`Performance`,
+  "battery-saver": msg`Battery saver`,
+  custom: msg({ context: "background activity power profile" })`Advanced`,
 };
 
 function formatValue(
@@ -56,27 +59,35 @@ function formatValue(
 ): string {
   if (value === null || value === undefined) {
     return key === "pullRequestMergeMethod"
-      ? resolve(msg("Last selected"))
+      ? resolve(msg`Last selected`)
       : key === "sidebarAutoSettleAfterDays"
-        ? resolve(msg("Never"))
+        ? resolve(msg`Never`)
         : key === "defaultModelSelection"
-          ? resolve(msg("Automatic"))
+          ? resolve(msg`Automatic`)
           : key === "sourceControlWriterModelSelection"
-            ? resolve(msg("Text generation model"))
+            ? resolve(msg`Text generation model`)
             : key === "reviewGuideModelSelection"
-              ? resolve(msg("Source control writer model"))
+              ? resolve(msg`Source control writer model`)
               : key === "defaultThreadEnvMode" || key === "worktreeSubmodules"
-                ? resolve(msg("Inherit"))
-                : resolve(msg("Not set"));
+                ? resolve(msg`Inherit`)
+                : resolve(msg`Not set`);
   }
   if (typeof value === "boolean") {
     return value
-      ? resolve(msg("On", { $context: "setting value" }))
-      : resolve(msg("Off", { $context: "setting value" }));
+      ? resolve(msg({ context: "setting value" })`On`)
+      : resolve(msg({ context: "setting value" })`Off`);
   }
   if (typeof value === "number") {
     return key === "sidebarAutoSettleAfterDays"
-      ? resolve(msg("{count, plural, one {{count} day} other {{count} days}}", { count: value }))
+      ? resolve(
+          msg`${plural(
+            { count: value },
+            {
+              one: part`${{ count: value }} day`,
+              other: part`${{ count: value }} days`,
+            },
+          )}`,
+        )
       : String(value);
   }
   if (typeof value === "string") {
@@ -84,7 +95,7 @@ function formatValue(
       return resolveEnvModeLabel(value, resolve);
     }
     if (key === "defaultRuntimeMode" && value in runtimeModeConfig) {
-      return runtimeModeConfig[value as keyof typeof runtimeModeConfig].label;
+      return resolve(runtimeModeConfig[value as keyof typeof runtimeModeConfig].label);
     }
     if (key === "worktreeSubmodules" && value in WORKTREE_SUBMODULES_LABELS) {
       return resolve(WORKTREE_SUBMODULES_LABELS[value as WorktreeSubmodules]);
@@ -94,11 +105,21 @@ function formatValue(
         PULL_REQUEST_MERGE_METHOD_LABELS[value as keyof typeof PULL_REQUEST_MERGE_METHOD_LABELS],
       );
     }
-    return value === "" ? resolve(msg("Empty")) : value;
+    if (key === "idleCompaction" || key === "compactIdleThreads") {
+      const mode = IdleCompactionMode.literals.find((candidate) => candidate === value);
+      if (mode) return idleCompactionModeLabel(mode, resolve);
+    }
+    return value === "" ? resolve(msg`Empty`) : value;
   }
   if (Array.isArray(value)) {
     return resolve(
-      msg("{count, plural, one {{count} item} other {{count} items}}", { count: value.length }),
+      msg`${plural(
+        { count: value.length },
+        {
+          one: part`${{ count: value.length }} item`,
+          other: part`${{ count: value.length }} items`,
+        },
+      )}`,
     );
   }
   if (typeof value === "object") {
@@ -110,8 +131,8 @@ function formatValue(
     if ("mode" in value && typeof value.mode === "string") {
       if (key === "worktreeCleanup") {
         return value.mode === "off"
-          ? resolve(msg("Off", { $context: "setting value" }))
-          : resolve(msg("Custom", { $context: "setting value" }));
+          ? resolve(msg({ context: "setting value" })`Off`)
+          : resolve(msg({ context: "setting value" })`Custom`);
       }
       return key === "sourceControlWritingStyle"
         ? (() => {
@@ -121,7 +142,23 @@ function formatValue(
         : value.mode;
     }
   }
-  return resolve(msg("Custom", { $context: "setting value" }));
+  return resolve(msg({ context: "setting value" })`Custom`);
+}
+
+function settingValueForLayer(settings: ServerSettings, key: keyof ServerSettings): unknown {
+  return key === "idleCompaction" || key === "compactIdleThreads"
+    ? globalIdleCompaction(settings)
+    : settings[key];
+}
+
+export function isEnvironmentSettingCustomized(
+  settings: ServerSettings,
+  key: keyof ServerSettings,
+): boolean {
+  return !Equal.equals(
+    settingValueForLayer(settings, key),
+    settingValueForLayer(DEFAULT_SERVER_SETTINGS, key),
+  );
 }
 
 /** Matches resolveProjectSettings order. */
@@ -131,19 +168,20 @@ export function settingInheritanceLayers(
   key: keyof ServerSettings,
   resolve: MessageResolver = m,
 ): readonly InheritanceLayer[] {
-  const environmentValue = environmentSettings[key];
+  const environmentValue = settingValueForLayer(environmentSettings, key);
+  const defaultValue = settingValueForLayer(DEFAULT_SERVER_SETTINGS, key);
   const source = isProjectScopedSettingKey(key) ? target.sources[key] : "environment";
-  const environmentSet = !Equal.equals(environmentValue, DEFAULT_SERVER_SETTINGS[key]);
+  const environmentSet = !Equal.equals(environmentValue, defaultValue);
   const fileBacked = isProjectFileBackedSettingKey(key);
   const layers: InheritanceLayer[] = [];
   if (target.projectId !== null && isProjectScopedSettingKey(key)) {
     layers.push({
       key: "project",
-      label: resolve(msg("Project")),
+      label: resolve(msg`Project`),
       value:
         source === "project"
           ? formatValue(key, target.settings[key], resolve)
-          : resolve(msg("Inherits")),
+          : resolve(msg`Inherits`),
       effective: source === "project",
       set: source === "project",
     });
@@ -151,7 +189,7 @@ export function settingInheritanceLayers(
   layers.push({
     key: "environment",
     label: target.label,
-    value: environmentSet ? formatValue(key, environmentValue, resolve) : resolve(msg("Inherits")),
+    value: environmentSet ? formatValue(key, environmentValue, resolve) : resolve(msg`Inherits`),
     effective: source === "environment" && environmentSet,
     set: environmentSet,
   });
@@ -162,18 +200,16 @@ export function settingInheritanceLayers(
       value:
         source === "t3.json"
           ? formatValue(key, target.settings[key], resolve)
-          : resolve(msg("Inherits")),
+          : resolve(msg`Inherits`),
       effective: source === "t3.json",
       set: source === "t3.json",
     });
   }
   // File-backed defaults come from the resolver, not the schema's decoded null.
-  const builtIn = fileBacked
-    ? PROJECT_FILE_BACKED_SETTINGS[key].builtIn
-    : DEFAULT_SERVER_SETTINGS[key];
+  const builtIn = fileBacked ? PROJECT_FILE_BACKED_SETTINGS[key].builtIn : defaultValue;
   layers.push({
     key: "built-in",
-    label: resolve(msg("Default", { $context: "built-in default value" })),
+    label: resolve(msg({ context: "built-in default value" })`Default`),
     value: formatValue(key, builtIn, resolve),
     effective: source === "environment" && !environmentSet,
     set: true,
@@ -208,9 +244,10 @@ export function SettingOverrideCount({ count }: { count: number }) {
   if (count === 0) return null;
   return (
     <Badge variant="secondary">
-      {gt("{count, plural, one {{count} project override} other {{count} project overrides}}", {
-        count,
-      })}
+      {gt`${plural(
+        { count },
+        { one: part`${{ count }} project override`, other: part`${{ count }} project overrides` },
+      )}`}
     </Badge>
   );
 }
@@ -254,9 +291,13 @@ export function SettingInheritance({
   const hasMultipleEnvironments = new Set(targets.map((target) => target.environmentId)).size > 1;
   const overrideCount =
     overridingProjects.length > 0
-      ? gt("{count, plural, one {{count} project override} other {{count} project overrides}}", {
-          count: overridingProjects.length,
-        })
+      ? gt`${plural(
+          { count: overridingProjects.length },
+          {
+            one: part`${{ count: overridingProjects.length }} project override`,
+            other: part`${{ count: overridingProjects.length }} project overrides`,
+          },
+        )}`
       : null;
   const chains = targets.flatMap((target) => {
     const environment = environments.find(
@@ -293,7 +334,7 @@ export function SettingInheritance({
         resolution: {
           winner: winningLayer?.key,
           layers: layers.map(({ key, value }) => [key, value]),
-          settings: keys.map((settingKey) => target.settings[settingKey]),
+          settings: keys.map((settingKey) => settingValueForLayer(target.settings, settingKey)),
         },
       },
     ];
@@ -312,7 +353,6 @@ export function SettingInheritance({
       </Button>
     ) : null;
   const hasFooter = clearOverrides !== null || footer !== undefined;
-  const foldOverrides = hasMultipleEnvironments && overridingProjects.length > 3;
   const primary =
     chains.find(
       ({ target }) =>
@@ -340,6 +380,64 @@ export function SettingInheritance({
     if (group) group.push(chain);
     else groups.push([chain]);
   }
+  const renderOverrides = (overrides: readonly SettingOverridingProject[], scoped: boolean) => {
+    if (overrides.length === 0) return null;
+    const foldOverrides = hasMultipleEnvironments && overrides.length > 3;
+    return (
+      <section className="space-y-1 pt-2">
+        <Collapsible key={foldOverrides ? "folded" : "expanded"} defaultOpen={!foldOverrides}>
+          <h4 className="flex items-center justify-between gap-2 text-meta text-muted-foreground">
+            {foldOverrides ? (
+              <CollapsibleTrigger render={<InlineButton tone="muted" />}>
+                <ChevronRightIcon aria-hidden className="size-3 [[data-panel-open]_&]:rotate-90" />
+                <T>Overridden by</T>
+              </CollapsibleTrigger>
+            ) : (
+              <T>Overridden by</T>
+            )}
+            {scoped && onClearOverrides ? (
+              <InlineButton onClick={() => onClearOverrides(overrides)}>
+                {overrides.length === 1 ? gt`Reset it` : gt`Reset all`}
+              </InlineButton>
+            ) : null}
+          </h4>
+          <CollapsiblePanel>
+            <ul
+              role="list"
+              className={cn("text-body", foldOverrides && "max-h-48 overflow-y-auto")}
+            >
+              {overrides.map((project) => (
+                <li key={`${project.environmentId}:${project.projectId}`}>
+                  <ContentButton
+                    type="button"
+                    variant={hasMultipleEnvironments ? "inset-row-multiline" : "inset-row"}
+                    onClick={project.open}
+                  >
+                    <FolderGit2Icon
+                      aria-hidden
+                      className="size-3.25 shrink-0 text-muted-foreground"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-foreground">
+                      <span className="block truncate">{project.label}</span>
+                      {hasMultipleEnvironments ? (
+                        <span className="block truncate text-meta text-muted-foreground">
+                          {machineLabelFor(project.environmentId)}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="max-w-40 shrink-0 truncate text-muted-foreground tabular-nums">
+                      {overrideValue(project)}
+                    </span>
+                    <ArrowUpRightIcon aria-hidden className="size-3 shrink-0 text-dim-foreground" />
+                  </ContentButton>
+                </li>
+              ))}
+            </ul>
+          </CollapsiblePanel>
+        </Collapsible>
+      </section>
+    );
+  };
   return (
     <Popover>
       <SharedTooltipTrigger
@@ -351,13 +449,8 @@ export function SettingInheritance({
                 variant="ghost-muted"
                 aria-label={
                   overrideCount
-                    ? gt("{summary}. {overrideCount}. Show where this value comes from", {
-                        summary,
-                        overrideCount,
-                      })
-                    : gt("{overrideSummary}. Show where this value comes from", {
-                        overrideSummary: summary,
-                      })
+                    ? gt`${{ summary }}. ${{ overrideCount }}. Show where this value comes from`
+                    : gt`${{ summary }}. Show where this value comes from`
                 }
               />
             }
@@ -465,7 +558,7 @@ export function SettingInheritance({
                           </span>
                           <span className="text-caption text-muted-foreground">
                             {winningLayer?.key === "environment"
-                              ? gt("Environment")
+                              ? gt`Environment`
                               : winningLayer?.label}
                           </span>
                           <ChevronRightIcon
@@ -514,64 +607,16 @@ export function SettingInheritance({
                     ) : null}
                   </>
                 )}
+                {renderOverrides(
+                  overridingProjects.filter((project) =>
+                    members.some(({ target }) => target.environmentId === project.environmentId),
+                  ),
+                  groups.length > 1,
+                )}
               </section>
             );
           })}
-          {overridingProjects.length > 0 ? (
-            <section className="space-y-1 px-3 py-2.5">
-              <Collapsible key={foldOverrides ? "folded" : "expanded"} defaultOpen={!foldOverrides}>
-                <h4 className="text-meta text-muted-foreground">
-                  {foldOverrides ? (
-                    <CollapsibleTrigger render={<InlineButton tone="muted" />}>
-                      <ChevronRightIcon
-                        aria-hidden
-                        className="size-3 [[data-panel-open]_&]:rotate-90"
-                      />
-                      <T>Overridden by</T>
-                    </CollapsibleTrigger>
-                  ) : (
-                    <T>Overridden by</T>
-                  )}
-                </h4>
-                <CollapsiblePanel>
-                  <ul
-                    role="list"
-                    className={cn("text-body", foldOverrides && "max-h-48 overflow-y-auto")}
-                  >
-                    {overridingProjects.map((project) => (
-                      <li key={`${project.environmentId}:${project.projectId}`}>
-                        <ContentButton
-                          type="button"
-                          variant={hasMultipleEnvironments ? "inset-row-multiline" : "inset-row"}
-                          onClick={project.open}
-                        >
-                          <FolderGit2Icon
-                            aria-hidden
-                            className="size-3.25 shrink-0 text-muted-foreground"
-                          />
-                          <span className="min-w-0 flex-1 truncate text-foreground">
-                            <span className="block truncate">{project.label}</span>
-                            {hasMultipleEnvironments ? (
-                              <span className="block truncate text-meta text-muted-foreground">
-                                {machineLabelFor(project.environmentId)}
-                              </span>
-                            ) : null}
-                          </span>
-                          <span className="max-w-40 shrink-0 truncate text-muted-foreground tabular-nums">
-                            {overrideValue(project)}
-                          </span>
-                          <ArrowUpRightIcon
-                            aria-hidden
-                            className="size-3 shrink-0 text-dim-foreground"
-                          />
-                        </ContentButton>
-                      </li>
-                    ))}
-                  </ul>
-                </CollapsiblePanel>
-              </Collapsible>
-            </section>
-          ) : null}
+          {chains.length === 0 ? renderOverrides(overridingProjects, false) : null}
           {hasFooter ? (
             <SettingResetPlacementContext value="popover">
               <div className="flex items-center justify-end gap-2 px-3 py-2">

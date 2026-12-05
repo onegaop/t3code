@@ -7,6 +7,7 @@ import type {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import {
+  fileReadExcerpt,
   fileSearchFailureText,
   isJsonToolText,
   toolArgumentLanguage,
@@ -22,6 +23,7 @@ import { memo, type ReactNode, Suspense, use } from "react";
 
 import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
 import { useOpenLink } from "../../browser/useOpenLink";
+import { isElectron } from "../../env";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
@@ -32,6 +34,7 @@ import { Button } from "../ui/button";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
+import { FileReadResult } from "./FileReadResult";
 import { FileSearchResults } from "./FileSearchResults";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
@@ -42,6 +45,7 @@ import {
   fileSearchInspectorShowsPattern,
   fileChangeInspectorPaths,
   inspectorHasDetail,
+  fileReadNotFoundText,
 } from "./V2ItemInspector.logic";
 
 interface V2ItemInspectorProps {
@@ -167,7 +171,7 @@ function useFetchedTurnItem(
         item !== wireItem
           ? null
           : detail.data?.item === null
-            ? gt("Output is no longer available.")
+            ? gt`Output is no longer available.`
             : detail.error,
       empty: fetches && item !== wireItem,
     },
@@ -191,7 +195,7 @@ function ToolOutputImages(props: ToolOutputState) {
       key={resource.index}
       environmentId={props.environmentId}
       resource={resource}
-      alt={gt("Tool output image")}
+      alt={gt`Tool output image`}
       maxHeightRem={16}
       onImageExpand={props.onImageExpand}
     />
@@ -222,19 +226,46 @@ export function FetchedToolOutput(props: {
   readonly onInitialOutputReady?: (() => void) | undefined;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly environmentId: EnvironmentId;
+  readonly fileRead: boolean;
+  readonly cwd: string | undefined;
+  readonly workspaceRoot: string | undefined;
+  readonly fallbackBody: ReactNode;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
   readonly source?: TurnItemSource | undefined;
-  readonly showImages?: boolean;
+  readonly showsViewedImage?: boolean;
 }) {
-  const { output } = useFetchedTurnItem(props.projectedItem, props.environmentId, props.source);
+  const { item, output } = useFetchedTurnItem(
+    props.projectedItem,
+    props.environmentId,
+    props.source,
+  );
   useInitialOutputReady(output.pending, props.onInitialOutputReady);
+  const excerpt =
+    props.fileRead && !props.showsViewedImage && output.images.length === 0
+      ? fileReadExcerpt(item)
+      : null;
+  if (excerpt) return <FileReadResult excerpt={excerpt} workspaceRoot={props.workspaceRoot} />;
+
+  const missingFile = props.fileRead ? fileReadNotFoundText(item, output.output, props.cwd) : null;
+  if (missingFile && output.images.length === 0) {
+    return <p className={cn(monoClassName, "wrap-anywhere text-destructive")}>{missingFile}</p>;
+  }
+
+  const showFallback = !(props.fileRead && item.status === "failed" && output.pending);
   return (
-    <div className={cn("mt-1.5 space-y-1.5", monoClassName)}>
-      {props.showImages !== false ? (
-        <ToolOutputImages {...output} onImageExpand={props.onImageExpand} />
-      ) : null}
-      <ToolOutput {...output} onImageExpand={props.onImageExpand} />
-    </div>
+    <>
+      {showFallback ? props.fallbackBody : null}
+      <div className={cn("mt-1.5 space-y-1.5", monoClassName)}>
+        {!props.showsViewedImage ? (
+          <ToolOutputImages {...output} onImageExpand={props.onImageExpand} />
+        ) : null}
+        <ToolOutput
+          {...output}
+          empty={output.empty && !props.showsViewedImage}
+          onImageExpand={props.onImageExpand}
+        />
+      </div>
+    </>
   );
 }
 
@@ -259,7 +290,9 @@ function WebSearchResultLink(props: {
             event,
             preference: linkTargetPreference,
             canOpenInApp: canOpenLinksInApp(props.threadRef),
-          }) !== "app"
+          }) !== "app" &&
+          // Chromium downloads Alt-clicked links, so desktop sends them to the system browser itself.
+          !(isElectron && event.altKey)
         ) {
           return;
         }
@@ -465,7 +498,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
                   </WebSearchResultLink>
                 ) : (
                   <p className="text-label text-foreground">
-                    {result.title ?? result.url ?? gt("Search result")}
+                    {result.title ?? result.url ?? gt`Search result`}
                   </p>
                 )}
                 {result.snippet ? <p className="text-muted-foreground">{result.snippet}</p> : null}

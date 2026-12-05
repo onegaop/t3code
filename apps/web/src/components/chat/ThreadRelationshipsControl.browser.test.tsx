@@ -1,14 +1,15 @@
-import "~/index.css";
 import * as DateTime from "effect/DateTime";
+import { ScrollArea } from "../ui/scroll-area";
+import "~/index.css";
 import {
   EnvironmentId,
   NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ThreadId,
   type OrchestrationV2ThreadFamily,
-  type OrchestrationV2ThreadProjection,
   type ServerProvider,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -99,11 +100,10 @@ vi.mock(import("../../state/use-atom-command"), () => ({
 
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 
-import { act, fakeTimers, render } from "../../../test/render";
+import { render, act, fakeTimers } from "../../../test/render";
 import { isMacPlatform } from "../../lib/utils";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
-import { makeThreadFixture, makeThreadProjectionFixture } from "../../test-fixtures";
-import { ScrollArea } from "../ui/scroll-area";
+import { makeThreadProjectionFixture, makeThreadFixture } from "../../test-fixtures";
 import { ToastProvider } from "../ui/toast";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 

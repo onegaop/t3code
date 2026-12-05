@@ -9,7 +9,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { EnvironmentId, IssueCommentAudience, IssueRef } from "@t3tools/contracts";
 import { msg, useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
-import { useContext, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 
 import { m } from "~/i18n/messages";
 import { issueEnvironment } from "~/state/issues";
@@ -48,15 +48,19 @@ export function IssueCommentComposer({
   const draftAtom = issueCommentDraftAtom(environmentId, issueUrl);
   const { audience, body, posting: submitting } = useAtomValue(draftAtom);
   const setBody = (body: string) => editIssueCommentDraft(registry, draftAtom, { body });
-  const changeAudience = (audience: IssueCommentAudience) => editIssueCommentDraft(registry, draftAtom, { audience });
+  const changeAudience = (audience: IssueCommentAudience) =>
+    editIssueCommentDraft(registry, draftAtom, { audience });
+  const editorRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const comment = useAtomCommand(issueEnvironment.comment, { reportFailure: false });
-  const title = gt("Add a comment");
+  const title = gt`Add a comment`;
 
   const submit = async (_action: "comment", text: string) => {
     if (blocked !== null) return false;
     const pending = beginIssueCommentPost(registry, draftAtom, text);
     if (pending === null) return false;
+    const editor = editorRef.current;
+    if (editor?.contains(document.activeElement)) editor.focus({ preventScroll: true });
     const result = await comment({
       environmentId,
       input: {
@@ -69,10 +73,10 @@ export function IssueCommentComposer({
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: m(msg("The comment could not be posted")),
+        title: m(msg`The comment could not be posted`),
         description: readableFailure(
           squashAtomCommandFailure(result),
-          m(msg("The tracker refused it.")),
+          m(msg`The tracker refused it.`),
         ),
       });
       return false;
@@ -92,6 +96,13 @@ export function IssueCommentComposer({
     onSubmit: submit,
   });
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores DOM focus once the comment editor re-enables
+  useLayoutEffect(() => {
+    if (!form.locked && open && document.activeElement === editorRef.current) {
+      textareaRef.current?.focus({ preventScroll: true });
+    }
+  }, [form.locked, open]);
+
   return (
     <WorkItemComposerPopover
       open={open}
@@ -106,45 +117,47 @@ export function IssueCommentComposer({
         </div>
       }
     >
-      <WorkItemCommentForm
-        form={form}
-        textareaRef={textareaRef}
-        completionScope={null}
-        label={gt("Add a comment")}
-        placeholder={blocked ?? gt("Leave a comment")}
-      >
-        {audiences ? (
-          <Menu>
-            <MenuTrigger
-              render={
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  className="mr-auto"
-                  disabled={form.locked}
-                />
-              }
-            >
-              {audience === "internal" ? gt("Internal note") : gt("Reply to customer")}
-              <ChevronDownIcon aria-hidden className="size-3" />
-            </MenuTrigger>
-            <MenuPopup align="start">
-              <MenuRadioGroup
-                value={audience}
-                onValueChange={(value: IssueCommentAudience) => changeAudience(value)}
+      <div ref={editorRef} tabIndex={-1}>
+        <WorkItemCommentForm
+          form={form}
+          textareaRef={textareaRef}
+          completionScope={null}
+          label={gt`Add a comment`}
+          placeholder={blocked ?? gt`Leave a comment`}
+        >
+          {audiences ? (
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    className="mr-auto"
+                    disabled={form.locked}
+                  />
+                }
               >
-                <MenuRadioItem value="internal" closeOnClick>
-                  {gt("Internal note")}
-                </MenuRadioItem>
-                <MenuRadioItem value="public" closeOnClick>
-                  {gt("Reply to customer")}
-                </MenuRadioItem>
-              </MenuRadioGroup>
-            </MenuPopup>
-          </Menu>
-        ) : null}
-      </WorkItemCommentForm>
+                {audience === "internal" ? gt`Internal note` : gt`Reply to customer`}
+                <ChevronDownIcon aria-hidden className="size-3" />
+              </MenuTrigger>
+              <MenuPopup align="start">
+                <MenuRadioGroup
+                  value={audience}
+                  onValueChange={(value: IssueCommentAudience) => changeAudience(value)}
+                >
+                  <MenuRadioItem value="internal" closeOnClick>
+                    {gt`Internal note`}
+                  </MenuRadioItem>
+                  <MenuRadioItem value="public" closeOnClick>
+                    {gt`Reply to customer`}
+                  </MenuRadioItem>
+                </MenuRadioGroup>
+              </MenuPopup>
+            </Menu>
+          ) : null}
+        </WorkItemCommentForm>
+      </div>
     </WorkItemComposerPopover>
   );
 }

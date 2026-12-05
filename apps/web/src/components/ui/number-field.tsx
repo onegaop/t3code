@@ -36,7 +36,7 @@ export function NumberFieldGroup({
     <PartPresenceContext value={registerPart}>
       <NumberFieldPrimitive.Group
         className={cn(
-          "group/number-field surface-well relative flex w-full justify-between rounded-[var(--control-radius)] text-prompt text-foreground focus-within:surface-focus has-aria-invalid:surface-invalid focus-within:has-aria-invalid:surface-invalid-focus data-disabled:pointer-events-none data-disabled:opacity-64 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0",
+          "group/number-field surface-well relative flex w-full justify-between rounded-[var(--control-radius)] text-prompt text-foreground focus-within:surface-focus has-aria-invalid:surface-invalid focus-within:has-aria-invalid:surface-invalid-focus data-disabled:pointer-events-none data-disabled:opacity-64 has-autofill:[--surface-fill:color-mix(in_srgb,var(--foreground)_4%,var(--well-fill))] dark:has-autofill:[--surface-fill:color-mix(in_srgb,var(--foreground)_8%,var(--well-fill))] sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0",
           className,
         )}
         data-has-unit={parts.length > 0 ? "" : undefined}

@@ -13,6 +13,7 @@ const { read, toast } = vi.hoisted(() => ({
 const childEnvironmentId = EnvironmentId.make("child-environment");
 const childThreadId = ThreadId.make("child-thread");
 const parentEnvironmentId = EnvironmentId.make("parent-environment");
+// The panel reads only identity, lineage and delegation from the current thread.
 const child = {
   ...makeThreadProjectionFixture().thread,
   id: childThreadId,

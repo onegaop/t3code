@@ -1,11 +1,12 @@
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useLocale, useMessages } from "gt-react";
 
 import {
   useClientSettings,
   useClientSettingsHydrated,
   updateClientSettings,
 } from "~/hooks/useSettings";
+import type { MessageResolver } from "~/i18n/messages";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -16,10 +17,16 @@ import { useSearchableSetting } from "./settingsSearch";
 
 const preferences = [
   { value: 100, label: msg("Prefer") },
-  { value: 50, label: msg("Normal", { $context: "load balancing preference" }) },
+  { value: 50, label: msg({ context: "load balancing preference" })`Normal` },
   { value: 25, label: msg("Less often") },
   { value: 0, label: msg("Manual only") },
 ] as const;
+
+const summaryLabels = {
+  100: ({ environment }: { environment: string }) => msg`${{ environment }} prefer`,
+  25: ({ environment }: { environment: string }) => msg`${{ environment }} less often`,
+  0: ({ environment }: { environment: string }) => msg`${{ environment }} manual only`,
+} as const;
 
 type LoadPreference = (typeof preferences)[number]["value"];
 
@@ -27,6 +34,21 @@ function loadPreferenceForWeight(weight: number | undefined): LoadPreference {
   if (weight === undefined || weight === 50) return 50;
   if (weight === 0) return 0;
   return weight < 50 ? 25 : 100;
+}
+
+function summarizeLoadPreferences(
+  environments: ReadonlyArray<Pick<EnvironmentPresentation, "environmentId" | "label">>,
+  weights: Readonly<Record<string, number>>,
+  resolve: MessageResolver,
+  locale: string,
+): string | null {
+  const parts = environments.flatMap((environment) => {
+    const preference = loadPreferenceForWeight(weights[environment.environmentId]);
+    return preference === 50
+      ? []
+      : [resolve(summaryLabels[preference]({ environment: environment.label }))];
+  });
+  return parts.length === 0 ? null : new Intl.ListFormat(locale).format(parts);
 }
 
 export function LoadBalancingSettings({
@@ -42,6 +64,7 @@ export function LoadBalancingSettings({
   const settingsHydrated = useClientSettingsHydrated();
   const gt = useGT();
   const m = useMessages();
+  const locale = useLocale();
   const items = preferences.map((entry) => ({ ...entry, label: m(entry.label) }));
 
   if (environments.length < 2) return null;
@@ -53,12 +76,13 @@ export function LoadBalancingSettings({
       title={title}
       summary={
         settings.loadBalancingEnabled
-          ? gt("On", { $context: "load balancing is turned on" })
-          : gt("Off", { $context: "load balancing is turned off" })
+          ? (summarizeLoadPreferences(environments, settings.loadBalancingWeights, m, locale) ??
+            gt({ context: "load balancing is turned on" })`On`)
+          : gt({ context: "load balancing is turned off" })`Off`
       }
       control={
         <Switch
-          aria-label={gt("Automatically balance load")}
+          aria-label={gt`Automatically balance load`}
           checked={settings.loadBalancingEnabled}
           disabled={!settingsHydrated}
           onCheckedChange={(loadBalancingEnabled) => updateClientSettings({ loadBalancingEnabled })}
@@ -98,7 +122,7 @@ export function LoadBalancingSettings({
               variant="well"
               size="compact"
               className="w-32"
-              aria-label={gt("{environment} load preference", { environment: environment.label })}
+              aria-label={gt`${{ environment: environment.label }} load preference`}
             >
               <SelectValue />
             </SelectTrigger>

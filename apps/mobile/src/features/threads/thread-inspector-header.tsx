@@ -25,13 +25,13 @@ export function ThreadInspectorHeader(
   const gt = useGT();
   if ("onMaximize" in props) {
     const maximize = {
-      accessibilityLabel: gt("Maximize thread"),
+      accessibilityLabel: gt`Maximize thread`,
       icon: "arrow.up.left.and.arrow.down.right",
       onPress: props.onMaximize,
     } satisfies AppBarAction;
     const { sideChats } = props;
     const listAction: AppBarAction | undefined = sideChats && {
-      accessibilityLabel: sideChats.listOpen ? gt("Show conversation") : gt("Show side chats"),
+      accessibilityLabel: sideChats.listOpen ? gt`Show conversation` : gt`Show side chats`,
       icon: sideChats.listOpen ? "bubble.left.and.bubble.right" : "line.3.horizontal",
       selected: sideChats.listOpen,
       separateBackground: false,
@@ -49,7 +49,7 @@ export function ThreadInspectorHeader(
                 sideChats.onNewSideChat ? (
                   <ScreenHeaderButton
                     key="new"
-                    accessibilityLabel={gt("New side chat")}
+                    accessibilityLabel={gt`New side chat`}
                     icon="plus"
                     onPress={sideChats.onNewSideChat}
                   />
@@ -67,7 +67,7 @@ export function ThreadInspectorHeader(
       title={props.title}
       subtitle={props.subtitle}
       onClose={props.onClose}
-      accessibilityLabel={gt("Close thread")}
+      accessibilityLabel={gt`Close thread`}
     />
   );
 }

@@ -7,6 +7,7 @@ import {
   resolveChatCanvasModel,
   type ChatCanvasMeasurements,
 } from "./canvasStore";
+
 import type { ChatCanvasPreview } from "./chatCanvasLayout";
 
 const threadRef = {
@@ -14,6 +15,7 @@ const threadRef = {
   threadId: ThreadId.make("thread-1"),
 };
 const otherThreadRef = { ...threadRef, threadId: ThreadId.make("thread-2") };
+const detailsCardWidth = 280;
 const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
   width,
   height,
@@ -21,11 +23,12 @@ const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
   maxChatWidth: 768,
   maxHtmlPreviewWidth: 768,
   minChatWidth: 640,
-  detailsCardWidth: 280,
+  detailsCardWidth,
   composerHeight: 180,
   timelineGutter: 0,
   findBar: null,
 });
+
 const preview: ChatCanvasPreview = {
   key: "browser:one",
   width: 320,
@@ -52,7 +55,7 @@ describe("chat canvas model", () => {
     const resolve = (fullContentHeight: number) =>
       resolveChatCanvasModel({
         measurements: measurements(1100, 300),
-        detailsCardMeasurement: { threadRef, width: 272, fullContentHeight },
+        detailsCardMeasurement: { threadRef, width: detailsCardWidth, fullContentHeight },
         threadRef,
         preview: { ...preview, position: { x: 760, y: 150 }, lastInteraction: "drag" },
         detailsCardInlineOpen: true,
@@ -65,7 +68,11 @@ describe("chat canvas model", () => {
   it("ignores a details card measured for another thread", () => {
     const model = resolveChatCanvasModel({
       measurements: measurements(1100, 300),
-      detailsCardMeasurement: { threadRef: otherThreadRef, width: 272, fullContentHeight: 400 },
+      detailsCardMeasurement: {
+        threadRef: otherThreadRef,
+        width: detailsCardWidth,
+        fullContentHeight: 400,
+      },
       threadRef,
       preview: { ...preview, position: { x: 760, y: 150 }, lastInteraction: "drag" },
       detailsCardInlineOpen: true,
@@ -94,14 +101,14 @@ describe("chat canvas model", () => {
       chatCanvasDrawnKey(
         resolveChatCanvasModel({
           measurements: measurements(width),
-          detailsCardMeasurement: { threadRef, width: 272, fullContentHeight: 400 },
+          detailsCardMeasurement: { threadRef, width: detailsCardWidth, fullContentHeight: 400 },
           threadRef,
           preview: shown,
           detailsCardInlineOpen: inline,
         }),
       );
     expect(key(700, false)).toBe(key(701, false));
-    expect(key(1400, true)).toBe(key(1401, true));
+    expect(key(1500, true)).toBe(key(1501, true));
     expect(key(1300, true)).not.toBe(key(1301, true));
     expect(key(900, true)).not.toBe(key(1400, true));
     expect(key(1000, false, preview)).not.toBe(key(1001, false, preview));

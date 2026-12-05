@@ -24,6 +24,32 @@ const expectClear = (result: ReturnType<typeof resolve>) => {
 };
 
 describe("chat canvas layout", () => {
+  it.each([{ canvasWidth: 744, previewWidth: 240 }])(
+    "keeps chat fixed with a $previewWidth preview in a compact $canvasWidth pixel canvas",
+    ({ canvasWidth, previewWidth }) => {
+      const original = resolve(canvasWidth, null).chat;
+      for (const x of [12, canvasWidth / 2, canvasWidth - 252]) {
+        const result = resolve(canvasWidth, {
+          ...preview,
+          width: previewWidth,
+          position: { x, y: 200 },
+          source: { width: 390, height: 844 },
+        });
+        expect(result.chat).toEqual(original);
+        expect(result.overlapsChat).toBe(true);
+      }
+    },
+  );
+
+  it("reflows chat once the canvas has room for the minimum side-by-side layout", () => {
+    const result = resolve(953, {
+      ...preview,
+      width: 240,
+      position: { x: 701, y: 200 },
+    });
+    expect(result.chat).toMatchObject({ left: 48, width: 641 });
+    expectClear(result);
+  });
   it("does not enlarge the preview when its right edge is dragged inward", () => {
     for (const height of [300, 400, 600, 900]) {
       for (const x of [12, 200, 500, 700]) {
@@ -408,18 +434,18 @@ describe("workspace card beside chat", () => {
     }
   });
   it("stays out of a panel animation that ends or starts too narrow for it", () => {
+    const cardWidth = 280;
     const place = (width: number, narrowestWidth: number) =>
       resolveThreadDetailsCardLayout({
         container: { width, height: 900 },
         narrowestWidth,
-        width: 280,
+        width: cardWidth,
         lane: { padding: 48, minChatWidth: 640 },
         frame: null,
       });
-    // The redesign's docked card is 272px wide.
-    expect(place(1344, 1344)).toMatchObject({ x: 1344 - 272 - THREAD_DETAILS_CARD_GAP });
+    expect(place(1344, 1344)).toMatchObject({ x: 1344 - cardWidth - THREAD_DETAILS_CARD_GAP });
     expect(place(1344, 804)).toBeNull();
-    expect(place(1344, 1124)).toMatchObject({ x: 1344 - 272 - THREAD_DETAILS_CARD_GAP });
+    expect(place(1344, 1124)).toMatchObject({ x: 1344 - cardWidth - THREAD_DETAILS_CARD_GAP });
     // A window resize mid-animation leaves the sampled ends wider than the canvas.
     expect(place(900, 1344)).toBeNull();
   });

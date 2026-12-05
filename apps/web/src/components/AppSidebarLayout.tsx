@@ -10,7 +10,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useLocation, useParams, useRouter, type AnyRouter } from "@tanstack/react-router";
+import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
@@ -37,12 +37,13 @@ import {
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../navigationHistory";
-import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn, isMacPlatform } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import {
+  useClientSettings,
   useEnvironmentIdentificationMode,
   useHideWindowControlsWhenSidebarCollapsed,
 } from "../hooks/useSettings";
@@ -165,7 +166,7 @@ function isKeybindingCaptureTarget(event: KeyboardEvent) {
 
 function readRoutePanelsOpen(router: AnyRouter) {
   const routeThreadRef = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
-  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false };
+  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false, rightPanelOpen: false };
   return {
     terminalOpen: selectThreadTerminalUiState(
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
@@ -174,6 +175,7 @@ function readRoutePanelsOpen(router: AnyRouter) {
     previewOpen:
       selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
       "preview",
+    rightPanelOpen: isRightPanelOpen(routeThreadRef),
   };
 }
 
@@ -192,6 +194,7 @@ export function registerNavigationHistoryCommands(router: AnyRouter): () => void
       },
     },
     {
+      capture: true,
       when: (event) => !isKeybindingCaptureTarget(event),
       context: () => ({
         ...readRoutePanelsOpen(router),
@@ -467,13 +470,13 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
                   "pointer-events-auto",
                   isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
                 )}
-                aria-label={gt("Toggle main sidebar")}
+                aria-label={gt`Toggle main sidebar`}
               />
             }
             label={
               shortcutLabel
-                ? gt("Toggle main sidebar ({shortcut})", { shortcut: shortcutLabel })
-                : gt("Toggle main sidebar")
+                ? gt`Toggle main sidebar (${{ shortcut: shortcutLabel }})`
+                : gt`Toggle main sidebar`
             }
             side="bottom"
           />
@@ -511,12 +514,12 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
 
 const NAVIGATION_HISTORY_BUTTONS = {
   back: {
-    label: msg("Back", { $context: "browser navigation" }),
+    label: msg({ context: "browser navigation" })`Back`,
     command: "navigation.back",
     Icon: ArrowLeftIcon,
   },
   forward: {
-    label: msg("Forward", { $context: "browser navigation" }),
+    label: msg({ context: "browser navigation" })`Forward`,
     command: "navigation.forward",
     Icon: ArrowRightIcon,
   },
@@ -559,7 +562,7 @@ function NavigationHistoryButton({
         <Icon className="size-4 text-sidebar-toggle" strokeWidth={2.25} />
       </TooltipTrigger>
       <TooltipPopup side="bottom">
-        {shortcutLabel ? gt("{label} ({shortcut})", { label, shortcut: shortcutLabel }) : label}
+        {shortcutLabel ? gt`${{ label }} (${{ shortcut: shortcutLabel }})` : label}
       </TooltipPopup>
     </Tooltip>
   );
@@ -582,33 +585,41 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
-  const sidebarArea = workspaceAreaProps("sidebar", 0, gt("Threads"));
+  const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
     pendingKey: null,
   }));
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  // Each chat suppresses its own panels (SurfaceHost). A flip here on a chat switch would
-  // re-render every mounted chat twice and restyle the shell, whose eased sizes stay put.
-  const onChatRoute = useParams({
-    strict: false,
-    select: (params) => resolveThreadRouteTarget(params) !== null,
+  // A new location can precede its rendered route by a commit. Each chat
+  // suppresses its own motion, so keep the shell's key stable between chats.
+  const renderedRoute = useMatches({
+    select: (matches) => {
+      const match = matches.at(-1);
+      const params = match?.params;
+      const isThreadRoute =
+        params !== undefined &&
+        ("environmentId" in params || "draftId" in params) &&
+        resolveThreadRouteTarget(params) !== null;
+      return isThreadRoute ? "chat" : (match?.pathname ?? "");
+    },
   });
   const pagePanelAnimationsSuppressed = usePanelNavigationSuppression(
-    onChatRoute ? "chat" : pathname,
+    renderedRoute,
+    panelAnimationsActive,
   );
   const routePanelAnimationsActive = panelAnimationsActive && !pagePanelAnimationsSuppressed;
   const isOnDesignSystem =
     DesignSystemSidebarNav !== null &&
-    (pathname === "/design-system" || pathname.startsWith("/design-system/"));
+    (renderedRoute === "/design-system" || renderedRoute.startsWith("/design-system/"));
   const isMacosDesktop = isElectron && isMacPlatform(navigator.platform);
   const [sidebarWidth, setSidebarWidth] = useState(readInitialThreadSidebarWidth);
   // A clamped drag may not change width, so viewport changes need a separate subscription.
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
   const [brandWidth, setBrandWidth] = useState(0);
-  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth);
+  const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
+  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth, interfaceFontSize);
   const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(viewportWidth, sidebarMinimumWidth);
   const resetSidebarWidth = () => {
     try {
@@ -708,7 +719,7 @@ export function AppSidebarLayout({
                 data-app-sidebar=""
                 {...sidebarArea}
                 role="navigation"
-                aria-label={isOnDesignSystem ? gt("Design system") : gt("Threads")}
+                aria-label={isOnDesignSystem ? gt`Design system` : gt`Threads`}
                 // Light, black chrome paints the sidebar with the dark tokens (index.css).
                 data-chrome-scope=""
                 resizable={{

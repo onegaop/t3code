@@ -3,7 +3,14 @@ import { useNavigate } from "@tanstack/react-router";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
 import { msg, useGT, useMessages } from "gt-react";
 import { CircleAlertIcon, MicIcon } from "lucide-react";
-import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 
 import {
   COMPOSER_PILL_SLOT_BUTTON_ACTIVE_CLASS_NAME,
@@ -33,30 +40,30 @@ export function resolveSpeechPresentation(
     case "idle":
       return { status: null, active: false };
     case "error":
-      return { status: state.error ?? resolve(msg("Voice input failed")), active: false };
+      return { status: state.error ?? resolve(msg`Voice input failed`), active: false };
     case "preparing":
       return {
         status: progress
           ? resolve(
-              msg("Downloading model {percent}%", {
+              msg`Downloading model ${{
                 percent: speechModelDownloadPercent(
                   progress.downloaded,
                   Math.max(1, progress.total),
                 ),
-              }),
+              }}%`,
             )
-          : resolve(msg("Starting…")),
+          : resolve(msg`Starting…`),
         active: true,
       };
     case "recording":
       return {
-        status: resolve(msg("Recording", { $context: "voice input status" })),
+        status: resolve(msg({ context: "voice input status" })`Recording`),
         active: true,
       };
     case "transcribing":
-      return { status: resolve(msg("Transcribing…")), active: true };
+      return { status: resolve(msg`Transcribing…`), active: true };
     case "post-processing":
-      return { status: resolve(msg("Cleaning up…")), active: true };
+      return { status: resolve(msg`Cleaning up…`), active: true };
   }
 }
 
@@ -114,6 +121,21 @@ function ComposerSpeechBars(props: { level: number; inPill: boolean }) {
   );
 }
 
+function useRecordingElapsed(startedAt: number | null | undefined) {
+  const [elapsed, setElapsed] = useState(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The clock updates only during a live recording.
+  useEffect(() => {
+    if (startedAt == null) return;
+    const update = () => setElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1_000)));
+    update();
+    const timer = window.setInterval(update, 1_000);
+    return () => window.clearInterval(timer);
+  }, [startedAt]);
+  return startedAt == null
+    ? null
+    : `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
+}
+
 /**
  * The one dictation control. Its own glyph and tone show the phase: mic, spinner, level bars,
  * or an alert. Clicking it starts, finishes, skips cleanup or retries; Esc and its context menu
@@ -124,6 +146,7 @@ export function ComposerSpeechButton(props: {
   state: VoiceInputState;
   shortcutLabel?: string | null;
   disabled?: boolean;
+  recordingStartedAt?: number | null | undefined;
   /** Compact matches the `xs` buttons beside text-field editors. */
   size?: "default" | "compact";
   /** Set when voice input cannot start here yet: the mic shows dimmed and the tooltip says why. */
@@ -141,28 +164,29 @@ export function ComposerSpeechButton(props: {
   const unavailable = phase === "idle" ? (props.unavailableReason ?? null) : null;
   const isError = phase === "error";
   const isRecording = phase === "recording";
+  const elapsed = useRecordingElapsed(isRecording ? props.recordingStartedAt : null);
   const isBusy = phase === "preparing" || phase === "transcribing";
   const isActive = phase !== "idle" && !isError;
   const openSettings = isError && state.errorAction === "settings";
-  const errorMessage = state.error ?? gt("Voice input failed");
+  const errorMessage = state.error ?? gt`Voice input failed`;
 
   const label = isRecording
-    ? gt("Finish voice input")
+    ? gt`Finish voice input`
     : phase === "preparing"
-      ? gt("Preparing voice input")
+      ? gt`Preparing voice input`
       : phase === "transcribing"
-        ? gt("Transcribing")
+        ? gt`Transcribing`
         : phase === "post-processing"
-          ? gt("Skip post-processing")
+          ? gt`Skip post-processing`
           : openSettings
-            ? gt("Open voice settings")
+            ? gt`Open voice settings`
             : isError
               ? state.errorCode === "transcription-failed"
-                ? gt("Retry transcription")
-                : gt("Record again")
-              : gt("Start voice input");
+                ? gt`Retry transcription`
+                : gt`Record again`
+              : gt`Start voice input`;
   const showsShortcut = (phase === "idle" || isRecording) && !unavailable;
-  const cancelLabel = isError ? gt("Dismiss voice input error") : gt("Cancel voice input");
+  const cancelLabel = isError ? gt`Dismiss voice input error` : gt`Cancel voice input`;
 
   const glyph = isRecording ? (
     <ComposerSpeechBars level={dictation.level} inPill={inPill} />
@@ -200,7 +224,7 @@ export function ComposerSpeechButton(props: {
     if (!api) return;
     const clicked = await api.contextMenu.show(
       [
-        ...(isRecording ? ([{ id: "finish", label: gt("Finish voice input") }] as const) : []),
+        ...(isRecording ? ([{ id: "finish", label: gt`Finish voice input` }] as const) : []),
         { id: "cancel", label: cancelLabel },
       ] as const,
       { x: event.clientX, y: event.clientY },
@@ -261,14 +285,13 @@ export function ComposerSpeechButton(props: {
         label={
           <>
             {isError ? <div>{errorMessage}</div> : null}
+            {elapsed === null ? null : <div>{gt`Recording ${{ elapsed }}`}</div>}
             <div>
               {unavailable ?? label}
               {showsShortcut && props.shortcutLabel ? ` (${props.shortcutLabel})` : ""}
             </div>
             {phase !== "idle" ? (
-              <div>
-                {isError ? gt("Dismiss ({shortcut})", { shortcut: "Esc" }) : `${cancelLabel} (Esc)`}
-              </div>
+              <div>{isError ? gt`Dismiss (${{ shortcut: "Esc" }})` : `${cancelLabel} (Esc)`}</div>
             ) : null}
           </>
         }

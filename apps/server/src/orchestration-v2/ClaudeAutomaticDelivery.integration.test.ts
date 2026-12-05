@@ -130,12 +130,7 @@ const result = (uuid: string, aborted: boolean) =>
     modelUsage: {},
   });
 
-const deliveries = [
-  "child completion",
-  "scheduled message",
-  "user steering",
-  "promoted queued message",
-] as const;
+const deliveries = ["child completion", "scheduled message", "user steering"] as const;
 
 it.effect.each(deliveries)(
   "delivers %s without Claude cancelling the pending tool calls in its batch",

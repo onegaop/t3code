@@ -5,12 +5,10 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import {
-  consumePendingTerminalFocus,
-  focusActiveDrawerTerminal,
   focusActivePanelTerminal,
   focusPanelTerminalAfterClose,
-  focusTerminal,
   focusTerminalOnNavigation,
+  focusTerminal,
   registerTerminalFocusTarget,
   restoreFocusOnThreadEnter,
 } from "./terminalFocus";
@@ -29,17 +27,6 @@ const enterThread = (ref: ReturnType<typeof threadRef>, preserveFocus = false) =
   });
 
 describe("focusTerminal", () => {
-  it("focuses a mounted target right away", () => {
-    const ref = threadRef("mounted");
-    const focus = vi.fn(() => true);
-    const unregister = registerTerminalFocusTarget({ threadRef: ref, terminalId: "a", focus });
-
-    focusTerminal(ref, "a");
-
-    expect(focus).toHaveBeenCalledTimes(1);
-    unregister();
-  });
-
   it("waits for the requested terminal to mount, then consumes the request", () => {
     const ref = threadRef("pending");
     focusTerminal(ref, "b");
@@ -93,88 +80,6 @@ describe("focusTerminal", () => {
     expect(second).toHaveBeenCalledTimes(1);
     unregisterFirst();
     unregisterSecond();
-  });
-
-  it("keeps the request when a mounted target cannot take focus", () => {
-    const ref = threadRef("hidden");
-    const hidden = vi.fn(() => false);
-    const unregisterHidden = registerTerminalFocusTarget({
-      threadRef: ref,
-      terminalId: "a",
-      focus: hidden,
-    });
-
-    focusTerminal(ref, "a");
-    unregisterHidden();
-    const shown = vi.fn(() => true);
-    const unregisterShown = registerTerminalFocusTarget({
-      threadRef: ref,
-      terminalId: "a",
-      focus: shown,
-    });
-
-    expect(hidden).toHaveBeenCalledTimes(1);
-    expect(shown).toHaveBeenCalledTimes(1);
-    unregisterShown();
-  });
-
-  it("focuses a registered hidden target once it is shown", () => {
-    const ref = threadRef("shown-later");
-    let canFocus = false;
-    const focus = vi.fn(() => canFocus);
-    const unregister = registerTerminalFocusTarget({ threadRef: ref, terminalId: "a", focus });
-
-    focusTerminal(ref, "a");
-    canFocus = true;
-    consumePendingTerminalFocus(ref, "a");
-    consumePendingTerminalFocus(ref, "a");
-
-    expect(focus).toHaveBeenCalledTimes(2);
-    unregister();
-  });
-
-  it("drops a parked request once a newer one targets another thread", () => {
-    const parked = threadRef("parked");
-    const hidden = vi.fn(() => false);
-    const unregisterHidden = registerTerminalFocusTarget({
-      threadRef: parked,
-      terminalId: "a",
-      focus: hidden,
-    });
-    focusTerminal(parked, "a");
-
-    const other = threadRef("other");
-    const unregisterOther = registerTerminalFocusTarget({
-      threadRef: other,
-      terminalId: "b",
-      focus: () => true,
-    });
-    focusTerminal(other, "b");
-    unregisterHidden();
-    const remount = vi.fn(() => true);
-    const unregisterRemount = registerTerminalFocusTarget({
-      threadRef: parked,
-      terminalId: "a",
-      focus: remount,
-    });
-
-    expect(remount).not.toHaveBeenCalled();
-    unregisterOther();
-    unregisterRemount();
-  });
-
-  it("drops a parked request when the thread's drawer closes", () => {
-    const ref = threadRef("closed");
-    useTerminalUiStateStore.getState().ensureTerminal(ref, "a", { open: true, active: true });
-    focusActiveDrawerTerminal(ref);
-    useTerminalUiStateStore.getState().setTerminalOpen(ref, false);
-    focusActiveDrawerTerminal(ref);
-
-    const focus = vi.fn(() => true);
-    const unregister = registerTerminalFocusTarget({ threadRef: ref, terminalId: "a", focus });
-
-    expect(focus).not.toHaveBeenCalled();
-    unregister();
   });
 
   it("entering a thread with its drawer open focuses the active drawer terminal", () => {

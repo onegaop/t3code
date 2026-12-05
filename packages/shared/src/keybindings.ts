@@ -12,6 +12,7 @@ import {
 import * as Schema from "effect/Schema";
 
 export {
+  duplicateSymbolLetterKey,
   EVENT_CODE_SHORTCUT_KEYS,
   isMacPlatform,
   matchesKeybindingShortcut,

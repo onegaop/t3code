@@ -25,7 +25,11 @@ import { Switch } from "../ui/switch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
 import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
-import { composerFloatingLayerProps, focusCheckedPermission, takeOpenTarget } from "./composerEventScope";
+import {
+  composerFloatingLayerProps,
+  focusCheckedPermission,
+  takeOpenTarget,
+} from "./composerEventScope";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import { useComposerMenuState } from "./useComposerMenuState";
 import { DockedPickerContext } from "./ProviderModelPicker";
@@ -134,8 +138,8 @@ export function describeComposerEffort(
       ? null
       : reasoning.type === "boolean"
         ? reasoning.currentValue === true
-          ? resolve(msg("{option} On", { option: reasoning.label }))
-          : resolve(msg("{option} Off", { option: reasoning.label }))
+          ? resolve(msg`${{ option: reasoning.label }} On`)
+          : resolve(msg`${{ option: reasoning.label }} Off`)
         : ultrathink
           ? "Ultrathink"
           : (getProviderOptionCurrentLabel(
@@ -145,14 +149,14 @@ export function describeComposerEffort(
             ) ?? (reasoning.id === "thinking" ? reasoning.label : null));
   const fast = display.speedLabel === "Fast" || display.speedLabel === "Ultrafast";
   return {
-    detail: display.label || resolve(msg("Fast mode")),
+    detail: display.label || resolve(msg`Fast mode`),
     suffix: (
       <>
         {word || !glyph ? (
           <>
             <GaugeIcon aria-hidden="true" className="size-3" />
             <span data-composer-control-label className="max-w-24 truncate">
-              {word ?? (fast ? display.speedLabel : resolve(msg("Fast mode")))}
+              {word ?? (fast ? display.speedLabel : resolve(msg`Fast mode`))}
             </span>
           </>
         ) : glyph ? (
@@ -216,10 +220,7 @@ export function ComposerReasoningPicker(props: {
                   ref={triggerRef}
                   size={props.size}
                   disabled={props.disabled}
-                  aria-label={gt("Reasoning: {detail}", {
-                    detail:
-                      display.detail ?? gt("Options", { $context: "heading for model options" }),
-                  })}
+                  aria-label={gt`Reasoning: ${{ detail: display.detail ?? gt({ context: "heading for model options" })`Options` }}`}
                   data-composer-shortcut="composer.effort"
                 />
               }
@@ -272,15 +273,13 @@ function ColumnRow(props: {
       {props.selected ? (
         <>
           {props.isDefault ? (
-            <span className="sr-only">
-              {gt("Default", { $context: "marks the default option" })}
-            </span>
+            <span className="sr-only">{gt({ context: "marks the default option" })`Default`}</span>
           ) : null}
           <CheckIcon aria-hidden="true" className="size-3.5" />
         </>
       ) : props.isDefault ? (
         <span className="text-muted-foreground/70 text-meta">
-          {gt("Default", { $context: "marks the default option" })}
+          {gt({ context: "marks the default option" })`Default`}
         </span>
       ) : null}
     </>
@@ -404,9 +403,7 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
           <ColumnRow
             key={String(value)}
             label={
-              value
-                ? gt("On", { $context: "option state" })
-                : gt("Off", { $context: "option state" })
+              value ? gt({ context: "option state" })`On` : gt({ context: "option state" })`Off`
             }
             selected={(control.descriptor.currentValue === true) === value}
             tabStop={(control.descriptor.currentValue === true) === value}
@@ -469,6 +466,7 @@ function OptionMenuRow(props: {
   const gt = useGT();
   const { descriptor, traits } = props;
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const choices = selectableProviderOptionChoices(descriptor);
   const value = traits.selectValue(descriptor);
@@ -492,6 +490,7 @@ function OptionMenuRow(props: {
       <MenuTrigger
         render={
           <ComposerControl
+            ref={triggerRef}
             size="xs"
             type="button"
             data-effort-row
@@ -526,6 +525,18 @@ function OptionMenuRow(props: {
         className="max-w-72"
         data-model-picker-option-menu
         {...composerFloatingLayerProps}
+        onBlur={(event) => {
+          // Base UI skips focus-out dismissal when a shortcut moves focus programmatically.
+          // Check the positioner, not the popup, so Tab through its focus guards still works.
+          const container = event.currentTarget.parentElement ?? event.currentTarget;
+          if (
+            event.relatedTarget instanceof Node &&
+            !container.contains(event.relatedTarget) &&
+            !triggerRef.current?.contains(event.relatedTarget)
+          ) {
+            setOpen(false);
+          }
+        }}
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft") return;
           event.preventDefault();
@@ -553,7 +564,7 @@ function OptionMenuRow(props: {
                 </span>
                 {choice.isDefault ? (
                   <span className="text-muted-foreground/70 text-meta">
-                    {gt("Default", { $context: "marks the default option" })}
+                    {gt({ context: "marks the default option" })`Default`}
                   </span>
                 ) : null}
                 <MenuRadioItemIndicator />
@@ -579,9 +590,7 @@ function OptionSwitchRow(props: {
     <label className={cn(OPTION_ROW, "has-focus-visible:bg-foreground/[0.09]")}>
       <OptionRowText
         label={descriptor.label}
-        value={
-          checked ? gt("On", { $context: "option state" }) : gt("Off", { $context: "option state" })
-        }
+        value={checked ? gt({ context: "option state" })`On` : gt({ context: "option state" })`Off`}
       />
       <Switch
         size="sm"
@@ -625,11 +634,11 @@ export function ComposerEffortColumn(props: {
         <div className="flex h-8.25 -translate-y-px items-center gap-2 border-b border-border/70 pb-1.5 text-label">
           <span className="text-muted-foreground">
             {props.optionsOnly
-              ? gt("Options", { $context: "heading for model options" })
+              ? gt({ context: "heading for model options" })`Options`
               : (controls?.effort?.descriptor.label ??
                 (controls?.others.length
-                  ? gt("Options", { $context: "heading for model options" })
-                  : gt("Effort", { $context: "heading for reasoning effort levels" })))}
+                  ? gt({ context: "heading for model options" })`Options`
+                  : gt({ context: "heading for reasoning effort levels" })`Effort`))}
           </span>
           <span className="ms-auto min-w-0 truncate text-muted-foreground text-meta">
             {picker.modelLabel}
@@ -653,7 +662,7 @@ export function ComposerEffortColumn(props: {
 }
 
 const FOOTER_SEGMENT =
-  "flex h-6 cursor-pointer items-center justify-center gap-1 px-2 text-muted-foreground text-xs outline-none first:rounded-l-md last:rounded-r-md hover:text-foreground data-checked:bg-input/72 data-checked:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  "justify-center rounded-control text-meta data-checked:surface-selected data-checked:text-foreground";
 
 function SpeedSegment(props: {
   checked: boolean;
@@ -680,9 +689,17 @@ function SpeedSegment(props: {
       {props.label}
     </>
   );
-  if (!props.description) return <button {...buttonProps}>{content}</button>;
+  if (!props.description)
+    return (
+      <ComposerControl size="xs" {...buttonProps}>
+        {content}
+      </ComposerControl>
+    );
   return (
-    <SharedTooltipTrigger render={<button {...buttonProps} />} label={props.description}>
+    <SharedTooltipTrigger
+      render={<ComposerControl size="xs" {...buttonProps} />}
+      label={props.description}
+    >
       {content}
     </SharedTooltipTrigger>
   );
@@ -700,7 +717,7 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
     <div
       role="radiogroup"
       aria-label={speedSelect?.label ?? fastToggle?.label}
-      className="flex rounded-lg bg-input/40 p-0.5"
+      className="flex rounded-control surface-well p-0.5"
     >
       {speedSelect
         ? selectableProviderOptionChoices(speedSelect).map((option) => (
@@ -720,8 +737,8 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
                 speed={value ? "Fast" : "Standard"}
                 label={
                   value
-                    ? gt("Fast", { $context: "response speed" })
-                    : gt("Standard", { $context: "response speed" })
+                    ? gt({ context: "response speed" })`Fast`
+                    : gt({ context: "response speed" })`Standard`
                 }
                 onPick={() => traits.changeBoolean(fastToggle.id, value)}
               />
@@ -737,8 +754,9 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
   if (traits.modelIsUnavailable || !ultracodeToggle) return null;
   const on = ultracodeToggle.currentValue === true;
   return (
-    <div className="flex rounded-lg bg-input/40 p-0.5">
-      <button
+    <div className="flex rounded-control surface-well p-0.5">
+      <ComposerControl
+        size="xs"
         type="button"
         aria-pressed={on}
         data-checked={on || undefined}
@@ -747,7 +765,7 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
       >
         <WorkflowIcon aria-hidden="true" className="size-3" />
         {ultracodeToggle.label}
-      </button>
+      </ComposerControl>
     </div>
   );
 }
@@ -774,12 +792,13 @@ function PermissionsMenu(props: {
     >
       <MenuTrigger
         render={
-          <button
+          <ComposerControl
+            size="xs"
             ref={triggerRef}
             type="button"
             data-composer-permissions-trigger
-            aria-label={gt("Permissions: {mode}", { mode: current.label })}
-            className="ms-auto flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-muted-foreground text-xs outline-none hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/[0.09] data-popup-open:text-foreground"
+            aria-label={gt`Permissions: ${{ mode: current.label }}`}
+            className="ms-auto text-meta data-popup-open:surface-selected data-popup-open:text-foreground"
           />
         }
       >
@@ -801,6 +820,14 @@ function PermissionsMenu(props: {
             setMenuOpen(false);
           }
         }}
+        onKeyDown={(event) => {
+          const modified = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
+          if (event.key !== "Tab" || modified) return;
+          // Tab past the last footer item hits the popover's guard and focuses its trigger.
+          event.preventDefault();
+          setMenuOpen(false);
+          triggerRef.current?.focus();
+        }}
       >
         <ComposerPermissionsSection
           runtimeMode={props.runtimeMode}
@@ -820,7 +847,7 @@ export function ComposerPickerFooter(props: {
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
+    <div className="flex flex-wrap items-center gap-2 border-t border-divider surface-card-fill px-3 py-2">
       {props.traits ? <SpeedControl traits={props.traits} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}
       <PermissionsMenu

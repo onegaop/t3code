@@ -5,7 +5,7 @@ import type {
 } from "@t3tools/contracts";
 import { evaluateWhenNode, resolveEventKeys } from "@t3tools/shared/keybindingMatching";
 import { useAtomValue } from "@effect/atom-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import {
   Columns2Icon,
   LayersIcon,
@@ -94,7 +94,7 @@ function modifierLabel(shortcut: KeybindingShortcut): string {
 
 interface MenuRow {
   icon: LucideIcon;
-  label: string;
+  label: string | Msg;
   /**
    * The keys pressed while holding the layout modifier, and what each runs.
    * The menu answers them itself when no alt+cmd chord is bound for them
@@ -105,33 +105,33 @@ interface MenuRow {
 }
 
 /** The hold menu's three groups (pen WbSUY qlbwh). */
-const MENU_GROUPS: ReadonlyArray<{ label: string; rows: ReadonlyArray<MenuRow> }> = [
+const MENU_GROUPS: ReadonlyArray<{ label: string | Msg; rows: ReadonlyArray<MenuRow> }> = [
   {
-    label: msg("Open", { $context: "shortcut group, things to open" }),
+    label: msg({ context: "shortcut group, things to open" })`Open`,
     rows: [
       {
         icon: TerminalSquareIcon,
-        label: msg("Terminal"),
+        label: msg`Terminal`,
         keys: [{ key: "t", command: "terminal.toggle" }],
       },
       {
         icon: Columns2Icon,
-        label: msg("Side pane: diff, files, browser"),
+        label: msg`Side pane: diff, files, browser`,
         keys: [{ key: "b", command: "rightPanel.toggle" }],
       },
       {
         icon: LayoutGridIcon,
-        label: msg("Overview", { $context: "zoomed-out view of every workspace" }),
+        label: msg({ context: "zoomed-out view of every workspace" })`Overview`,
         keys: [{ key: "o", command: "layout.overview" }],
       },
     ],
   },
   {
-    label: msg("Move around"),
+    label: msg`Move around`,
     rows: [
       {
         icon: MoveHorizontalIcon,
-        label: msg("Focus the next pane"),
+        label: msg`Focus the next pane`,
         keys: [
           { key: "arrowleft", command: "layout.focusLeft" },
           { key: "arrowright", command: "layout.focusRight" },
@@ -139,7 +139,7 @@ const MENU_GROUPS: ReadonlyArray<{ label: string; rows: ReadonlyArray<MenuRow> }
       },
       {
         icon: LayersIcon,
-        label: msg("Next, previous workspace"),
+        label: msg`Next, previous workspace`,
         keys: [
           { key: "u", command: "layout.focusWorkspaceDown" },
           { key: "i", command: "layout.focusWorkspaceUp" },
@@ -148,19 +148,19 @@ const MENU_GROUPS: ReadonlyArray<{ label: string; rows: ReadonlyArray<MenuRow> }
     ],
   },
   {
-    label: msg("Arrange", { $context: "shortcut group, arranging panes" }),
+    label: msg({ context: "shortcut group, arranging panes" })`Arrange`,
     rows: [
       {
         icon: Maximize2Icon,
-        label: msg("Fill the window"),
+        label: msg`Fill the window`,
         keys: [{ key: "f", command: "layout.fill" }],
       },
       {
         icon: RulerIcon,
-        label: msg("Width: ⅓ ½ ⅔"),
+        label: msg`Width: ⅓ ½ ⅔`,
         keys: [{ key: "r", command: "layout.cycleColumnWidth" }],
       },
-      { icon: XIcon, label: msg("Close the tab"), keys: [{ key: "w", command: "tab.close" }] },
+      { icon: XIcon, label: msg`Close the tab`, keys: [{ key: "w", command: "tab.close" }] },
     ],
   },
 ];
@@ -341,7 +341,7 @@ export function LayoutKeyboard() {
         }}
       >
         <DialogPopup
-          aria-label={gt("Keyboard shortcuts")}
+          aria-label={gt`Keyboard shortcuts`}
           showCloseButton={false}
           className="max-w-190"
           // The scroller is the sheet's one tab stop. Tab lands there and stays,
@@ -376,7 +376,7 @@ function LayoutHoldMenu() {
       label: messages(group.label),
       rows: [
         ...group.rows,
-        ...(index === 0 ? [{ label: msg("New tab"), commands: ["tab.new" as const] }] : []),
+        ...(index === 0 ? [{ label: msg`New tab`, commands: ["tab.new" as const] }] : []),
       ].flatMap((row) => {
         const shortcuts = row.commands
           .filter((command) => scrollingWorkspaces || !isScrollingWorkspaceCommand(command))
@@ -392,7 +392,7 @@ function LayoutHoldMenu() {
     <div className="pointer-events-none fixed inset-0 z-110 flex items-center justify-center bg-black/50 p-2">
       <div
         role="dialog"
-        aria-label={gt("Layout keys")}
+        aria-label={gt`Layout keys`}
         data-layout-hold-menu=""
         className="flex max-h-[calc(100dvh-1rem)] w-170 max-w-full flex-col gap-4 overflow-y-auto rounded-pane p-5 surface-popover kbd-in-popover"
       >
@@ -429,64 +429,64 @@ function LayoutHoldMenu() {
 
 /** The layout grid of the full sheet (pen F1nBI, UQkq1). */
 const SHEET_LAYOUT_GROUPS: ReadonlyArray<{
-  label: string;
-  rows: ReadonlyArray<{ label: string; commands: ReadonlyArray<KeybindingCommand> }>;
+  label: string | Msg;
+  rows: ReadonlyArray<{ label: string | Msg; commands: ReadonlyArray<KeybindingCommand> }>;
 }> = [
   {
-    label: msg("Focus and move"),
+    label: msg`Focus and move`,
     rows: [
       {
-        label: msg("Focus a pane"),
+        label: msg`Focus a pane`,
         commands: ["layout.focusLeft", "layout.focusUp", "layout.focusRight", "layout.focusDown"],
       },
       {
-        label: msg("Move the pane"),
+        label: msg`Move the pane`,
         commands: ["layout.moveLeft", "layout.moveUp", "layout.moveRight", "layout.moveDown"],
       },
       {
-        label: msg("First / last column"),
+        label: msg`First / last column`,
         commands: ["layout.focusFirstColumn", "layout.focusLastColumn"],
       },
     ],
   },
   {
-    label: msg("Columns", { $context: "shortcut group" }),
+    label: msg({ context: "shortcut group" })`Columns`,
     rows: [
-      { label: msg("Cycle ⅓ ½ ⅔"), commands: ["layout.cycleColumnWidth"] },
-      { label: msg("Fill the window"), commands: ["layout.fill"] },
-      { label: msg("Center it"), commands: ["layout.centerColumn"] },
-      { label: msg("Pull in / push out"), commands: ["layout.pullLeft", "layout.pullRight"] },
+      { label: msg`Cycle ⅓ ½ ⅔`, commands: ["layout.cycleColumnWidth"] },
+      { label: msg`Fill the window`, commands: ["layout.fill"] },
+      { label: msg`Center it`, commands: ["layout.centerColumn"] },
+      { label: msg`Pull in / push out`, commands: ["layout.pullLeft", "layout.pullRight"] },
     ],
   },
   {
-    label: msg("Workspaces", { $context: "shortcut group, sets of panes" }),
+    label: msg({ context: "shortcut group, sets of panes" })`Workspaces`,
     rows: [
       {
-        label: msg("Switch", { $context: "verb, switch workspaces" }),
+        label: msg({ context: "verb, switch workspaces" })`Switch`,
         commands: ["layout.focusWorkspaceDown", "layout.focusWorkspaceUp"],
       },
       {
-        label: msg("Send the pane there"),
+        label: msg`Send the pane there`,
         commands: ["layout.moveToWorkspaceDown", "layout.moveToWorkspaceUp"],
       },
       {
-        label: msg("Move the workspace"),
+        label: msg`Move the workspace`,
         commands: ["layout.moveWorkspaceDown", "layout.moveWorkspaceUp"],
       },
       {
-        label: msg("Overview", { $context: "zoomed-out view of every workspace" }),
+        label: msg({ context: "zoomed-out view of every workspace" })`Overview`,
         commands: ["layout.overview"],
       },
     ],
   },
   {
-    label: msg("Tabs and panes"),
+    label: msg`Tabs and panes`,
     rows: [
-      { label: msg("New tab"), commands: ["tab.new"] },
-      { label: msg("Close tab"), commands: ["tab.close"] },
-      { label: msg("Next / previous tab"), commands: ["tab.next", "tab.previous"] },
+      { label: msg`New tab`, commands: ["tab.new"] },
+      { label: msg`Close tab`, commands: ["tab.close"] },
+      { label: msg`Next / previous tab`, commands: ["tab.next", "tab.previous"] },
       {
-        label: msg("New pane right / below"),
+        label: msg`New pane right / below`,
         commands: ["layout.splitRight", "layout.splitDown"],
       },
     ],
@@ -494,14 +494,14 @@ const SHEET_LAYOUT_GROUPS: ReadonlyArray<{
 ];
 
 /** Areas for every other shortcut, by command prefix. */
-const SHEET_AREAS: ReadonlyArray<{ label: string; prefixes: ReadonlyArray<string> }> = [
-  { label: msg("Chat and threads"), prefixes: ["chat.", "thread.", "navigation.", "sidebar."] },
-  { label: msg("Composer"), prefixes: ["composer.", "modelPicker."] },
+const SHEET_AREAS: ReadonlyArray<{ label: string | Msg; prefixes: ReadonlyArray<string> }> = [
+  { label: msg`Chat and threads`, prefixes: ["chat.", "thread.", "navigation.", "sidebar."] },
+  { label: msg`Composer`, prefixes: ["composer.", "modelPicker."] },
   {
-    label: msg("Panels", { $context: "shortcut group" }),
+    label: msg({ context: "shortcut group" })`Panels`,
     prefixes: ["terminal.", "rightPanel.", "threadPanel.", "diff.", "preview."],
   },
-  { label: msg("Everything else"), prefixes: [""] },
+  { label: msg`Everything else`, prefixes: [""] },
 ];
 
 /** One chord per modifier set, keys after it: ⌥⌘ ← ↑ → ↓. */

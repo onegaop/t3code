@@ -5,6 +5,7 @@ import {
   holdIssuePages,
   issueCursorsForHost,
   issueFilterScopes,
+  issueMoreFailureForHost,
   issueTrackerKey,
   createIssuePageRereader,
   type HeldIssuePage,
@@ -32,13 +33,14 @@ import {
   ClockIcon,
   LayersIcon,
   PenLineIcon,
+  PanelRightIcon,
   Plug2Icon,
   SearchIcon,
   UserCheckIcon,
   UsersIcon,
 } from "lucide-react";
 import { Atom } from "effect/reactivity";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
   useEffect,
   useEffectEvent,
@@ -64,6 +66,7 @@ import { IssueGlyph, issueTrackerPresentation } from "~/components/issue/issuePr
 import { PullRequestDetailPanel } from "~/components/pullRequest/PullRequestDetailPanel";
 import { PullRequestMarkdownPanelContext } from "~/components/pullRequest/PullRequestMarkdown";
 import { PullRequestListGhost } from "~/components/pullRequest/PullRequestGhosts";
+import { PullRequestsUnavailableState } from "~/components/pullRequest/PullRequestsUnavailableState";
 import { PullRequestListNotice } from "~/components/pullRequest/PullRequestListEmptyState";
 import { WorkItemGroupHeader } from "~/components/pullRequest/PullRequestListGroups";
 import {
@@ -71,7 +74,7 @@ import {
   PullRequestSearchInput,
   type PullRequestFilterOption,
 } from "~/components/pullRequest/PullRequestListFilters";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { m, type MessageResolver, type Unresolved } from "~/i18n/messages";
 import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
 import {
@@ -133,26 +136,26 @@ export interface IssuesSearch extends IssueListPreferences {
 }
 
 const STATE_TABS = [
-  { value: "open", label: msg("Open", { $context: "issue state" }), Icon: IssueGlyph.issue },
-  { value: "closed", label: msg("Closed", { $context: "issue state" }), Icon: CircleCheckIcon },
-  { value: "all", label: msg("All", { $context: "issue filter" }), Icon: LayersIcon },
-] as const satisfies ReadonlyArray<PullRequestFilterOption<IssueListState>>;
+  { value: "open", label: msg({ context: "issue state" })`Open`, Icon: IssueGlyph.issue },
+  { value: "closed", label: msg({ context: "issue state" })`Closed`, Icon: CircleCheckIcon },
+  { value: "all", label: msg({ context: "issue filter" })`All`, Icon: LayersIcon },
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueListState>>>;
 
 const INVOLVEMENT_TABS = [
-  { value: "all", label: msg("Everyone", { $context: "issue filter" }), Icon: UsersIcon },
-  { value: "assigned", label: msg("Assigned to me"), Icon: UserCheckIcon },
-  { value: "authored", label: msg("Opened by me"), Icon: PenLineIcon },
-  { value: "mentioned", label: msg("Mentioning me"), Icon: AtSignIcon },
-] as const satisfies ReadonlyArray<PullRequestFilterOption<IssueInvolvement>>;
+  { value: "all", label: msg({ context: "issue filter" })`Everyone`, Icon: UsersIcon },
+  { value: "assigned", label: msg`Assigned to me`, Icon: UserCheckIcon },
+  { value: "authored", label: msg`Opened by me`, Icon: PenLineIcon },
+  { value: "mentioned", label: msg`Mentioning me`, Icon: AtSignIcon },
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueInvolvement>>>;
 
 const SORT_OPTIONS = [
-  { value: "updated", label: msg("Recently updated"), Icon: ClockIcon },
+  { value: "updated", label: msg`Recently updated`, Icon: ClockIcon },
   {
     value: "created",
-    label: msg("Newest", { $context: "sort order" }),
+    label: msg({ context: "sort order" })`Newest`,
     Icon: CalendarArrowDownIcon,
   },
-] as const satisfies ReadonlyArray<PullRequestFilterOption<IssueListSort>>;
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueListSort>>>;
 
 const PAGE_SIZE = 50;
 const EMPTY_SET: ReadonlySet<string> = new Set();
@@ -186,7 +189,7 @@ function hostOptionsFor(
       hosts.set(tracker.host, tracker);
   }
   return [
-    { value: "", label: resolve(msg("All", { $context: "issue filter" })), Icon: Plug2Icon },
+    { value: "", label: resolve(msg({ context: "issue filter" })`All`), Icon: Plug2Icon },
     // A remembered host no project is on any more stays listed, so the filter can be taken off.
     ...(chosen !== undefined && !hosts.has(chosen)
       ? [{ value: chosen, label: chosen, Icon: Plug2Icon }]
@@ -203,7 +206,7 @@ function hostOptionsFor(
         : {
             unavailable:
               tracker.detail === null
-                ? resolve(msg("Unavailable"))
+                ? resolve(msg`Unavailable`)
                 : issueTrackerDetailText(tracker.detail, resolve),
           }),
     })),
@@ -285,12 +288,12 @@ export function IssuesPage() {
   const loadPage = useAtomCommand(issueEnvironment.listPage, { reportFailure: false });
   const readPage = async (environmentId: EnvironmentId, cursors: IssueListCursors) => {
     const input = targets.find((target) => target.environmentId === environmentId)?.input;
-    if (!input) return { failure: m(msg("The next page failed.")) };
+    if (!input) return { failure: m(msg`The next page failed.`) };
     const result = await loadPage({ environmentId, input: { ...input, cursors } });
     if (result._tag !== "Failure") return result.value;
     const failure = squashAtomCommandFailure(result);
     return {
-      failure: failure instanceof Error ? failure.message : m(msg("The next page failed.")),
+      failure: failure instanceof Error ? failure.message : m(msg`The next page failed.`),
     };
   };
   const [rereadPages] = useState(createIssuePageRereader);
@@ -487,6 +490,7 @@ export function IssuesPage() {
   );
 
   // A link into the page names an issue before any row was pressed.
+  const urlNamedIssueRef = useRef(false);
   const openLinkedIssue = useEffectEvent(() => {
     if (
       rightPanelRef === null ||
@@ -496,6 +500,7 @@ export function IssuesPage() {
       !search.selectedProjectId
     )
       return;
+    urlNamedIssueRef.current = true;
     useRightPanelStore.getState().openIssue(rightPanelRef, {
       ...(search.selectedEnvironmentId === undefined
         ? {}
@@ -518,10 +523,19 @@ export function IssuesPage() {
           search.key,
         ])
       : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the URL-linked issue in the right panel store
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- syncs URL history with the visible issue panel
   useEffect(() => {
-    if (!visible || rightPanelRef === null || linkedSelectionKey === null) return;
-    openLinkedIssue();
+    if (!visible || rightPanelRef === null) return;
+    if (linkedSelectionKey !== null) {
+      openLinkedIssue();
+      return;
+    }
+    const wasNamed = urlNamedIssueRef.current;
+    urlNamedIssueRef.current = false;
+    // History can clear the issue without discarding its tab or covering a pull request.
+    const store = useRightPanelStore.getState();
+    const active = selectActiveRightPanelSurface(store.byThreadKey, rightPanelRef);
+    if (wasNamed && active?.kind === "issue") store.close(rightPanelRef);
   }, [linkedSelectionKey, rightPanelRef, visible]);
 
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
@@ -692,9 +706,13 @@ export function IssuesPage() {
                     <span className="truncate">{group.tracker.host}</span>
                   ) : null}
                   <span className="shrink-0">
-                    {gt("{count, plural, one {{count} project} other {{count} projects}}", {
-                      count: group.tracker.projectCount,
-                    })}
+                    {gt`${plural(
+                      { count: group.tracker.projectCount },
+                      {
+                        one: part`${{ count: group.tracker.projectCount }} project`,
+                        other: part`${{ count: group.tracker.projectCount }} projects`,
+                      },
+                    )}`}
                   </span>
                 </span>
               }
@@ -708,7 +726,7 @@ export function IssuesPage() {
           type: "note",
           node: note(
             group.tracker.detail === null
-              ? gt("This tracker cannot be read right now.")
+              ? gt`This tracker cannot be read right now.`
               : issueTrackerDetailText(group.tracker.detail, resolve),
           ),
         });
@@ -776,7 +794,8 @@ export function IssuesPage() {
         });
       }
       for (const environmentId of group.more) {
-        const moreFailure = held.get(environmentId)?.moreFailure ?? null;
+        const page = held.get(environmentId);
+        const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
         const loadingThis = loadingMore === `${environmentId} ${group.tracker.host}`;
         items.push({
           key: `${groupKey}:more:${environmentId}`,
@@ -809,17 +828,17 @@ export function IssuesPage() {
   };
 
   const listBody: ReactNode = !issuesSupported ? (
-    <PullRequestListNotice
+    <PullRequestsUnavailableState
       icon={IssueGlyph.issue}
-      title={gt("Issues unavailable")}
-      description={gt("Update this environment's T3 Code server to browse issues.")}
+      title={gt`Issues unavailable`}
+      error={gt`Update this environment's T3 Code server to browse issues.`}
     />
   ) : noneAnswered && list.isPending ? (
-    <PullRequestListGhost rows={7} caption={gt("Loading issues…")} />
+    <PullRequestListGhost rows={7} caption={gt`Loading issues…`} />
   ) : noneAnswered && list.error ? (
     <PullRequestListNotice
       icon={CircleAlertIcon}
-      title={gt("Could not load issues")}
+      title={gt`Could not load issues`}
       description={list.error}
     >
       <Button size="sm" variant="secondary" disabled={list.isPending} onClick={list.retry}>
@@ -830,7 +849,7 @@ export function IssuesPage() {
   ) : everyProjectHidden ? (
     <PullRequestListNotice
       icon={IssueGlyph.issue}
-      title={gt("Every project is hidden")}
+      title={gt`Every project is hidden`}
       description={null}
     >
       <Button
@@ -886,18 +905,18 @@ export function IssuesPage() {
         {presence.present ? openPanelControls : null}
         <WorkItemListColumn
           area="issues"
-          title={gt("Issues", { $context: "sidebar link to the list of issues" })}
+          title={gt({ context: "sidebar link to the list of issues" })`Issues`}
           icon={<IssueGlyph.issue aria-hidden className="size-3.5 shrink-0 text-foreground" />}
-          refreshLabel={gt("Refresh issues")}
+          refreshLabel={gt`Refresh issues`}
           refreshing={list.isPending}
           onRefresh={list.refresh}
           providerMenu={
             hostOptions.length > 1 ? (
               <PullRequestCompactFilterMenu
-                label={gt("Filter by tracker")}
+                label={gt`Filter by tracker`}
                 iconOnly={search.host !== undefined}
                 triggerIcon={<Plug2Icon aria-hidden className="size-4" />}
-                triggerLabel={gt("All", { $context: "all providers" })}
+                triggerLabel={gt({ context: "all providers" })`All`}
                 value={search.host ?? ""}
                 options={hostOptions}
                 onChange={(host) => updateSearch({ host: host || undefined })}
@@ -907,8 +926,8 @@ export function IssuesPage() {
           searchInput={
             <PullRequestSearchInput
               value={search.q ?? ""}
-              label={gt("Search issues")}
-              placeholder={gt("Search issues")}
+              label={gt`Search issues`}
+              placeholder={gt`Search issues`}
               busy={
                 (search.q ?? "") !== debouncedQuery || (debouncedQuery.length > 0 && list.isPending)
               }
@@ -918,9 +937,10 @@ export function IssuesPage() {
           }
           sortMenu={
             <PullRequestCompactFilterMenu
-              label={gt("Sort issues")}
+              outlined
+              label={gt`Sort issues`}
               triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-              triggerLabel={gt("Sort", { $context: "verb, sort a list" })}
+              triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
               value={search.order ?? "updated"}
               options={resolveFilterOptions(SORT_OPTIONS, resolve)}
               onChange={(order) =>
@@ -964,6 +984,19 @@ export function IssuesPage() {
                 })
               }
             />
+          }
+          panelControls={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={gt`Toggle right panel`}
+              aria-expanded={rightPanelState.isOpen}
+              disabled={panelSurface === null}
+              onClick={toggleRightPanel}
+            >
+              <PanelRightIcon aria-hidden className="size-4" />
+            </Button>
           }
           rightPanelOpen={rightPanelState.isOpen}
           maximizedAway={rightPanelMaximized}

@@ -1,3 +1,5 @@
+import { getFormattingLocale } from "~/i18n/runtime";
+import { m } from "~/i18n/messages";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useEffect, useState } from "react";
 
@@ -38,7 +40,7 @@ export function mediaMetadataParts(parts: ReadonlyArray<string | null | undefine
 }
 
 export function formatMediaSize(sizeBytes: number | null): string | null {
-  return sizeBytes === null ? null : formatAttachmentSize(sizeBytes);
+  return sizeBytes === null ? null : formatAttachmentSize(sizeBytes, m, getFormattingLocale());
 }
 
 /**

@@ -72,8 +72,8 @@ export function childInputNowItem(
     ),
     title: childThreadInputsTitle(childThreadInputs, resolve),
     waitingLabel: childThreadInputs.every((child) => child.lineage.sideChat === true)
-      ? resolve(msg("Side chat waiting"))
-      : resolve(msg("Subagent waiting")),
+      ? resolve(msg`Side chat waiting`)
+      : resolve(msg`Subagent waiting`),
     description: childThreadInputs.map((child, index) => (
       <Fragment key={child.id}>
         {index > 0 ? " " : null}
@@ -122,7 +122,7 @@ export function goalNowItem(
           side="top"
           width="md"
           padding="compact"
-          aria-label={resolve(msg("Goal objective"))}
+          aria-label={resolve(msg`Goal objective`)}
         >
           <p className="whitespace-pre-wrap wrap-anywhere text-body">{presentation.objective}</p>
         </PopoverPopup>
@@ -136,9 +136,7 @@ export function goalNowItem(
           <Button
             size="xs"
             variant="ghost-muted"
-            onClick={() =>
-              void onSendCommand("/goal resume", resolve(msg("Failed to resume goal.")))
-            }
+            onClick={() => void onSendCommand("/goal resume", resolve(msg`Failed to resume goal.`))}
           >
             <T context="verb, resumes the goal">Resume</T>
           </Button>
@@ -146,7 +144,7 @@ export function goalNowItem(
         <Button
           size="xs"
           variant="ghost-muted"
-          onClick={() => void onSendCommand("/goal clear", resolve(msg("Failed to clear goal.")))}
+          onClick={() => void onSendCommand("/goal clear", resolve(msg`Failed to clear goal.`))}
         >
           <T context="verb, clears the goal">Clear</T>
         </Button>
@@ -259,8 +257,8 @@ export function backgroundWorkNowItem(
       only && typeof only.label !== "string" && only.task.label !== only.task.kind ? (
         <>
           {presentation.waiting
-            ? resolve(msg("Waiting", { $context: "status of background work" }))
-            : resolve(msg("Running", { $context: "status of background work" }))}{" "}
+            ? resolve(msg({ context: "status of background work" })`Waiting`)
+            : resolve(msg({ context: "status of background work" })`Running`)}{" "}
           {only.label}
         </>
       ) : (
@@ -297,6 +295,7 @@ export function backgroundWorkNowItem(
           tasks={input.tasks}
           turnItems={input.turnItems}
           onOpenThread={onOpenThread}
+          lineLabel={only?.task.label}
         />
         <Button
           size="xs"
@@ -328,7 +327,7 @@ export function branchMismatchBannerItem(
     id: `branch-mismatch:${input.mismatchKey}`,
     variant: "warning",
     icon: <GitBranchIcon />,
-    title: resolve(msg("Branch changed")),
+    title: resolve(msg`Branch changed`),
     description: (
       <SharedTooltipTrigger
         render={<span className="min-w-0 truncate" />}
@@ -355,7 +354,7 @@ export function branchMismatchBannerItem(
         {input.restoring ? <T>Restoring...</T> : <T>Restore branch</T>}
       </Button>
     ),
-    dismissLabel: resolve(msg("Dismiss branch change notice")),
+    dismissLabel: resolve(msg`Dismiss branch change notice`),
     onDismiss: input.onDismiss,
   };
 }

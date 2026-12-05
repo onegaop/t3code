@@ -1165,7 +1165,7 @@ function PaneStripScrollButton({ entry, side }: { entry: PaneStrip; side: "start
       ref={(node) => attachScrollButton(entry, side, node)}
       variant="ghost"
       size="icon-xs"
-      aria-label={side === "start" ? gt("Previous tabs") : gt("Next tabs")}
+      aria-label={side === "start" ? gt`Previous tabs` : gt`Next tabs`}
       data-strip-scroll-button={side}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => scrollStripByStep(entry, side)}
@@ -1373,17 +1373,17 @@ export function buildLayoutTabMenuItems(
   const hasSiblings = location.pane.tabs.length > 1;
   const items: ContextMenuItem<LayoutTabMenuId>[] = [
     ...(isLayoutGhostTab(location.tab)
-      ? [{ id: "layout:keep", label: m(msg("Keep open")), icon: "pin" } as const]
+      ? [{ id: "layout:keep", label: m(msg`Keep open`), icon: "pin" } as const]
       : []),
     {
       id: "layout:split-right",
-      label: m(msg("Split right")),
+      label: m(msg`Split right`),
       icon: "panel-right",
       ...keys("layout.splitRight"),
     },
     {
       id: "layout:split-down",
-      label: m(msg("Split down")),
+      label: m(msg`Split down`),
       icon: "panel-bottom",
       ...keys("layout.splitDown"),
     },
@@ -1391,14 +1391,14 @@ export function buildLayoutTabMenuItems(
   if (hasSiblings || paneCount > 1) {
     items.push({
       id: "layout:new-column",
-      label: m(msg("Move to a new column")),
+      label: m(msg`Move to a new column`),
       icon: "columns-2",
     });
   }
   if (isScrollingWorkspacesEnabled() && countLayoutTabs(layout) > 1) {
     items.push({
       id: "layout:new-workspace",
-      label: m(msg("Move to a new workspace")),
+      label: m(msg`Move to a new workspace`),
       icon: "layers-2",
     });
   }
@@ -1406,7 +1406,7 @@ export function buildLayoutTabMenuItems(
     const filled = useLayoutStore.getState().maximizedTabId === tabId;
     items.push({
       id: "layout:fill",
-      label: filled ? m(msg("Show every pane")) : m(msg("Fill the window")),
+      label: filled ? m(msg`Show every pane`) : m(msg`Fill the window`),
       icon: "maximize",
       ...keys("layout.fill"),
     });
@@ -1414,7 +1414,7 @@ export function buildLayoutTabMenuItems(
   if (location.tab.content.kind === "chat" && location.tab.content.target.kind === "server") {
     items.push({
       id: "layout:copy-link",
-      label: m(msg("Copy link")),
+      label: m(msg`Copy link`),
       icon: "link",
       separatorBefore: true,
     });
@@ -1424,7 +1424,7 @@ export function buildLayoutTabMenuItems(
   if (selectedInPane) {
     items.push({
       id: "layout:close-selected-tabs",
-      label: m(msg("Close selected tabs")),
+      label: m(msg`Close selected tabs`),
       icon: "x",
       ...keys("tab.close"),
       separatorBefore: !items.some((item) => item.id === "layout:copy-link"),
@@ -1432,14 +1432,14 @@ export function buildLayoutTabMenuItems(
   } else if (canCloseLayoutTab(layout, tabId)) {
     items.push({
       id: "layout:close-tab",
-      label: m(msg("Close")),
+      label: m(msg`Close`),
       icon: "x",
       ...keys("tab.close"),
       separatorBefore: !items.some((item) => item.id === "layout:copy-link"),
     });
   }
   if (hasSiblings) {
-    items.push({ id: "layout:close-other-tabs", label: m(msg("Close others")), icon: "copy-x" });
+    items.push({ id: "layout:close-other-tabs", label: m(msg`Close others`), icon: "copy-x" });
   }
   return items;
 }
@@ -1496,9 +1496,9 @@ export function runLayoutTabMenuAction(action: LayoutTabMenuId, tabId: string): 
       if (!link) return;
       void writeTextToClipboard(link, {
         target: "thread link",
-        unavailableMessage: msg("Clipboard API is unavailable while copying link."),
-        failureMessage: msg("Failed to copy link to the clipboard."),
-      }).catch(() => toastManager.add({ type: "error", title: m(msg("Could not copy the link")) }));
+        unavailableMessage: msg`Clipboard API is unavailable while copying link.`,
+        failureMessage: msg`Failed to copy link to the clipboard.`,
+      }).catch(() => toastManager.add({ type: "error", title: m(msg`Could not copy the link`) }));
       return;
     }
     case "layout:close-tab":
@@ -1529,7 +1529,7 @@ export function tabMuteMenuItem(
 ): { label: string; disabled: boolean } {
   const muted = input.overlay?.audioMuted ?? false;
   return {
-    label: muted ? resolve(msg("Unmute tab")) : resolve(msg("Mute tab")),
+    label: muted ? resolve(msg`Unmute tab`) : resolve(msg`Mute tab`),
     disabled: input.overlay === null || !input.canResolveRuntimeTabId,
   };
 }
@@ -1572,11 +1572,11 @@ function surfaceTabMenu(tab: LayoutTab | undefined): {
       : null;
   const overlay = previewTabId ? (previewState.desktopByTabId[previewTabId] ?? null) : null;
   if (surface?.kind === "thread") {
-    items.push({ id: "open-in-main-view", label: m(msg("Open in main view")) });
+    items.push({ id: "open-in-main-view", label: m(msg`Open in main view`) });
   }
-  if (surface?.kind === "device") items.push({ id: "rename", label: m(msg("Rename")) });
+  if (surface?.kind === "device") items.push({ id: "rename", label: m(msg`Rename`) });
   if (surface?.kind === "file" && surface.attachment === undefined) {
-    items.push({ id: "copy-path", label: m(msg("Copy path")) });
+    items.push({ id: "copy-path", label: m(msg`Copy path`) });
   }
   if (surface?.kind === "preview") {
     items.push({
@@ -1686,7 +1686,7 @@ export function LayoutTabCloseButton({ tabId, title }: { tabId: string; title: s
           <ContentButton
             variant="tab-close"
             type="button"
-            aria-label={gt("Close {title}", { title })}
+            aria-label={gt`Close ${{ title }}`}
             className="absolute start-2.25 top-1/2 -translate-y-1/2"
             data-tab-close=""
             onClick={() => closeLayoutTabOrSelectionByUser(tabId)}
@@ -1696,7 +1696,7 @@ export function LayoutTabCloseButton({ tabId, title }: { tabId: string; title: s
         <XIcon aria-hidden className="size-3" />
       </TooltipTrigger>
       <TooltipPopup side="bottom">
-        {shortcut ? gt("Close tab ({shortcut})", { shortcut }) : gt("Close tab")}
+        {shortcut ? gt`Close tab (${{ shortcut }})` : gt`Close tab`}
       </TooltipPopup>
     </Tooltip>
   );
@@ -1715,7 +1715,7 @@ export function LayoutNewTabButton({ tabId }: { tabId: string | null }) {
             size="icon-xs"
             data-pane-notch-add=""
             data-layout-new-tab=""
-            aria-label={gt("New tab")}
+            aria-label={gt`New tab`}
             onPointerDown={(event) =>
               beginLayoutContentDrag(event, {
                 kind: "new-tab",
@@ -1732,7 +1732,7 @@ export function LayoutNewTabButton({ tabId }: { tabId: string | null }) {
         <PlusIcon />
       </TooltipTrigger>
       <TooltipPopup side="bottom">
-        {shortcut ? gt("New tab ({shortcut})", { shortcut }) : gt("New tab")}
+        {shortcut ? gt`New tab (${{ shortcut }})` : gt`New tab`}
       </TooltipPopup>
     </Tooltip>
   );
@@ -1866,7 +1866,7 @@ function LayoutPaneTabButton({
               type="button"
               data-layout-pane-tab={tab.id}
               aria-label={
-                parentLink ? gt("Open parent thread: {title}", { title: label.title }) : undefined
+                parentLink ? gt`Open parent thread: ${{ title: label.title }}` : undefined
               }
               data-selected-tab={selected ? "" : undefined}
               aria-pressed={selected}
@@ -1907,7 +1907,7 @@ function LayoutPaneTabButton({
           )}
         </TooltipTrigger>
         <TooltipPopup side="bottom" className="whitespace-pre-line">
-          {parentLink ? `${label.title}\n${gt("Parent thread")}` : label.tooltip}
+          {parentLink ? `${label.title}\n${gt`Parent thread`}` : label.tooltip}
         </TooltipPopup>
       </Tooltip>
       {/* A back link has no close button; middle click and its menu still close the tab. */}
@@ -1920,14 +1920,14 @@ function LayoutPaneTabButton({
 export function layoutPageTabLabel(kind: LayoutPageContent["kind"], gt: ReturnType<typeof useGT>) {
   const title =
     kind === "settings"
-      ? gt("Settings")
+      ? gt`Settings`
       : kind === "usage"
-        ? gt("Usage")
+        ? gt`Usage`
         : kind === "issues"
-          ? gt("Issues", { $context: "sidebar link to the list of issues" })
+          ? gt({ context: "sidebar link to the list of issues" })`Issues`
           : kind === "workflows"
-            ? gt("Workflows")
-            : gt("Pull requests");
+            ? gt`Workflows`
+            : gt`Pull requests`;
   const Icon =
     kind === "settings"
       ? SettingsIcon
@@ -2025,8 +2025,8 @@ export function useLayoutTabLabel(tab: LayoutTab): {
   if (tab.content.kind === "launcher") {
     return {
       icon: <SquareDashedIcon aria-hidden className="size-3.5 shrink-0" />,
-      title: gt("New tab"),
-      tooltip: gt("New tab"),
+      title: gt`New tab`,
+      tooltip: gt`New tab`,
     };
   }
   if (tab.content.kind === "surface") {
@@ -2034,7 +2034,7 @@ export function useLayoutTabLabel(tab: LayoutTab): {
     const threadTerminal = tab.content.surfaceId === THREAD_TERMINAL_SURFACE_ID;
     const threadTitle =
       thread?.title ??
-      (surfaceDraft ? gt("New thread") : null) ??
+      (surfaceDraft ? gt`New thread` : null) ??
       (threadless
         ? (project?.title ??
           (isThreadlessHomeRef(surfaceThreadRef) &&
@@ -2048,7 +2048,7 @@ export function useLayoutTabLabel(tab: LayoutTab): {
         surfaceTabTitle(surface, preview, terminal?.state.summary?.label, messages))
       : terminalRef
         ? terminalTabTitle(activeTerminalId, terminal?.state.summary?.label, messages)
-        : gt("Surface", { $context: "a side panel tab with no known kind" });
+        : gt({ context: "a side panel tab with no known kind" })`Surface`;
     const root =
       thread?.worktreePath ?? surfaceDraft?.worktreePath ?? project?.workspaceRoot ?? home;
     const path =
@@ -2068,12 +2068,12 @@ export function useLayoutTabLabel(tab: LayoutTab): {
     const status =
       terminalRef || surface?.kind === "terminal"
         ? terminalRunning
-          ? gt("Process running")
+          ? gt`Process running`
           : terminal && resolveTerminalActivityStatus(terminal.state) === "failed"
-            ? gt("Last command failed")
-            : gt("Idle", { $context: "terminal status" })
+            ? gt`Last command failed`
+            : gt({ context: "terminal status" })`Idle`
         : null;
-    const browserLabel = gt("Browser");
+    const browserLabel = gt`Browser`;
     return {
       icon: threadTerminal ? (
         <SquareTerminal aria-hidden className="size-3.5 shrink-0" />
@@ -2096,7 +2096,7 @@ export function useLayoutTabLabel(tab: LayoutTab): {
         .join("\n"),
     };
   }
-  const title = thread?.title ?? gt("New thread");
+  const title = thread?.title ?? gt`New thread`;
   const lineageIcon = <GitForkIcon aria-hidden className="size-3.5 shrink-0" />;
   if (tab.ghostOf) {
     return {
@@ -2130,8 +2130,8 @@ export function ghostTabTooltip(
 ): string {
   return [
     title,
-    parentTitle ? resolve(msg("Opened from {title}", { title: parentTitle })) : null,
-    resolve(msg("Double-click to keep open")),
+    parentTitle ? resolve(msg`Opened from ${{ title: parentTitle }}`) : null,
+    resolve(msg`Double-click to keep open`),
   ]
     .filter(Boolean)
     .join("\n");

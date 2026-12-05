@@ -30,7 +30,7 @@ it("localizes a directory creation error decoded from RPC", () => {
     message: "Failed to create the folder.",
   });
 
-  expect(errorI18nMessage(error)).toEqual([msg("A file or folder with that name already exists.")]);
+  expect(errorI18nMessage(error)).toEqual([msg`A file or folder with that name already exists.`]);
   expect(errorDisplayMessage(error)).toBe("A file or folder with that name already exists.");
   expect(thrownErrorMessage(error)).toBe(errorDisplayMessage(error));
 });

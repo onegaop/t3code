@@ -79,7 +79,7 @@ export function WorkspaceInspectorPane(props: {
     <>
       {interactive && resize !== null ? (
         <WorkspacePaneDivider
-          accessibilityLabel={gt("Resize detail pane")}
+          accessibilityLabel={gt`Resize detail pane`}
           currentWidth={inspectorWidth ?? 0}
           resizeDirection={-1}
           resize={resize}

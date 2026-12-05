@@ -1,12 +1,12 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { savedViewNameError } from "@t3tools/client-runtime/saved-views";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   pullRequestListPreferences,
   type PullRequestListPreferences,
 } from "./pullRequestListPreferences";
-import { pullRequestSavedViewPatch, pullRequestViewMatches } from "./pullRequestSavedViews";
+import { PULL_REQUEST_SAVED_VIEWS, pullRequestSavedViewPatch } from "./pullRequestSavedViews";
 
 const preferences = {
   involvement: "reviewing",
@@ -63,7 +63,7 @@ describe("saved PR views", () => {
       }),
     ).toMatchObject({ projectEnvironmentId: "project-environment" });
     expect(
-      pullRequestViewMatches(view, {
+      PULL_REQUEST_SAVED_VIEWS.matches(view, {
         ...preferences,
         environmentId: EnvironmentId.make("another"),
       }),
@@ -73,14 +73,14 @@ describe("saved PR views", () => {
   it("matches default sorting and label sets regardless of selection or label order", () => {
     const defaultView = { ...view, preferences: { ...preferences, sort: undefined } };
     expect(
-      pullRequestViewMatches(defaultView, {
+      PULL_REQUEST_SAVED_VIEWS.matches(defaultView, {
         ...preferences,
         labels: ["priority", "bug"],
         sort: "ready",
       }),
     ).toBe(true);
-    expect(pullRequestViewMatches(view, { ...preferences, q: "different" })).toBe(false);
-    expect(pullRequestViewMatches(view, { ...preferences, labels: ["bug"] })).toBe(false);
+    expect(PULL_REQUEST_SAVED_VIEWS.matches(view, { ...preferences, q: "different" })).toBe(false);
+    expect(PULL_REQUEST_SAVED_VIEWS.matches(view, { ...preferences, labels: ["bug"] })).toBe(false);
   });
 
   it("rejects blank and duplicate names while allowing a view to keep its own name", () => {

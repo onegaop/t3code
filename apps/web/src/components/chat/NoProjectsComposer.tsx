@@ -38,6 +38,7 @@ import { ComposerSurface } from "./ComposerSurface";
 
 const EMPTY_PROVIDERS: ServerProvider[] = [];
 const EMPTY_ENTRIES = [] as const;
+const readEmptyPromptHistory = () => ({ entries: EMPTY_ENTRIES, earlier: null });
 const noop = () => {};
 // This page opens no terminal, preview or side pane, so only focus decides how Enter resolves.
 const getNoProjectsShortcutContext = (eventTarget: EventTarget | null): ShortcutMatchContext => ({
@@ -186,7 +187,7 @@ export function NoProjectsComposer({
           activeProjectId={null}
           activeThread={undefined}
           activeThreadRuns={EMPTY_ENTRIES}
-          promptHistoryEntries={EMPTY_ENTRIES}
+          readPromptHistory={readEmptyPromptHistory}
           forceExpandedOnMobile={false}
           projectSelectionRequired={false}
           phase="disconnected"
@@ -195,7 +196,7 @@ export function NoProjectsComposer({
           canResume={false}
           sendDisabledReason={
             onStartWithoutProject === null
-              ? (startUnavailableReason ?? gt("Add a project first"))
+              ? (startUnavailableReason ?? gt`Add a project first`)
               : null
           }
           isPreparingWorktree={false}

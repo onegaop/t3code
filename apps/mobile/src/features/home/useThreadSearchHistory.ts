@@ -6,7 +6,7 @@ import type { AppBarMenu } from "../../components/ui/AppBar.types";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 
-export function useThreadSearchHistory(onRecall: (query: string) => void) {
+export function useThreadSearchHistory(onRecall: (query: string) => void, onClear?: () => void) {
   const gt = useGT();
   const preferences = useAtomValue(mobilePreferencesAtom);
   const queries = AsyncResult.isSuccess(preferences)
@@ -25,7 +25,7 @@ export function useThreadSearchHistory(onRecall: (query: string) => void) {
     queries.length === 0
       ? null
       : {
-          title: gt("Recent searches"),
+          title: gt`Recent searches`,
           icon: "clock",
           items: [
             ...queries.map((query) => ({
@@ -35,8 +35,9 @@ export function useThreadSearchHistory(onRecall: (query: string) => void) {
             })),
             {
               id: "clear-search-history",
-              title: gt("Clear search history"),
+              title: gt`Clear search history`,
               onPress: () => {
+                onClear?.();
                 void save({ threadSearchHistory: [] });
               },
             },

@@ -1,4 +1,5 @@
 import { act, fakeTimers, render, type Screen } from "../../../test/render";
+import { AppRouteModal } from "../AppRouteModal";
 import { RegistryProvider } from "@effect/atom-react";
 import { DEFAULT_SERVER_SETTINGS, type StorageCleanupReport } from "@t3tools/contracts";
 import { getTranslationsSnapshot, GTProvider } from "gt-react";
@@ -104,7 +105,7 @@ import { StorageCleanupSections, WorktreeCleanupSection } from "./StorageSetting
 
 function setup() {
   // GTProvider leaves its locale in a cookie; this sets it back to English.
-  initializeI18n(() => {});
+  initializeI18n();
   state.settings = {
     ...DEFAULT_SERVER_SETTINGS,
     storageCleanup: {
@@ -254,6 +255,29 @@ it("saves an edited draft when focus leaves its row, not when it reaches the sel
   expect(state.update).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("heading", { name: rule }));
   expect(saves()).toEqual([{ browserArtifactsAfterDays: 30 }]);
+});
+
+it("discards an unsaved edit to a saved retention age on Escape without closing Settings", async () => {
+  setup();
+  withSavedAge(31);
+  await using screen = await render(
+    <RegistryProvider>
+      <AppRouteModal label="Settings">
+        <StorageCleanupSections />
+      </AppRouteModal>
+    </RegistryProvider>,
+    { router: "/settings/storage" },
+  );
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  const input = daysInput(screen);
+  for (const edit of ["1", ""]) {
+    await userEvent.fill(input, edit);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog).toHaveAttribute("data-open");
+    await expect.element(input).toHaveValue(31);
+    await expect.element(input).toHaveFocus();
+    expect(state.update).not.toHaveBeenCalled();
+  }
 });
 
 it("saves a stepped first age only once it is committed", async () => {

@@ -93,6 +93,8 @@ const executeBundle = (source, sandboxModules) => {
     // oxlint-disable-next-line t3code/no-global-process-runtime -- This standalone CI verifier supplies the preload's host platform without loading Effect.
     platform: process.platform,
     versions: { electron: electronVersion },
+    // Electron exposes this API to the preload on macOS.
+    getSystemVersion: () => "26.0.0",
   };
   const requireSandboxModule = (moduleName) => {
     if (!sandboxModules.has(moduleName)) {

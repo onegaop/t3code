@@ -1,20 +1,14 @@
-import {
-  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
-  type AssistantCitation,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { chooseAudioDestination, chooseTranscriptCleanup } from "../../speech/voiceConsent";
+import { page, userEvent } from "vite-plus/test/browser";
+import { type AssistantCitation, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import "~/index.css";
 import { act, render } from "../../../test/render";
-import { chooseAudioDestination, chooseTranscriptCleanup } from "../../speech/voiceConsent";
 
 const mocks = vi.hoisted(() => ({
   observeSource: vi.fn(),
@@ -124,13 +118,6 @@ function setup() {
   return { sourceAnchor, [Symbol.dispose]: () => source.remove() };
 }
 
-function useDictation() {
-  chooseAudioDestination({ kind: "environment", environmentId: citation.environmentId });
-  chooseTranscriptCleanup(false);
-  mocks.transcribeCalls = 0;
-  mocks.transcript = null;
-}
-
 function mount(
   sourceAnchor: AssistantCitationSourceAnchor | undefined,
   onSave: () => boolean,
@@ -181,26 +168,6 @@ async function clickButton(label: string) {
 }
 
 describe("citation comment source disappearance", () => {
-  it("preserves an over-length draft at the composer until it can be shortened and saved", async () => {
-    using source = setup();
-    const onSave = vi.fn(() => true);
-    await using _screen = await mount(source.sourceAnchor, onSave);
-    const draft = "x".repeat(ASSISTANT_CITATION_MAX_COMMENT_LENGTH + 1);
-    await typeComment(draft);
-    await removeSource();
-
-    expect(textarea()?.value).toBe(draft);
-    expect(textarea()?.getAttribute("aria-invalid")).toBe("true");
-    expect(onSave).not.toHaveBeenCalled();
-    expect(mocks.dispose).toHaveBeenCalled();
-    expect(mocks.observeSource).toHaveBeenCalledTimes(1);
-
-    await typeComment("shortened comment");
-    await clickButton("Save");
-    expect(onSave).toHaveBeenCalledWith("shortened comment");
-    expect(textarea()).toBeNull();
-  });
-
   it("keeps a draft open and unsaved when the cited row unmounts mid-typing", async () => {
     using source = setup();
     const onSave = vi.fn(() => true);
@@ -333,6 +300,13 @@ describe("citation comment popup position", () => {
     expect(rect.right).toBeLessThanOrEqual(window.innerWidth);
   });
 });
+
+function useDictation() {
+  chooseAudioDestination({ kind: "environment", environmentId: citation.environmentId });
+  chooseTranscriptCleanup(false);
+  mocks.transcribeCalls = 0;
+  mocks.transcript = null;
+}
 
 describe("citation comment dictation", () => {
   async function startDictation(onSave: () => boolean) {

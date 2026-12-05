@@ -4,7 +4,7 @@ import type {
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 import { getActiveLocale, m, type MessageResolver } from "../../i18n/messages";
 import {
@@ -49,24 +49,22 @@ export function formatContextWindowCompactionMessage(
 ): string {
   if (typeof autoCompactThreshold === "number" && autoCompactThreshold > 0) {
     return resolve(
-      msg("Compacts automatically at about {tokens} tokens.", {
-        tokens: autoCompactThreshold.toLocaleString(locale),
-      }),
+      msg`Compacts automatically at about ${{ tokens: autoCompactThreshold.toLocaleString(locale) }} tokens.`,
     );
   }
-  return resolve(msg("Context compacts automatically when needed."));
+  return resolve(msg`Context compacts automatically when needed.`);
 }
 
-const CONTEXT_BREAKDOWN_LABELS: Record<ContextBreakdownKind, string> = {
-  system_prompt: msg("System prompt"),
-  system_tools: msg("System tools"),
-  mcp_tools: msg("MCP tools"),
-  t3_tools: msg("T3 Code tools"),
-  memory_files: msg("Memory files"),
-  skills: msg("Skills"),
-  custom_agents: msg("Custom agents"),
-  messages: msg("Messages", { $context: "context window category: conversation messages" }),
-  other: msg("Other", { $context: "context window category" }),
+const CONTEXT_BREAKDOWN_LABELS: Record<ContextBreakdownKind, string | Msg> = {
+  system_prompt: msg`System prompt`,
+  system_tools: msg`System tools`,
+  mcp_tools: msg`MCP tools`,
+  t3_tools: msg`T3 Code tools`,
+  memory_files: msg`Memory files`,
+  skills: msg`Skills`,
+  custom_agents: msg`Custom agents`,
+  messages: msg({ context: "context window category: conversation messages" })`Messages`,
+  other: msg({ context: "context window category" })`Other`,
 };
 
 // Rows sort largest first, so the bar steps from dark to light. The lightest stays above the track.
@@ -105,19 +103,19 @@ export function contextWindowSegments(
   const output = usage.outputTokens ?? usage.reasoningOutputTokens ?? 0;
   const reasoning = Math.min(output, usage.reasoningOutputTokens ?? 0);
   const reported = [
-    { label: resolve(msg("Cached input")), tokens: cached, color: "bg-black/80 dark:bg-white/80" },
+    { label: resolve(msg`Cached input`), tokens: cached, color: "bg-black/80 dark:bg-white/80" },
     {
-      label: resolve(msg("New input")),
+      label: resolve(msg`New input`),
       tokens: input - cached,
       color: "bg-black/50 dark:bg-white/50",
     },
     {
-      label: resolve(msg("Output", { $context: "output tokens" })),
+      label: resolve(msg({ context: "output tokens" })`Output`),
       tokens: output - reasoning,
       color: "bg-black/32 dark:bg-white/32",
     },
     {
-      label: resolve(msg("Reasoning", { $context: "reasoning tokens" })),
+      label: resolve(msg({ context: "reasoning tokens" })`Reasoning`),
       tokens: reasoning,
       color: "bg-black/20 dark:bg-white/20",
     },
@@ -130,7 +128,7 @@ export function contextWindowSegments(
   });
   if (remaining > 0 || segments.length === 0) {
     segments.push({
-      label: segments.length ? resolve(msg("Other context")) : resolve(msg("Used context")),
+      label: segments.length ? resolve(msg`Other context`) : resolve(msg`Used context`),
       tokens: remaining,
       color: "bg-black/80 dark:bg-white/80",
     });

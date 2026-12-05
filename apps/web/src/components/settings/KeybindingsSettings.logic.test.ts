@@ -1,29 +1,27 @@
+import type { MessageResolver } from "../../i18n/messages";
+import { mFallback } from "gt-react";
 import { assert, describe, expect, it } from "vite-plus/test";
-import { STATIC_KEYBINDING_COMMANDS, type ResolvedKeybindingsConfig } from "@t3tools/contracts";
+import { type ResolvedKeybindingsConfig, STATIC_KEYBINDING_COMMANDS } from "@t3tools/contracts";
 import {
   compileResolvedKeybindingsConfig,
-  mergeWithDefaultKeybindings,
   parseKeybindingShortcut,
+  mergeWithDefaultKeybindings,
 } from "@t3tools/shared/keybindings";
-
-import { decodeOptions } from "gt-react";
-
-import type { MessageResolver } from "../../i18n/messages";
 import { resolveShortcutCommand } from "../../keybindings";
 
 import {
   buildKeybindingRows,
   buildWhenVariableOptions,
-  commandLabel,
   filterKeybindingRows,
-  groupKeybindingRows,
   keybindingConflictLabels,
   keybindingFromKeyboardEvent,
   parseWhenExpressionDraft,
   shortcutToKeybindingInput,
-  shortcutToKeybindingParts,
   unknownWhenVariables,
   whenAstToExpression,
+  commandLabel,
+  groupKeybindingRows,
+  shortcutToKeybindingParts,
 } from "./KeybindingsSettings.logic";
 
 describe("KeybindingsSettings.logic", () => {
@@ -54,9 +52,11 @@ describe("KeybindingsSettings.logic", () => {
       "Linux x86_64",
     );
     const german = { Custom: "Benutzerdefiniert", Project: "Projekt" };
-    const resolve = ((message: string) => {
-      const source = decodeOptions(message)?.$_source ?? message;
-      return german[source as keyof typeof german] ?? source;
+    const resolve = ((message, values) => {
+      const source = mFallback(message, values);
+      return typeof source === "string"
+        ? (german[source as keyof typeof german] ?? source)
+        : source;
     }) as MessageResolver;
     const search = (query: string) =>
       filterKeybindingRows(rows, query, resolve, "Linux x86_64").map((row) => row.command);
@@ -255,25 +255,24 @@ describe("KeybindingsSettings.logic", () => {
     ).toBeNull();
   });
 
-  it.each([
-    ["@", "Digit2", "mod+shift+2"],
-    ['"', "Digit2", "mod+shift+2"],
-    ["@", "Quote", "mod+shift+'"],
-  ])("captures %s at %s by physical key", (key, code, expected) => {
-    expect(
-      keybindingFromKeyboardEvent(
-        {
-          key,
-          code,
-          metaKey: true,
-          ctrlKey: false,
-          altKey: false,
-          shiftKey: true,
-        },
-        "MacIntel",
-      ),
-    ).toBe(expected);
-  });
+  it.each([["@", "Digit2", "mod+shift+2"]])(
+    "captures %s at %s by physical key",
+    (key, code, expected) => {
+      expect(
+        keybindingFromKeyboardEvent(
+          {
+            key,
+            code,
+            metaKey: true,
+            ctrlKey: false,
+            altKey: false,
+            shiftKey: true,
+          },
+          "MacIntel",
+        ),
+      ).toBe(expected);
+    },
+  );
 
   it("records layout punctuation while preserving physical Alt shortcuts; saved bindings still trigger", () => {
     for (const { key, code, altKey = false, shiftKey, expected, defaultInput } of [

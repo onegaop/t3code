@@ -16,7 +16,7 @@ export function terminalTabTitle(
   const command = label?.split(" · ").at(-1)?.trim();
   return command && label !== getTerminalLabel(terminalId, resolve)
     ? command
-    : resolve(msg("Terminal"));
+    : resolve(msg`Terminal`);
 }
 
 /** Active headers and parked tabs name the same resource, without its linked thread. */
@@ -28,9 +28,9 @@ export function surfaceTabTitle(
 ): string {
   switch (surface.kind) {
     case "diff":
-      return resolve(msg("Diff"));
+      return resolve(msg`Diff`);
     case "files":
-      return resolve(msg("Files"));
+      return resolve(msg`Files`);
     case "file":
       return surface.relativePath.slice(
         Math.max(surface.relativePath.lastIndexOf("/"), surface.relativePath.lastIndexOf("\\")) + 1,
@@ -40,22 +40,19 @@ export function surfaceTabTitle(
     case "pull-request":
       return `#${surface.number}`;
     case "pull-requests":
-      return resolve(msg("Linked items"));
+      return resolve(msg`Linked items`);
     case "issue":
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
     case "device":
-      return surface.title ?? surface.target?.name ?? resolve(msg("Device"));
+      return surface.title ?? surface.target?.name ?? resolve(msg`Device`);
     case "workflow-run":
       return surface.title;
     case "thread":
       // Until the thread's own title loads.
-      return resolve(msg("Thread"));
+      return resolve(msg`Thread`);
     case "linked-thread":
-      return linkedThreadTitle(
-        surface,
-        resolve(msg("Thread on {label}", { label: surface.label })),
-      );
+      return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
     case "preview": {
       const navigation = snapshot?.navStatus;
       if (navigation && navigation._tag !== "Idle" && navigation.title.trim()) {
@@ -67,11 +64,11 @@ export function surfaceTabTitle(
           : surface.resourceId
             ? surface.url
             : undefined;
-      if (!url) return resolve(msg("Browser"));
+      if (!url) return resolve(msg`Browser`);
       try {
-        return new URL(url).host || resolve(msg("Browser"));
+        return new URL(url).host || resolve(msg`Browser`);
       } catch {
-        return resolve(msg("Browser"));
+        return resolve(msg`Browser`);
       }
     }
   }

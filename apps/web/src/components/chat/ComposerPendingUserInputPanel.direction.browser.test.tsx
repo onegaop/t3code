@@ -57,6 +57,7 @@ it("reads a mostly Hebrew question set right to left", async () => {
   ]);
 
   const text = (value: string) => screen.getByText(value, { exact: true });
+  await expect.element(text("גישה")).toHaveStyle({ direction: "rtl" });
   await expect.element(text("איך לבצע את המיגרציה?")).toHaveStyle({ direction: "rtl" });
   await expect
     .element(text("React Server Components בכל המסכים של האפליקציה"))

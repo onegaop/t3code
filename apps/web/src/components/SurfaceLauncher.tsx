@@ -423,7 +423,7 @@ function BrowserProfileChooser(props: {
       <MenuTrigger
         render={
           <Button
-            aria-label={gt("Open browser in a profile")}
+            aria-label={gt`Open browser in a profile`}
             size="icon-micro"
             variant="ghost-muted"
           />
@@ -456,7 +456,7 @@ export function SurfaceLauncherRows(props: {
   const messages = useMessages();
   return (
     <>
-      <DraftProjectGroupLabel>{gt("Open a surface")}</DraftProjectGroupLabel>
+      <DraftProjectGroupLabel>{gt`Open a surface`}</DraftProjectGroupLabel>
       {SURFACE_LAUNCHER_ENTRIES.map((entry) => {
         const action = props.actions.find((candidate) => candidate.kind === entry.kind);
         if (!action) return null;
@@ -545,12 +545,12 @@ function PullRequestCell(props: { readonly row: LauncherPullRequestRow }) {
       label={
         <span ref={labelRef} className="group/pr-label">
           <span className="group-data-short/pr-label:hidden">
-            {one ? gt("Pull request") : gt("Pull requests")}
+            {one ? gt`Pull request` : gt`Pull requests`}
           </span>
           <span className="hidden group-data-short/pr-label:inline">
             {one
-              ? gt("PR", { $context: "short for pull request" })
-              : gt("PRs", { $context: "short for pull requests" })}
+              ? gt({ context: "short for pull request" })`PR`
+              : gt({ context: "short for pull requests" })`PRs`}
           </span>
         </span>
       }
