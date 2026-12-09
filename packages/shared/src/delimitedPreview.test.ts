@@ -23,6 +23,12 @@ describe("delimited file previews", () => {
     ).toEqual(["date", "text", "number", "number", "text", "text"]);
   });
 
+  it("reads a CSV that Windows with Excel labels as an Excel sheet", () => {
+    const mimeType = "application/vnd.ms-excel";
+    expect(filePreviewDelimiter({ name: "report.csv", mimeType })).toBe(",");
+    expect(filePreviewDelimiter({ name: "report.xls", mimeType })).toBeNull();
+  });
+
   it("preserves quoted separators, escaped quotes, blank cells and line breaks", () => {
     expect(
       parseDelimitedPreview('\ufeffname,notes,empty\r\n"A, B","say ""hi""\nagain",\r\n', ","),

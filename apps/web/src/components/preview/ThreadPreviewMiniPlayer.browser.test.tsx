@@ -24,10 +24,11 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { deviceEnvironment } from "../../state/device";
 import { ChatCanvas } from "../chat/ChatCanvas";
 import { createChatCanvasStore } from "../chat/canvasStore";
-import { deviceStreamScreenAtom } from "../device/deviceStreamSession";
+import { deviceStreamScreenAtom } from "../device/deviceStreamScreen";
 import { acquireBrowserSurface } from "../../browser/browserSurfaceStore";
 import { PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX } from "./previewMiniPlayerLayout";
-import { ThreadPreviewMiniPlayer, useThreadPreviewCanvasSource } from "./ThreadPreviewMiniPlayer";
+import { ThreadPreviewMiniPlayer } from "./ThreadPreviewMiniPlayer";
+import { useThreadPreviewCanvasSource } from "./threadPreviewMiniPlayerState";
 
 vi.mock(import("../device/DeviceStreamView"), () => ({
   DeviceStreamView: (({ viewId }: { viewId: string }) => (

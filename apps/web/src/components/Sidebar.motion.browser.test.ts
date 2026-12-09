@@ -90,7 +90,7 @@ describe("sidebar list motion", () => {
       const dragMax = viewport.scrollHeight - viewport.clientHeight;
       scroll(viewport.scrollTop + 64);
       const releaseTop = viewport.scrollTop;
-      motion.release();
+      motion.release(0);
       overflow.remove();
       list.insertBefore(list.lastElementChild!, list.children[7]!);
       motion.update(false);

@@ -1,4 +1,5 @@
 import { contextMenuSourceOf } from "../contextMenuSource";
+import { preloadRightPanelSurface } from "./chat/rightPanelSurfacePreload";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import { useQuietThreadShell } from "~/state/entities";
@@ -75,7 +76,7 @@ import {
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
-import type { RightPanelSurface } from "~/rightPanelStore";
+import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -173,6 +174,7 @@ export interface RightPanelTabsProps {
   previewRuntimeTabId?: ((tabId: string) => string) | undefined;
   terminalLabelsById: ReadonlyMap<string, string>;
   onActivate: (surface: RightPanelSurface) => void;
+  onKeepFile?: (relativePath: string) => void;
   onRenameDevice?: (surfaceId: string, title: string) => void;
   onCloseSurface: (surface: RightPanelSurface) => void;
   onCloseSelectedSurfaces: (surfaces: readonly RightPanelSurface[]) => void;
@@ -199,6 +201,8 @@ export interface RightPanelTabsProps {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  /** Absent where subagents are not offered (e.g. non-thread pages). */
+  onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -210,6 +214,8 @@ export interface RightPanelTabsProps {
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
+  subagentsAvailable?: boolean;
+  subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
   sideChatAvailable?: boolean;
   /** Overrides the default reason while side chats are available but cannot start. */
   sideChatDisabledReason?: string | null;
@@ -227,6 +233,7 @@ const SURFACE_DISABLED_REASONS = {
   pullRequest: msg("This thread's branch has no pull request yet."),
   pullRequests: msg("This thread has no linked items."),
   device: msg("Devices are only available from a thread."),
+  subagents: msg("This thread has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
 
@@ -247,6 +254,7 @@ const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
 
 type TabContextMenuAction =
   | "open-in-main-view"
+  | "keep-open"
   | "rename"
   | "copy-path"
   | "duplicate"
@@ -393,6 +401,8 @@ function RightPanelEmptyState(props: {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  /** Absent where subagents are not offered. */
+  onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -403,6 +413,7 @@ function RightPanelEmptyState(props: {
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
+  subagentsAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
 }) {
@@ -436,6 +447,10 @@ function RightPanelEmptyState(props: {
       onClick: props.onAddPullRequests,
     },
     { kind: "device", shortcut: "M", available: props.deviceAvailable, onClick: props.onAddDevice },
+    ...(props.onAddSubagents ? [{
+      kind: "subagents" as const, shortcut: "A", available: props.subagentsAvailable,
+      onClick: props.onAddSubagents,
+    }] : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -565,6 +580,7 @@ function SortableTabList(props: {
 }
 
 interface RightPanelTabHandlers {
+  onKeepFile: (relativePath: string) => void;
   onActivate: (surface: RightPanelSurface, event: ReactMouseEvent) => void;
   onClose: (surface: RightPanelSurface) => void;
   onAuxClick: (event: ReactMouseEvent, surface: RightPanelSurface) => void;
@@ -601,6 +617,7 @@ function RightPanelTab(
     theme: "light" | "dark";
     environmentId: EnvironmentId | null;
     pullRequestStatusSeed: PullRequestTabStatusSeed | undefined;
+    subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
     renaming: boolean;
     canRename: boolean;
     ownsDesktopTitleBar: boolean;
@@ -630,6 +647,7 @@ function RightPanelTab(
     layoutTabId,
     ownsDesktopTitleBar,
     onActivate,
+    onKeepFile,
     onClose,
     onAuxClick,
     onContextMenu,
@@ -678,7 +696,11 @@ function RightPanelTab(
     : [title, threadTitle, previewUrl, surface.kind === "file" ? surface.relativePath : null]
         .filter(Boolean)
         .join("\n");
-  const sideChatState = sideChatTabState(sideChatShell);
+  const subagentsState = surface.kind === "subagents" ? props.subagentsStatus ?? null : null;
+  const sideChatState = sideChatTabState(sideChatShell) ?? (
+    subagentsState === "approval" ? "needs approval" : subagentsState === "user_input"
+      ? "needs input" : subagentsState === "running" ? "running" : null
+  );
   return (
     <div
       ref={setNodeRef}
@@ -738,7 +760,7 @@ function RightPanelTab(
               pullRequestStatusSeed={pullRequestStatusSeed}
             />
           )}
-          {pending ? (
+          {pending || subagentsState ? (
             <span
               className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-current"
               aria-hidden
@@ -795,7 +817,9 @@ function RightPanelTab(
               <button
                 type="button"
                 onDoubleClick={(event) => {
-                  if (!event.shiftKey && surface.kind === "device" && canRename) {
+                  if (!event.shiftKey && surface.kind === "file" && isPreviewFileSurface(surface)) {
+                    props.onKeepFile(surface.relativePath);
+                  } else if (!event.shiftKey && surface.kind === "device" && canRename) {
                     onStartRename(surface.id);
                   }
                 }}
@@ -803,6 +827,8 @@ function RightPanelTab(
                   "cursor-pointer flex min-w-0 items-center outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
                   active && surface.kind === "diff" && "shrink-0",
                 )}
+                onPointerEnter={active ? undefined : () => preloadRightPanelSurface(surface.kind)}
+                onFocus={active ? undefined : () => preloadRightPanelSurface(surface.kind)}
                 aria-pressed={active || props.selected}
                 aria-label={
                   sideChatState
@@ -815,11 +841,12 @@ function RightPanelTab(
               >
                 <span
                   className={
-                    notched
-                      ? active
-                        ? PANE_TAB_TITLE_CLASS
-                        : PANE_INACTIVE_TAB_TITLE_CLASS
-                      : cn("truncate", active && "max-w-60")
+                    cn(
+                      notched
+                        ? active ? PANE_TAB_TITLE_CLASS : PANE_INACTIVE_TAB_TITLE_CLASS
+                        : cn("truncate", active && "max-w-60"),
+                      isPreviewFileSurface(surface) && "italic",
+                    )
                   }
                 >
                   {title}
@@ -999,6 +1026,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         disabledReason: messages(SURFACE_DISABLED_REASONS.device),
         onClick: props.onAddDevice,
       },
+      ...(props.onAddSubagents ? {
+        subagents: {
+          available: props.subagentsAvailable === true,
+          disabledReason: messages(SURFACE_DISABLED_REASONS.subagents),
+          onClick: props.onAddSubagents,
+        },
+      } : {}),
       ...(props.onAddSideChat
         ? {
             "side-chat": {
@@ -1021,7 +1055,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (event.defaultPrevented || event.isComposing) return;
     if (
       resolveShortcutCommand(event, props.keybindings, {
-        context: { ...props.getShortcutContext?.(), rightPanelOpen: true },
+        matchCommand: (candidate) => candidate === "rightPanel.new",
+        readContext: () => ({ ...props.getShortcutContext?.(), rightPanelOpen: true }),
       }) !== "rightPanel.new"
     )
       return;
@@ -1083,6 +1118,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if ((surface.kind === "thread" || surface.kind === "linked-thread") && props.onOpenInMainView) {
       items.push({ id: "open-in-main-view", label: gt`Open in main view` });
     }
+    if (isPreviewFileSurface(surface) && props.onKeepFile) {
+      items.push({ id: "keep-open", label: gt`Keep open` });
+    }
     if (surface.kind === "device" && props.onRenameDevice)
       items.push({ id: "rename", label: gt`Rename` });
     if (surface.kind === "file" && surface.attachment === undefined) {
@@ -1138,6 +1176,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       case "open-in-main-view":
         if (surface.kind === "thread" || surface.kind === "linked-thread") {
           props.onOpenInMainView?.(surface);
+        }
+        break;
+      case "keep-open":
+        if (isPreviewFileSurface(surface)) {
+          props.onKeepFile?.(surface.relativePath);
         }
         break;
       case "rename":
@@ -1367,6 +1410,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               theme={resolvedTheme}
               environmentId={props.environmentId}
               pullRequestStatusSeed={props.pullRequestStatusSeeds?.[surface.id]}
+              subagentsStatus={props.subagentsStatus}
+              onKeepFile={(path) => props.onKeepFile?.(path)}
               renaming={renamingDeviceId === surface.id}
               canRename={props.onRenameDevice !== undefined}
               ownsDesktopTitleBar={ownsDesktopTitleBar}
@@ -1579,6 +1624,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
+            onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
             browserAvailable={props.browserAvailable}
             browserUnavailableReason={props.browserUnavailableReason}
@@ -1588,6 +1634,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             pullRequestAvailable={props.pullRequestAvailable}
             pullRequestsAvailable={props.pullRequestsAvailable}
             deviceAvailable={props.deviceAvailable}
+            subagentsAvailable={props.subagentsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}
           />

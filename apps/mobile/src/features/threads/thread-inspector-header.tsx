@@ -15,6 +15,7 @@ export interface SideChatInspectorActions {
 export type ThreadInspectorPresentation =
   | {
       readonly onMaximize: () => void;
+      readonly onBack?: () => void;
       readonly sideChats?: SideChatInspectorActions;
     }
   | { readonly onClose: () => void };
@@ -41,6 +42,7 @@ export function ThreadInspectorHeader(
       <AppBar
         title={props.title}
         subtitle={props.subtitle}
+        onBack={props.onBack}
         actions={[listAction ?? maximize]}
         // Keep all side-chat tools in the bar, including on narrow Android panes.
         trailing={

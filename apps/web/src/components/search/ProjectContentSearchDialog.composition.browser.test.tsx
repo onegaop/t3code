@@ -95,3 +95,20 @@ it("keeps typing in the search after clicking an option toggle", async () => {
   await userEvent.keyboard(" ");
   await expect.element(matchCase).toHaveAttribute("aria-pressed", "false");
 });
+
+it("counts every match of a file, not only the rendered ones", async () => {
+  const matches = search.matches;
+  search.matches = Array.from({ length: 150 }, (_, index) => ({
+    path: "big.ts",
+    lineNumber: index + 1,
+    lineContent: "計画",
+    matchRanges: [],
+  }));
+  try {
+    await using _screen = await render(<ProjectContentSearchDialog onOpenChange={vi.fn()} escapeLabel="Back" />);
+    await page.getByRole("combobox").fill("計画");
+    await expect.element(page.getByText("150", { exact: true })).toBeVisible();
+  } finally {
+    search.matches = matches;
+  }
+});

@@ -21,7 +21,7 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@t3tools/shared/projectScripts";
 import { nextTerminalId } from "@t3tools/shared/terminalLabels";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
-import { memo, useEffect } from "react";
+import { lazy, memo, Suspense, useEffect, type ComponentProps } from "react";
 import { focusActiveDrawerTerminal, focusTerminal } from "../lib/terminalFocus";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -29,7 +29,7 @@ import {
   type RightPanelSurface,
   useRightPanelStore,
 } from "../rightPanelStore";
-import ThreadTerminalDrawer from "./ThreadTerminalDrawer";
+import { preloadChunk, trackRequiredChunkLoad } from "../lib/chunkReloadGuard";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
 import { cn, randomUUID } from "~/lib/utils";
 import { useComposerDraftStore } from "../composerDraftStore";
@@ -43,6 +43,21 @@ import { threadlessSurfacesProjectRef, useThreadlessHome } from "../threadlessSu
 import { readEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { MAX_TERMINALS_PER_GROUP } from "../types";
+
+const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");
+const LazyThreadTerminalDrawer = lazy(() => trackRequiredChunkLoad(loadThreadTerminalDrawer));
+
+export function preloadThreadTerminalDrawer(): void {
+  preloadChunk(loadThreadTerminalDrawer);
+}
+
+function ThreadTerminalDrawer(props: ComponentProps<typeof LazyThreadTerminalDrawer>) {
+  return (
+    <Suspense fallback={null}>
+      <LazyThreadTerminalDrawer {...props} />
+    </Suspense>
+  );
+}
 
 export interface TerminalLaunchContext {
   threadId: ThreadId;

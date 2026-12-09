@@ -4,16 +4,22 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { RefreshIcon } from "../ui/refresh-icon";
 import {
+  AuthProvidersManageScope,
   type EnvironmentId,
+  isManagedDriverAllowed,
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { msg, T, useGT } from "gt-react";
 import { BotOffIcon, CircleAlertIcon, KeyRoundIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "../ui/button";
+import { useNavigate } from "@tanstack/react-router";
 import { m, type MessageResolver } from "../../i18n/messages";
+import { welcomeGuidesInstance } from "../../onboarding/welcomePage.logic";
 import { formatProviderDriverKindLabel } from "../../providerModels";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { useEnvironmentScope } from "../../state/session";
 
 function getIncompatibleVersion(status: ServerProvider) {
   const compatibility = status.compatibilityAdvisory;
@@ -97,6 +103,17 @@ export function hasProviderSetup(status: ServerProvider): boolean {
     status.setup?.canAuthenticate === true ||
     status.setup?.canInstall === true
   );
+}
+
+/**
+ * What the Welcome page can do for a provider the server can set up: install a CLI that was never
+ * installed, or sign in a signed-out one. Null for every other state, which keeps its usual banner.
+ */
+export function welcomeSetupFor(status: ServerProvider): "install" | "signIn" | null {
+  if (!status.installed) return status.setup?.canInstall === true ? "install" : null;
+  return status.auth.status === "unauthenticated" && status.setup?.canAuthenticate === true
+    ? "signIn"
+    : null;
 }
 
 /** Components pass `useMessages()` so the message follows a language switch. */
@@ -208,9 +225,11 @@ export function providerStatusBannerItem({
     actions: (
       <>
         {openSetup ? (
-          <Button size="xs" variant="ghost-muted" onClick={() => openSetup(instanceId)}>
-            <T>Provider setup</T>
-          </Button>
+          <ProviderGuidedSetupButton
+            environmentId={environmentId}
+            status={status}
+            onOpenProviderSetup={openSetup}
+          />
         ) : isUnauthenticated && onOpenTerminal ? (
           <Button size="xs" variant="ghost-muted" onClick={onOpenTerminal}>
             <T>Open terminal</T>
@@ -234,6 +253,35 @@ export function providerStatusBannerItem({
             : resolve(msg`Dismiss ${{ provider: providerName }} provider disabled`),
     onDismiss,
   };
+}
+
+function ProviderGuidedSetupButton({
+  environmentId,
+  status,
+  onOpenProviderSetup,
+}: {
+  environmentId: EnvironmentId;
+  status: ServerProvider;
+  onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
+}) {
+  const navigate = useNavigate();
+  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const open = () => {
+    if (canManageProviders && welcomeSetupFor(status) !== null) {
+      const policy = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))?.managedPolicy;
+      const providers = appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? [];
+      if (welcomeGuidesInstance(providers.filter((provider) => isManagedDriverAllowed(policy, provider.driver)), status.instanceId)) {
+        void navigate({
+          to: "/welcome",
+          search: { setup: status.instanceId },
+          hash: `agents:${environmentId}`,
+        });
+        return;
+      }
+    }
+    onOpenProviderSetup(status.instanceId);
+  };
+  return <Button size="xs" variant="ghost-muted" onClick={open}><T>Provider setup</T></Button>;
 }
 
 function ProviderStatusRefreshButton({

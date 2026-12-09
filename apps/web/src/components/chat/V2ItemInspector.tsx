@@ -202,6 +202,38 @@ function ToolOutputImages(props: ToolOutputState) {
   ));
 }
 
+export function TurnItemDetailStatus(props: {
+  readonly pending: boolean;
+  readonly error: string | null;
+  readonly unavailable?: boolean;
+}) {
+  const gt = useGT();
+  if (props.pending) {
+    return (
+      <div className="text-muted-foreground text-xs italic">
+        <T>Loading output…</T>
+      </div>
+    );
+  }
+  if (props.unavailable) {
+    return (
+      <div className="text-muted-foreground text-xs italic">
+        {gt`Output is no longer available.`}
+      </div>
+    );
+  }
+  if (props.error) {
+    return (
+      <div className="text-destructive text-xs">
+        <T>
+          Couldn&apos;t load output: <Var>{props.error}</Var>
+        </T>
+      </div>
+    );
+  }
+  return null;
+}
+
 function ToolOutput(props: ToolOutputState) {
   return props.output ? (
     <StructuredValue value={props.output} highlightJson />
@@ -377,17 +409,24 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
   useInitialOutputReady(streamsOutput || outputState.pending, props.onInitialOutputReady);
   return (
     <div className="space-y-2 text-xs" data-v2-item-inspector={item.type}>
-      {item.type === "reasoning" && item.text ? (
-        <div className="rounded-control border border-transparent surface-timeline-inspector p-2 italic text-muted-foreground">
-          <ChatMarkdown
-            text={item.text}
-            cwd={props.cwd}
-            threadRef={{
-              environmentId: props.environmentId,
-              threadId: props.projectedItem.sourceThreadId,
-            }}
-            lineBreaks
-          />
+      {item.type === "reasoning" && (item.text || outputState.pending || outputState.error) ? (
+        <div className="space-y-1.5">
+          {item.text ? (
+            <div className="rounded-control border border-transparent surface-timeline-inspector p-2 italic text-muted-foreground">
+              <ChatMarkdown
+                text={item.text}
+                cwd={props.cwd}
+                threadRef={{
+                  environmentId: props.environmentId,
+                  threadId: props.projectedItem.sourceThreadId,
+                }}
+                lineBreaks
+              />
+            </div>
+          ) : null}
+          {outputState.pending || outputState.error ? (
+            <ToolOutput {...outputState} output={null} empty={false} />
+          ) : null}
         </div>
       ) : null}
 
@@ -428,11 +467,14 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           {showFileChangeCounts || props.onOpenToolDiff ? (
             <div className="flex items-center gap-2">
               {showFileChangeCounts ? (
-                <span>
-                  <span className="text-diff-addition">
+                <span
+                  role="group"
+                  aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
+                >
+                  <span aria-hidden="true" className="text-diff-addition">
                     +{formatDiffCount(item.additions ?? 0)}
                   </span>{" "}
-                  <span className="text-diff-deletion">
+                  <span aria-hidden="true" className="text-diff-deletion">
                     -{formatDiffCount(item.deletions ?? 0)}
                   </span>
                 </span>

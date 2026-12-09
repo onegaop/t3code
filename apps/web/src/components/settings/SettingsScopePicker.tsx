@@ -1,15 +1,21 @@
+import { useAtomValue } from "@effect/atom-react";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { T, useGT, plural, part } from "gt-react";
-import { CheckIcon, FolderIcon, LayersIcon, RotateCcwIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, FolderIcon, LayersIcon, PinIcon, PinOffIcon, RotateCcwIcon, SearchIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { cn, normalizeSearchText } from "~/lib/utils";
+import { useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
+import { useOrderWhileOpen } from "../../hooks/useOrderWhileOpen";
+import { shortcutLabelForCommand } from "../../keybindings";
+import { primaryServerKeybindingsAtom } from "../../state/server";
 import { readLocalApi } from "../../localApi";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProjectFavicon } from "../ProjectFavicon";
+import { isProjectPinShortcut } from "../ProjectPinButton";
 import { Button, ContentButton } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -89,6 +95,9 @@ function ScopePopover({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  const setEnvironmentPinned = useSetEnvironmentPinned();
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const pinShortcutLabel = shortcutLabelForCommand(keybindings, "thread.pin");
   const resolved = resolveSettingsScope(value, groups, environments);
   const projectValue = projectAxisValue(value);
   const environmentValue = environmentAxisValue(
@@ -163,7 +172,12 @@ function ScopePopover({
   const memberEnvironmentIds = selectedProject
     ? new Set(selectedProject.memberProjects.map((member) => member.environmentId))
     : null;
-  const visibleEnvironments = environments
+  const orderedEnvironments = useOrderWhileOpen(
+    environments.toSorted((a, b) => Number(b.pinned) - Number(a.pinned)),
+    (environment) => environment.environmentId,
+    open,
+  );
+  const visibleEnvironments = orderedEnvironments
     .filter(
       (environment) =>
         memberEnvironmentIds === null || memberEnvironmentIds.has(environment.environmentId),
@@ -288,23 +302,50 @@ function ScopePopover({
                   onSelect={() => choose(selectEnvironmentAxis(value, ALL_ENVIRONMENTS_VALUE))}
                 />
               )}
-              {visibleEnvironments.map(({ environment, label, secondary }) => (
-                <ScopeRow
-                  key={environment.environmentId}
-                  icon={
-                    <EnvironmentMachineIcon
-                      aria-hidden
-                      kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-                      className="size-3.5"
+              {visibleEnvironments.map(({ environment, label, secondary }) => {
+                const togglePin = () =>
+                  setEnvironmentPinned(environment.environmentId, !environment.pinned);
+                const pinLabel = environment.pinned
+                  ? gt`Unpin ${{ name: label }}`
+                  : gt`Pin ${{ name: label }}`;
+                return (
+                  <div
+                    key={environment.environmentId}
+                    className="flex min-w-0 items-center gap-1 pe-1"
+                    onKeyDown={(event) => {
+                      if (!isProjectPinShortcut(event, keybindings)) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      togglePin();
+                    }}
+                  >
+                    <ScopeRow
+                      icon={
+                        <EnvironmentMachineIcon
+                          aria-hidden
+                          kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+                          className="size-3.5"
+                        />
+                      }
+                      label={label}
+                      secondary={secondary}
+                      meta={environment.connection.phase === "connected" ? undefined : gt`Offline`}
+                      selected={environmentValue === environment.environmentId}
+                      onSelect={() => choose(selectEnvironmentAxis(value, environment.environmentId))}
                     />
-                  }
-                  label={label}
-                  secondary={secondary}
-                  meta={environment.connection.phase === "connected" ? undefined : gt`Offline`}
-                  selected={environmentValue === environment.environmentId}
-                  onSelect={() => choose(selectEnvironmentAxis(value, environment.environmentId))}
-                />
-              ))}
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      className="shrink-0"
+                      aria-label={pinLabel}
+                      title={pinShortcutLabel ? gt`${{ action: pinLabel }} (${{ shortcut: pinShortcutLabel }})` : pinLabel}
+                      onClick={togglePin}
+                    >
+                      {environment.pinned ? <PinOffIcon aria-hidden /> : <PinIcon aria-hidden />}
+                    </Button>
+                  </div>
+                );
+              })}
             </ScopeColumn>
             {checkouts.length > 0 ? (
               <>

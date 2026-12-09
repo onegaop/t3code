@@ -142,7 +142,7 @@ function ThemeJsonEditor({
         onScroll={syncScroll}
         placeholder={
           // oxlint-disable-next-line t3code/no-untranslated-copy -- example theme JSON
-          '{ "name": "Aurora", "type": "dark",\n  "colors": { "editor.background": "#0b0e14", … } }'
+          '{\n  "version": 1,\n  "name": "Rosewood",\n  "appearance": "light",\n  "colors": { ... }\n}'
         }
         spellCheck={false}
         value={value}

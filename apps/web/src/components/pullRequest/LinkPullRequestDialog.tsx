@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import {
   pullRequestLinkProject,
   resolveLinkPullRequestInput,
@@ -104,15 +104,17 @@ const STATE_BADGE_VARIANT = {
  */
 function LinkPullRequestPreview({
   environmentId,
+  projectId,
   link,
 }: {
   environmentId: EnvironmentId;
   link: ResolvedLink;
+  projectId: ProjectId | undefined;
 }) {
   const messages = useMessages();
   // Typing a URL resolves a new number per keystroke; only ask the host once it settles.
   const settledUrl = useDebouncedValue(link.url, 300);
-  const target = usePullRequestPreviewTarget(environmentId, settledUrl);
+  const target = usePullRequestPreviewTarget(environmentId, settledUrl, projectId);
   const preview = useEnvironmentQuery(
     target !== null && settledUrl === link.url ? linkedPullRequestDetailAtom(target) : null,
   ).data;
@@ -300,6 +302,7 @@ function LinkPullRequestDialog({
             {resolved !== null && "link" in resolved ? (
               <LinkPullRequestPreview
                 environmentId={threadRef.environmentId}
+                projectId={project?.id}
                 link={resolved.link}
               />
             ) : null}

@@ -12,7 +12,7 @@ import { ChevronDownIcon } from "lucide-react";
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 
 import { m } from "~/i18n/messages";
-import { issueEnvironment } from "~/state/issues";
+import { issueEnvironment, refreshIssueLists } from "~/state/issues";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { readableFailure } from "../pullRequest/pullRequestDetail.logic";
@@ -60,7 +60,7 @@ export function IssueCommentComposer({
     const pending = beginIssueCommentPost(registry, draftAtom, text);
     if (pending === null) return false;
     const editor = editorRef.current;
-    if (editor?.contains(document.activeElement)) editor.focus({ preventScroll: true });
+    if (editor?.contains(editor.ownerDocument.activeElement)) editor.focus({ preventScroll: true });
     const result = await comment({
       environmentId,
       input: {
@@ -70,6 +70,7 @@ export function IssueCommentComposer({
       },
     });
     finishIssueCommentPost(registry, draftAtom, pending, result._tag === "Success");
+    if (result._tag === "Success") refreshIssueLists(environmentId);
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
@@ -98,7 +99,7 @@ export function IssueCommentComposer({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores DOM focus once the comment editor re-enables
   useLayoutEffect(() => {
-    if (!form.locked && open && document.activeElement === editorRef.current) {
+    if (!form.locked && open && editorRef.current?.ownerDocument.activeElement === editorRef.current) {
       textareaRef.current?.focus({ preventScroll: true });
     }
   }, [form.locked, open]);

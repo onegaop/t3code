@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   commandRunsTests,
+  commandIndicatesFailure,
   compactDynamicToolOutput,
   compactT3McpToolOutput,
   countFailedTests,
@@ -166,6 +167,14 @@ describe("countFailedTests", () => {
   it("returns undefined when no count is reported", () => {
     expect(countFailedTests("error: something broke")).toBeUndefined();
     expect(countFailedTests("Tests  14 passed (14)")).toBeUndefined();
+  });
+});
+
+describe("commandIndicatesFailure", () => {
+  it("reads a failure at the end of long output without an exit code", () => {
+    const log = "compiling module\n".repeat(4_000);
+    expect(commandIndicatesFailure({ output: `${log}<exited with exit code 1>` })).toBe(true);
+    expect(commandIndicatesFailure({ output: `${log}<exited with exit code 0>` })).toBe(false);
   });
 });
 

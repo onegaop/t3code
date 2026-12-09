@@ -114,6 +114,7 @@ export function GitCommitDialog({
   open,
   onOpenChange,
   gitStatus,
+  availabilityMessage,
   isDefaultRef,
   canWriteSourceControl,
   canChangeThreadBranch,
@@ -128,6 +129,7 @@ export function GitCommitDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   gitStatus: VcsStatusResult | null;
+  availabilityMessage?: string | undefined;
   isDefaultRef: boolean;
   canWriteSourceControl: boolean;
   /** A new branch also moves the thread onto it. */
@@ -211,6 +213,7 @@ export function GitCommitDialog({
           <DialogTitle>{gt`Commit changes`}</DialogTitle>
         </DialogHeader>
         <DialogPanel>
+          {availabilityMessage ? <p role="status" className="mb-2 text-meta text-muted-foreground">{availabilityMessage}</p> : null}
           {folderName ? (
             <p className="mb-3 flex min-w-0 gap-1.5 text-meta">
               <span className="shrink-0 text-muted-foreground">

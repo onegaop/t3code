@@ -47,6 +47,7 @@ interface SideChatInspectorConfig {
 
 interface ThreadInspectorPreviewProps {
   readonly target: ThreadInspectorTarget;
+  readonly onBack?: () => void;
   readonly onClose: () => void;
   readonly onOpen: (target: ThreadInspectorTarget) => void;
   readonly sideChats?: SideChatInspectorConfig;
@@ -78,6 +79,7 @@ export function ThreadInspectorPreview(props: ThreadInspectorPreviewProps) {
           props.renderThread({
             route,
             inspectorPresentation: {
+              ...(props.onBack ? { onBack: props.onBack } : {}),
               onMaximize: () =>
                 navigation.navigate("ThreadInspectorFullscreen", {
                   environmentId: route.params.environmentId,
@@ -114,6 +116,7 @@ export function ThreadInspectorPreview(props: ThreadInspectorPreviewProps) {
             key={`${target.linked.viaEnvironmentId}:${target.environmentId}:${target.threadId}`}
             thread={target}
             linked={target.linked}
+            onBack={props.onBack}
           />
         ) : target.type === "device" ? (
           <DevicePreviewScreen
@@ -221,6 +224,7 @@ export function SideChatPreviewRecovery(props: {
 function LinkedThread(props: {
   readonly thread: Pick<ThreadInspectorTarget, "environmentId" | "threadId">;
   readonly linked: NonNullable<ThreadInspectorTarget["linked"]>;
+  readonly onBack?: () => void;
 }) {
   const navigation = useNavigation();
   const params = linkedThreadRouteParams(
@@ -243,7 +247,10 @@ function LinkedThread(props: {
         label: params.label,
         title: params.title ?? null,
       }}
-      presentation={{ onMaximize: () => navigation.navigate("LinkedThreadFullscreen", params) }}
+      presentation={{
+        ...(props.onBack ? { onBack: props.onBack } : {}),
+        onMaximize: () => navigation.navigate("LinkedThreadFullscreen", params),
+      }}
     />
   );
 }

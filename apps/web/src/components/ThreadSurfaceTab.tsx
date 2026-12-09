@@ -1,3 +1,4 @@
+import { hasAnyThreadSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import type { SideChatParentPanel } from "~/lib/sideChatPane";
 import { useSideChat } from "./chat/useSideChat";
 import { threadEnvironment } from "../state/threads";
@@ -128,7 +129,12 @@ import {
   pullRequestPanelContext,
   threadPullRequestPanelTarget,
 } from "./pullRequest/pullRequestDetail.logic";
-import { ThreadPullRequestsPanel } from "./pullRequest/ThreadPullRequestsPanel";
+import { trackRequiredChunkLoad } from "../lib/chunkReloadGuard";
+import {
+  loadIssueDetailPanel,
+  loadPullRequestDetailPanel,
+  loadThreadPullRequestsPanel,
+} from "./chat/rightPanelSurfacePreload";
 import { RightPanelTabs } from "./RightPanelTabs";
 import {
   PersistentThreadTerminalDrawer,
@@ -153,13 +159,13 @@ const DevicePanel = lazy(() =>
   import("./device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
 );
 const FilePreviewPanel = lazy(() => import("./files/FilePreviewPanel"));
-const PullRequestDetailPanel = lazy(() =>
-  import("./pullRequest/PullRequestDetailPanel").then((module) => ({
-    default: module.PullRequestDetailPanel,
-  })),
-);
-const IssueDetailPanel = lazy(() =>
-  import("./issue/IssueDetailPanel").then((module) => ({ default: module.IssueDetailPanel })),
+const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
+const IssueDetailPanel = lazy(() => trackRequiredChunkLoad(loadIssueDetailPanel));
+const ThreadPullRequestsPanel = lazy(() => trackRequiredChunkLoad(loadThreadPullRequestsPanel));
+const ThreadSubagentsPanel = lazy(() =>
+  trackRequiredChunkLoad(() =>
+    import("./chat/ThreadSubagentsPanel").then((module) => ({ default: module.ThreadSubagentsPanel })),
+  ),
 );
 
 const EMPTY_PENDING: ReadonlySet<string> = new Set();
@@ -310,6 +316,10 @@ export function useThreadSurfaceOpeners(threadRef: ScopedThreadRef) {
       serverConfigLoaded &&
       (linkedCount > 0 || (shell?.issues?.length ?? 0) > 0),
     device: true,
+    subagents: context.isServerThread && (
+      (shell?.runningSubagentCount ?? 0) > 0 ||
+      hasAnyThreadSubagents({ currentThreadId: threadRef.threadId, projection, shells: [] })
+    ),
     "side-chat": sideChat.available,
   };
   const open = (
@@ -320,6 +330,9 @@ export function useThreadSurfaceOpeners(threadRef: ScopedThreadRef) {
     if (!available[kind]) return;
     const store = useRightPanelStore.getState();
     switch (kind) {
+      case "subagents":
+        store.open(threadRef, "subagents");
+        return;
       case "side-chat":
         void sideChat.open();
         return;
@@ -649,6 +662,10 @@ function ThreadSurfacePane({
       onAddPullRequest={() => add("pull-request")}
       onAddPullRequests={() => add("pull-requests")}
       onAddDevice={() => add("device")}
+      onAddSubagents={context.isServerThread ? () => add("subagents") : undefined}
+      subagentsAvailable={openers.available.subagents}
+      subagentsStatus={(context.serverThread?.runningSubagentCount ?? 0) > 0 ? "running" : null}
+      onKeepFile={(path) => useRightPanelStore.getState().keepFile(threadRef, path)}
       onAddSideChat={() => add("side-chat")}
       sideChatAvailable={openers.available["side-chat"]}
       browserAvailable={openers.available.browser}
@@ -728,6 +745,11 @@ function ThreadSurfaceContent({
   const gt = useGT();
   const bridge = useThreadChatBridge(threadRef);
   const { paneId } = useLayoutPane();
+  const openInMainView = useOpenSurfaceInMainView(threadRef);
+  const openSubagents = () => {
+    if (paneId !== null) requestLayoutSurfacePlacement(threadRef, { kind: "pane", paneId });
+    useRightPanelStore.getState().open(threadRef, "subagents");
+  };
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const availableEditors =
     useAtomValue(serverEnvironment.configValueAtom(threadRef.environmentId))?.availableEditors ??
@@ -758,6 +780,12 @@ function ThreadSurfaceContent({
   };
 
   switch (surface.kind) {
+    case "subagents":
+      return (
+        <Suspense fallback={null}>
+          <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />
+        </Suspense>
+      );
     case "thread":
       return (
         <Suspense fallback={null}>
@@ -766,6 +794,8 @@ function ThreadSurfaceContent({
             parentRef={threadRef}
             surface={surface}
             parentPanel={sideChatParentPanel}
+            onBackToSubagents={openSubagents}
+            onOpenInMainView={() => openInMainView(surface)}
             onClose={() => void closeThreadSurface(threadRef, surface.id)}
           />
         </Suspense>
@@ -777,6 +807,9 @@ function ThreadSurfaceContent({
             key={surface.id}
             panelRef={threadRef}
             surface={surface}
+            onBackToSubagents={openSubagents}
+            onOpenInMainView={() => openInMainView(surface)}
+            onClose={() => void closeThreadSurface(threadRef, surface.id)}
             visible={visible}
           />
         </Suspense>
@@ -959,7 +992,11 @@ function ThreadSurfaceContent({
       );
 
     case "pull-requests":
-      return <ThreadPullRequestsPanel threadRef={threadRef} />;
+      return (
+        <Suspense fallback={null}>
+          <ThreadPullRequestsPanel threadRef={threadRef} />
+        </Suspense>
+      );
     case "device":
       return (
         <Suspense fallback={null}>
@@ -1007,8 +1044,8 @@ function ThreadSurfaceContent({
             {...(attachment ? { attachment } : {})}
             revealLine={surface.kind === "file" ? (surface.revealLine ?? null) : null}
             revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
-            onOpenFile={(relativePath) =>
-              useRightPanelStore.getState().openFile(threadRef, relativePath)
+            onOpenFile={(relativePath, tabMode) =>
+              useRightPanelStore.getState().openFile(threadRef, relativePath, undefined, tabMode)
             }
             onNavigateFolder={(relativePath, folderTrail, keepSource) =>
               useRightPanelStore

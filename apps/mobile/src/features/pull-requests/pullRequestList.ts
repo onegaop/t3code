@@ -30,6 +30,7 @@ export {
   pullRequestFilterChoices,
   pullRequestLabelColor,
   pullRequestLabelColors,
+  pullRequestListCoveredRepositories,
   pullRequestListFacets,
   pullRequestListKey,
   pullRequestListRowsAreEqual,

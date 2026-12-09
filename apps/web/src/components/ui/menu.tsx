@@ -11,6 +11,7 @@ import { Input, type InputProps } from "./input";
 import { MENU_ROW_TEXT_CLASS } from "./menu-row-text";
 import { Spinner } from "./spinner";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
+import { usePortalContainer } from "./portal-container";
 import { RELAXED_PICKER_CLASS } from "./picker-styles";
 import { createPartPresence } from "./part-presence";
 
@@ -69,7 +70,7 @@ function MenuPopup({
   const defaultId = useId();
   const popupId = props.id ?? defaultId;
   return (
-    <MenuPrimitive.Portal keepMounted={keepMounted}>
+    <MenuPrimitive.Portal container={usePortalContainer()} keepMounted={keepMounted}>
       {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}
       {keepMounted ? null : <OpenPopupRegistration />}
       <MenuPrimitive.Positioner

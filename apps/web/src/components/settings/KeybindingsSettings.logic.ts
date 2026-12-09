@@ -14,6 +14,7 @@ import {
   parseKeybindingWhenExpression,
   US_SHIFTED_TO_UNSHIFTED_KEYS,
 } from "@t3tools/shared/keybindings";
+import { foldSearchText } from "@t3tools/shared/path";
 import { msg, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -427,9 +428,9 @@ export function buildKeybindingRows(
   return rowsWithConflicts;
 }
 
-// Labels and queries can arrive decomposed (macOS input, pasted text), so "é" must match "e\u0301".
+// Queries often omit accents and labels can arrive decomposed, so "creer" and "cre\u0301er" match "Créer".
 function matchesSearchQuery(text: string, query: string): boolean {
-  return text.normalize("NFC").toLowerCase().includes(query.trim().normalize("NFC").toLowerCase());
+  return foldSearchText(text).includes(foldSearchText(query.trim()));
 }
 
 export function commandMatchesQuery(
@@ -628,6 +629,7 @@ const COMMAND_LABELS: Partial<Record<string, string | Msg>> = {
   "thread.regenerateTitle": msg`Thread: Regenerate Title`,
   "rightPanel.new": msg`Right Panel: New`,
   "rightPanel.toggleMaximized": msg`Right Panel: Toggle Maximized`,
+  "composer.sendAndNextThread": msg("Composer: Send and Go to Next Thread"),
 };
 
 export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
