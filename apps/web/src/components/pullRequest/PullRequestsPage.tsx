@@ -1,13 +1,11 @@
 import { heldPullRequestListEntriesAtom } from "@t3tools/client-runtime/state/pull-requests";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { cn } from "~/lib/utils";
-import { m } from "~/i18n/messages";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   applyPullRequestFilterChange,
   pullRequestMenuFilters,
 } from "@t3tools/client-runtime/pull-request-query";
-import { pullRequestCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { Spinner } from "~/components/ui/spinner";
 import type { PullRequestSpeedActionResult } from "~/components/pullRequest/PullRequestSpeedActions";
 import { usePullRequestCloseBatch } from "~/components/pullRequest/usePullRequestActions";
@@ -33,7 +31,7 @@ import {
   PanelRightIcon,
   Plug2Icon,
 } from "lucide-react";
-import { msg, part, plural, select, T, useGT, useLocale, useMessages } from "gt-react";
+import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -104,7 +102,6 @@ import { pullRequestGroups, pullRequestListEntryId } from "./pullRequestListGrou
 import { PullRequestListEmptyState, PullRequestListNotice } from "./PullRequestListEmptyState";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
-import { changeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { PullRequestListGhost } from "./PullRequestGhosts";
 import { type PullRequestRowTarget } from "./PullRequestRow";
@@ -122,12 +119,12 @@ import { RefreshIcon } from "../ui/refresh-icon";
 import { SidebarInset, useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { useOpenPanelPullRequestUrl } from "~/hooks/useOpenPanelPullRequestUrl";
 import { PREVIEW_PANEL_SPLIT_MIN_ROW_WIDTH } from "~/hooks/usePreviewPanelInlineSize";
 import { observeResize } from "~/lib/observeResize";
-import { copyThreadReference } from "~/lib/copyThreadReference";
 import { useLayoutPageLocation } from "~/layout/pageNavigation";
 import { useLayoutPane, useLayoutPaneFocusedRef } from "~/layout/layoutPaneContext";
+import { useActiveCopyReferenceReader } from "~/hooks/useActiveCopyReferenceTarget";
+import { copyActiveReference } from "~/lib/copyThreadReference";
 import { usePanelAnimationSettings, usePanelPresence } from "~/panelAnimations";
 import {
   PULL_REQUESTS_PANEL_REF,
@@ -284,7 +281,10 @@ export function PullRequestsPage() {
     projectsKnown,
   } = usePullRequestScope(search, hostReads);
   const rightPanelRef = capableEnvironments.length === 0 ? null : PULL_REQUESTS_PANEL_REF;
-  const openPanelPullRequestUrl = useOpenPanelPullRequestUrl(rightPanelRef);
+  const readActiveCopyTarget = useActiveCopyReferenceReader({
+    panelRef: rightPanelRef,
+    thread: null,
+  });
   const rightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, rightPanelRef),
   );
@@ -1776,26 +1776,11 @@ export function PullRequestsPage() {
   };
 
   const copyPullRequestFromShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (!openPanelPullRequestUrl) return;
+    const target = readActiveCopyTarget();
+    if (target === null) return;
     event.preventDefault();
     event.stopPropagation();
-    if (event.repeat) return;
-    const url = openPanelPullRequestUrl;
-    const terminology = (
-      sourceControlClients.findByChangeRequestUrl(url) ?? sourceControlClients.get(undefined)
-    ).changeRequest;
-    const term = changeRequestTermKind(terminology);
-    const linkLabel = m(
-      msg`${select(
-        { term },
-        { mr: "merge request", cr: "change request", other: "pull request" },
-      )} link`,
-    );
-    void copyThreadReference(pullRequestCopyTarget(url, terminology.shortLabel, m), {
-      target: linkLabel,
-      unavailableMessage: msg`Clipboard API is unavailable while copying ${{ linkLabel }}.`,
-      failureMessage: msg`Failed to copy ${{ linkLabel }} to the clipboard.`,
-    });
+    if (!event.repeat) void copyActiveReference(target, { notifySuccess: true });
   });
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
   const closeActiveSurfaceFromShortcut = useEffectEvent((event: KeyboardEvent) => {

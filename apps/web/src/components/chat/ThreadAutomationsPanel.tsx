@@ -21,7 +21,6 @@ import { Switch } from "../ui/switch";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { useClientSettings } from "../../hooks/useSettings";
-import { cn } from "../../lib/utils";
 import { ScheduledRelativeLabel } from "../settings/ScheduledRelativeLabel";
 import { scheduleLabel } from "../settings/scheduledTasksSettings.logic";
 import { useEnvironmentQuery } from "../../state/query";

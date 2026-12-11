@@ -1,3 +1,8 @@
+import { cn } from "~/lib/utils";
+import {
+  THREAD_DETAILS_PANEL_ICON_CLASS,
+  THREAD_DETAILS_PANEL_LABEL_CLASS,
+} from "./chat/threadDetailsPanelStyles";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import {
   AuthSettingsWriteScope,
@@ -561,8 +566,17 @@ export default function ProjectScriptsControl({
                 : gt`Pair this client again with permission to run terminal commands.`
             }
           >
-            <ScriptIcon icon={primaryScript.icon} />
-            <span className="sr-only @4xl/header-actions:not-sr-only @4xl/header-actions:ml-0.5">
+            <ScriptIcon
+              icon={primaryScript.icon}
+              {...(isPanel ? { className: THREAD_DETAILS_PANEL_ICON_CLASS } : {})}
+            />
+            <span
+              className={cn(
+                "sr-only @4xl/header-actions:not-sr-only @4xl/header-actions:ml-0.5",
+                isPanel &&
+                  cn("not-sr-only ml-0 min-w-0 truncate", THREAD_DETAILS_PANEL_LABEL_CLASS),
+              )}
+            >
               {primaryScript.name}
             </span>
           </SharedTooltipTrigger>

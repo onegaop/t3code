@@ -45,7 +45,6 @@ function readDocumentVisible(): boolean {
 
 const readServerDocumentVisible = () => true;
 
-
 function DiskTooltip({
   storage,
   diskPressure,
@@ -90,7 +89,7 @@ function DiskTooltip({
     summaryDetail = gt`${{ used: totalUsed }} / ${{ total: totalCapacity }} used (${{ percent: storage.allUsedPercent }}%)`;
   } else if (singleDiskMatchesGauge) {
     summaryHeadline = gt`${{ free: totalFree }} free of ${{ total: totalCapacity }}`;
-    summaryDetail = gt`${{ percent: storage.allUsedPercent }}% used · 1 disk · ${{ name: storage.disks[0]!.displayName }}`;
+    summaryDetail = gt`${{ percent: storage.allUsedPercent }}% used on ${{ name: storage.disks[0]!.displayName }}`;
   } else {
     summaryHeadline = gt`${{ free: primaryFree }} free of ${{ total: primaryTotal }}`;
     summaryDetail = gt`${{ percent: storage.primary.usedPercent }}% used`;
@@ -102,7 +101,7 @@ function DiskTooltip({
         <>
           <span className="text-error-foreground">
             {warningFree !== null
-              ? gt`Almost out of disk space · ${{ free: warningFree }} free`
+              ? gt`Almost out of disk space (${{ free: warningFree }} free)`
               : gt`Almost out of disk space`}
           </span>
           <span className="text-muted-foreground">
@@ -112,14 +111,14 @@ function DiskTooltip({
       ) : diskPressure === "elevated" ? (
         <span className="text-warning-foreground">
           {warningFree !== null
-            ? gt`Running low on disk space · ${{ free: warningFree }} free`
+            ? gt`Running low on disk space (${{ free: warningFree }} free)`
             : gt`Running low on disk space`}
         </span>
       ) : null}
       <div
         className={
           hasWarning
-            ? "mt-1.5 flex flex-col gap-0.5 border-t border-border/60 pt-1.5"
+            ? "mt-1.5 flex flex-col gap-0.5 border-t border-divider pt-1.5"
             : "flex flex-col gap-0.5"
         }
       >
@@ -127,13 +126,13 @@ function DiskTooltip({
         <span className="text-muted-foreground">{summaryDetail}</span>
       </div>
       {showDiskBreakdown ? (
-        <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-0.5 border-t border-border/60 pt-1.5 tabular-nums">
+        <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-0.5 border-t border-divider pt-1.5 tabular-nums">
           {storage.disks.map((disk) => (
             <div key={disk.mount} className="col-span-3 grid grid-cols-subgrid items-baseline">
               <span className="flex min-w-0 items-baseline gap-1.5">
                 <span className="truncate text-foreground">{disk.displayName}</span>
                 {disk.isT3Storage ? (
-                  <span className="shrink-0 text-3xs text-muted-foreground">T3</span>
+                  <span className="shrink-0 text-micro text-muted-foreground">T3</span>
                 ) : null}
               </span>
               <span className="whitespace-nowrap text-end text-foreground/80">

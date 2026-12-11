@@ -58,6 +58,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useProject, useServerConfigs } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
+import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -254,7 +255,7 @@ export function ThreadDetailsPanel({ ref, ...props }: ThreadDetailsPanelProps) {
           openIn: visible.openIn && props.showOpenInPicker,
           scripts: visible.scripts && props.activeProjectScripts !== undefined,
           branch: offersGit && folderIsRepo && visible.branch,
-          // Without a branch selector, linked pull requests still need somewhere to show.
+          // Without a branch selector, linked pull requests and issues still need somewhere to show.
           pullRequests: !(offersGit && folderIsRepo) && visible.branch,
           // A plain folder that tracks repositories is not asked to become one itself.
           git:
@@ -323,12 +324,15 @@ export function ThreadDetailsPanel({ ref, ...props }: ThreadDetailsPanelProps) {
                   data-thread-details-unit="pullRequests"
                   hidden={cut.has("pullRequests")}
                 >
-                  {show.pullRequests ? (
-                    <ThreadDetailsThreadPrRows
-                      threadRef={activeThreadRef}
-                      project={project}
-                      composerTarget={props.composerDraftTarget}
-                    />
+                  {show.pullRequests && !show.branch ? (
+                    <>
+                      <ThreadDetailsThreadPrRows
+                        threadRef={activeThreadRef}
+                        project={project}
+                        composerTarget={props.composerDraftTarget}
+                      />
+                      <ThreadDetailsThreadIssueRows threadRef={activeThreadRef} />
+                    </>
                   ) : null}
                 </div>
               </>

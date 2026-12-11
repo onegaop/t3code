@@ -4,7 +4,12 @@ import { FileDiff } from "@pierre/diffs/react";
 import { isUserAuthoredReviewComment } from "@t3tools/shared/reviewCommentFormat";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
-import { getRenderablePatch, useDiffThemeName, resolveFileDiffPath } from "../../lib/diffRendering";
+import {
+  DIFF_SURFACE_THEME_UNSAFE_CSS,
+  getRenderablePatch,
+  useDiffThemeName,
+  resolveFileDiffPath,
+} from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import ChatMarkdown from "../ChatMarkdown";
 import type { MarkdownExtensions } from "../../markdown/wordsHast";
@@ -34,16 +39,16 @@ export default function UserMessageReviewCommentCard({
   return (
     <div className="space-y-2 rounded-card border border-transparent surface-card p-3">
       <div className="space-y-1">
-        <div className="text-xs font-medium text-foreground">
+        <div className="text-caption  text-foreground">
           {formatWorkspaceRelativePath(comment.filePath, ctx.workspaceRoot)}
         </div>
-        <div className="text-2xs text-muted-foreground">
+        <div className="text-micro text-muted-foreground">
           <span className="block">{reviewCommentRangeText(comment.rangeLabel, m)}</span>
           <span className="block">{reviewCommentSectionText(comment.sectionTitle, m)}</span>
         </div>
       </div>
       {comment.text.length > 0 && (
-        <div className="wrap-break-word text-sm">
+        <div className="wrap-break-word text-body">
           <ChatMarkdown
             text={comment.text}
             cwd={ctx.markdownCwd}
@@ -74,14 +79,16 @@ export default function UserMessageReviewCommentCard({
                 collapsed: false,
                 diffStyle: "unified",
                 theme: diffThemeName,
+                themeType: renderedAppearance,
                 preferredHighlighter: PREFERRED_HIGHLIGHTER,
+                unsafeCSS: DIFF_SURFACE_THEME_UNSAFE_CSS,
               }}
             />
           ))}
         </DiffWorkerPoolProvider>
       )}
       {renderablePatch?.kind === "raw" && (
-        <pre className="overflow-x-auto rounded-row surface-card p-2 text-xs">
+        <pre className="overflow-x-auto rounded-row surface-card p-2 text-meta">
           {renderablePatch.text}
         </pre>
       )}

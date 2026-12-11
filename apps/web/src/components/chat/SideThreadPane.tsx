@@ -20,7 +20,14 @@ import {
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, ArrowUpRightIcon, MessageSquarePlusIcon, SquareIcon, Trash2Icon, XIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  MessageSquarePlusIcon,
+  SquareIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useClosedViewStore } from "../../closedViewStore";
@@ -76,7 +83,7 @@ export function SubagentPaneHeader(props: {
 }) {
   const gt = useGT();
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-2">
+    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-divider pr-1.5 pl-2">
       {props.onBackToSubagents ? (
         <SharedTooltipTrigger
           render={
@@ -94,7 +101,7 @@ export function SubagentPaneHeader(props: {
         />
       ) : null}
       {props.leading}
-      <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{props.title}</h2>
+      <h2 className="min-w-0 flex-1 truncate text-caption  text-foreground">{props.title}</h2>
       {props.trailing}
       {props.onOpenInMainView ? (
         <SharedTooltipTrigger
@@ -426,7 +433,7 @@ export default function SideThreadPane(props: {
           trailing={
             <>
               {subagentStatus !== null ? (
-                <span className="flex shrink-0 items-center gap-1 text-2xs tabular-nums text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-1 text-micro tabular-nums text-muted-foreground">
                   <span
                     className={
                       subagentRunning
@@ -439,10 +446,9 @@ export default function SideThreadPane(props: {
                     {threadRelationshipStatusLabel(subagentStatus, m)}
                   </span>
                   {showSubagentElapsed && subagentTiming !== null ? (
-                    <>
-                      <span aria-hidden>·</span>
+                    <span className="ms-1">
                       <AgentElapsed agent={subagentTiming} compact />
-                    </>
+                    </span>
                   ) : null}
                 </span>
               ) : null}
@@ -490,7 +496,7 @@ export default function SideThreadPane(props: {
           )}
         </p>
       ) : loadFailure !== null && thread === null ? (
-        <p className="p-3 text-xs text-muted-foreground">
+        <p className="p-3 text-meta text-muted-foreground">
           <T>Could not load this thread</T>
         </p>
       ) : (renderState === "loading" || renderState === "failed") &&

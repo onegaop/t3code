@@ -458,11 +458,12 @@ describe("DesktopWindow", () => {
         const fakeWindow = makeFakeBrowserWindow();
         const createCount = yield* Ref.make(0);
         const mainWindow = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
+        const createdWindowOptions: Array<Electron.BrowserWindowConstructorOptions> = [];
         const layer = layerTest({
           window: fakeWindow.window,
           createCount,
           mainWindow,
-          createdWindowOptions: [],
+          createdWindowOptions,
           desktopSettings: {
             ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
             localEnvironmentEnabled: false,
@@ -471,6 +472,7 @@ describe("DesktopWindow", () => {
         yield* Effect.gen(function* () {
           const desktopWindow = yield* DesktopWindow.DesktopWindow;
           yield* desktopWindow.createMainIfBackendReady;
+          assert.deepEqual(createdWindowOptions[0]?.trafficLightPosition, { x: 16, y: 19 });
           assert.equal(yield* Ref.get(createCount), 1);
           yield* Ref.set(mainWindow, Option.none());
           yield* desktopWindow.activate;

@@ -17,7 +17,6 @@ import {
   Minimize2Icon,
   PlayIcon,
 } from "lucide-react";
-import { useEnvironmentIdentificationMode } from "~/hooks/useSettings";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
@@ -27,6 +26,7 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ComposerFilledPillContext } from "./ComposerSpeechButton";
 import {
   alternateComposerDispatchAction,
   resolveComposerDispatchMode,
@@ -43,6 +43,10 @@ interface PendingActionState {
 interface ComposerPrimaryActionsProps {
   /** Footer controls (dictation) that always sit right before the primary button. */
   children?: ReactNode;
+  /** Dictation's mic, or its recording controls, sharing one capsule with send and stop. */
+  speechAction?: ReactNode;
+  /** Dictation's floating status: an error, a model download, or transcript cleanup. */
+  speechNotice?: ReactNode;
   compact: boolean;
   canOperateThread: boolean;
   pendingAction: PendingActionState | null;
@@ -135,6 +139,61 @@ function ComposerPillButton({ className, type = "button", ...props }: ComponentP
 const preventPointerFocus: PointerEventHandler<HTMLElement> = (event) => {
   event.preventDefault();
 };
+
+/** Floats dictation's status above its control, inside a `relative` parent, so nothing beside it moves. */
+export function ComposerFloatingNotice(props: { children: ReactNode }) {
+  return props.children ? (
+    <span className="absolute end-0 bottom-full z-20 mb-2 w-max max-w-[min(22rem,calc(100vw-2rem))]">
+      {props.children}
+    </span>
+  ) : null;
+}
+
+/**
+ * Joins dictation to the primary button in one capsule, so the mic turning into Stop and
+ * Send finishing the recording read as one control. Without dictation it adds nothing.
+ */
+function ComposerJoinedActions(props: {
+  speechAction: ReactNode;
+  /** Dictation's error, download or cleanup status. It floats, so nothing beside the pill moves. */
+  notice: ReactNode;
+  /** Send's own fill, spread behind the mic too. Absent for Stop, which stays a separate button. */
+  fill?: { readonly art: ReactNode } | undefined;
+  children: ReactNode;
+}) {
+  if (!props.speechAction) return props.children;
+  const notice = <ComposerFloatingNotice>{props.notice}</ComposerFloatingNotice>;
+  if (!props.fill) {
+    return (
+      // The gaps make this as wide as the filled pill, so a turn starting or ending moves nothing.
+      <span
+        data-composer-joined-actions="true"
+        className="relative flex shrink-0 items-center gap-2 sm:gap-1"
+      >
+        {notice}
+        {props.speechAction}
+        {props.children}
+      </span>
+    );
+  }
+  return (
+    <span data-composer-joined-actions="true" className="relative flex shrink-0">
+      {notice}
+      <span
+        className={cn(
+          "relative isolate flex items-center overflow-hidden rounded-full shadow-xs",
+          props.fill.art
+            ? "text-white shadow-black/24"
+            : "bg-message-action text-primary-foreground shadow-message-action/24",
+        )}
+      >
+        {props.fill.art}
+        <ComposerFilledPillContext value={true}>{props.speechAction}</ComposerFilledPillContext>
+        {props.children}
+      </span>
+    </span>
+  );
+}
 
 type StopPhase = "pending" | "timedOut" | "landed" | null;
 
@@ -251,12 +310,19 @@ export function CollapsedComposerStopAction({
   onInterrupt: () => void;
 }) {
   const [stopPhase, setStopPhase] = useStopPhase({ runId, canInterrupt, canOperateThread });
+  const guardLandedClick: MouseEventHandler = (event) => {
+    if (stopPhase === "landed") event.stopPropagation();
+  };
   if (
     !(canInterrupt || stopPhase === "pending" || stopPhase === "timedOut") ||
     hasSendableContent ||
     isEditingQueuedMessage
   ) {
-    return children;
+    return (
+      <span className="contents" onClickCapture={guardLandedClick}>
+        {children}
+      </span>
+    );
   }
   return (
     <span
@@ -278,6 +344,8 @@ export function CollapsedComposerStopAction({
 
 export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   children,
+  speechAction = null,
+  speechNotice = null,
   compact,
   canOperateThread,
   pendingAction,
@@ -416,7 +484,9 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     return (
       <>
         {children}
-        {renderStopGenerationButton(false)}
+        <ComposerJoinedActions speechAction={speechAction} notice={speechNotice}>
+          {renderStopGenerationButton(false)}
+        </ComposerJoinedActions>
       </>
     );
   }
@@ -595,5 +665,5 @@ export const COMPOSER_PILL_SLOT_BUTTON_UNAVAILABLE_CLASS_NAME = cn(
 // The mic while dictation runs: a held fill marks the slot as on, beside its changed glyph.
 export const COMPOSER_PILL_SLOT_BUTTON_ACTIVE_CLASS_NAME = cn(
   COMPOSER_PILL_SLOT_BUTTON_CLASS_NAME,
-  "bg-foreground/12 enabled:hover:bg-foreground/16",
+  "surface-selected-soft enabled:hover:surface-ghost-hover",
 );

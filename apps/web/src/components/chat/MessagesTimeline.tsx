@@ -1082,7 +1082,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             void (
               from === null
                 ? readAloudController.start(id, markdown, readAloudSettings)
-                : readAloudController.start(id, markdown, readAloudSettings, from)
+                : readAloudController.start(id, markdown, readAloudSettings, from, true)
             ).then(() => toastReadAloudError(id, gt`Could not read aloud`));
           },
         };
@@ -2249,12 +2249,15 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 data-sidebar-slide-track="end"
                 data-pane-slide-track="lane"
               >
-                {(onCiteAssistantText || onAskAssistantTextInSideChat || readFromHere) && citationThreadRef ? (
+                {(onCiteAssistantText || onAskAssistantTextInSideChat || readFromHere) &&
+                citationThreadRef ? (
                   <AssistantSelectionToolbar
                     viewport={timelineViewportElement}
                     threadRef={citationThreadRef}
                     {...(onCiteAssistantText ? { onCite: onCiteAssistantText } : {})}
-                    {...(onAskAssistantTextInSideChat ? { onAskInSideChat: onAskAssistantTextInSideChat } : {})}
+                    {...(onAskAssistantTextInSideChat
+                      ? { onAskInSideChat: onAskAssistantTextInSideChat }
+                      : {})}
                     {...(readFromHere ? { readFromHere } : {})}
                   />
                 ) : null}

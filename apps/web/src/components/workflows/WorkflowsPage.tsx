@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   workflowReferenceIssue,
@@ -7,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/workflows";
 import { EnvironmentId, ThreadId, type WorkflowRunSubject } from "@t3tools/contracts";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { FileCode2Icon, WorkflowIcon } from "lucide-react";
 import {
   lazy,
@@ -42,6 +43,7 @@ import {
   useRightPanelStore,
   WORKFLOWS_PANEL_REF,
 } from "../../rightPanelStore";
+import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { useEnvironmentQuery } from "../../state/query";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
 import {
@@ -54,6 +56,7 @@ import { useWorkflowEnvironmentIds, useWorkflowsStarting } from "./useWorkflowEn
 import { Button, InlineButton } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SidebarInset, useSidebar } from "../ui/sidebar";
+import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { PANE_BODY_UNDER_HEADER_CLASS, PaneNotch } from "../PaneNotch";
 import { SettingsPaneHeader, SettingsTabNotch } from "../settings/SettingsTabNotch";
@@ -84,6 +87,7 @@ export function WorkflowsPage() {
   const search = workflowsSearchFromUrl(location.search);
   const navigate = useNavigate();
   const gt = useGT();
+  const m = useMessages();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const connectedIds = useConnectedEnvironmentIds();
   const { environments } = useEnvironments();
@@ -183,7 +187,11 @@ export function WorkflowsPage() {
     if (api === undefined || directory === undefined || search.file === undefined) return;
     event.preventDefault();
     const path = `${directory}/${search.file}`;
-    const target = { environmentId: fileEnvironmentId, filePath: path, workspaceRoot: undefined };
+    const target = {
+      environmentId: fileEnvironmentId,
+      filePath: search.file,
+      workspaceRoot: directory,
+    };
     void api.contextMenu
       .show(
         [{ id: COPY_PATH, label: gt`Copy path` }, ...fileMenu.buildItems(target)],
@@ -195,7 +203,17 @@ export function WorkflowsPage() {
       )
       .then((picked) => {
         if (picked === null) return;
-        if (picked === COPY_PATH) return void navigator.clipboard.writeText(path);
+        if (picked === COPY_PATH) {
+          return void writeTextToClipboard(path).catch((error: unknown) => {
+            toastManager.add(
+              stackedThreadToast({
+                type: "error",
+                title: gt`Failed to copy path`,
+                description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+              }),
+            );
+          });
+        }
         return fileMenu.activate(picked as FileContextMenuAction, target);
       });
   };

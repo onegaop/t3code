@@ -192,16 +192,17 @@ function ThreadGroupDialog({ request }: { request: Request }) {
                       g.name.toLowerCase().includes(name.trim().toLowerCase()),
                   )
                   .map((g) => (
-                    <button
+                    <Button
+                      variant="ghost"
                       key={g.id}
                       type="button"
                       disabled={busy}
                       onClick={() => void apply(g)}
-                      className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
+                      className="justify-start text-left"
                     >
                       <ListTreeIcon className="size-4 shrink-0 text-muted-foreground" />
                       <span className="truncate">{g.name}</span>
-                    </button>
+                    </Button>
                   ))}
               </div>
             ) : null}

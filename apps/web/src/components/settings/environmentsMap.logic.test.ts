@@ -10,6 +10,7 @@ import {
   FLEET_STACK_SHOWN_MAX,
   fleetLinkAction,
   fleetLinkOffer,
+  fleetNameMatches,
   fleetSearch,
   fleetStacks,
   isRouteEdge,
@@ -776,6 +777,13 @@ describe("fleetNeighborhood", () => {
     expect(lit.nodes.has(node("vm-3"))).toBe(true);
     expect(lit.nodes.has(node("b"))).toBe(false);
     expect(lit.edges.has(`route:${node("a")}:tailnet`)).toBe(true);
+  });
+});
+
+describe("fleet search", () => {
+  it("matches names when the query leaves out accents", () => {
+    expect(fleetNameMatches("Büro-Mac", "buro")).toBe(true);
+    expect(fleetNameMatches("Büro-Mac", "kitchen")).toBe(false);
   });
 });
 

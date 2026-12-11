@@ -868,9 +868,9 @@ export function ThemeLibrary({
                 aria-label={messages(APPEARANCE_CHOICE_ARIA_LABELS[mode])}
                 aria-pressed={isActive}
                 className={cn(
-                  "flex w-full cursor-pointer flex-col items-stretch gap-1.75 rounded-card border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  "flex w-full cursor-pointer flex-col items-stretch gap-1.75 rounded-card border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-7 focus-visible:outline-foreground/60",
                   isActive
-                    ? "border-transparent bg-settings-effective-fill"
+                    ? "border-transparent bg-settings-effective-fill forced-colors:bg-[Highlight]"
                     : "border-transparent surface-card-settings-rim hover:surface-ghost-hover",
                 )}
                 style={

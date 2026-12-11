@@ -80,7 +80,7 @@ import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore"
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { Button } from "~/components/ui/button";
+import { Button, ContentButton } from "~/components/ui/button";
 import { Menu, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { useBrowserDefaults } from "~/browser/browserDefaults";
 import { ScrollArea } from "~/components/ui/scroll-area";
@@ -447,10 +447,16 @@ function RightPanelEmptyState(props: {
       onClick: props.onAddPullRequests,
     },
     { kind: "device", shortcut: "M", available: props.deviceAvailable, onClick: props.onAddDevice },
-    ...(props.onAddSubagents ? [{
-      kind: "subagents" as const, shortcut: "A", available: props.subagentsAvailable,
-      onClick: props.onAddSubagents,
-    }] : []),
+    ...(props.onAddSubagents
+      ? [
+          {
+            kind: "subagents" as const,
+            shortcut: "A",
+            available: props.subagentsAvailable,
+            onClick: props.onAddSubagents,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -696,11 +702,16 @@ function RightPanelTab(
     : [title, threadTitle, previewUrl, surface.kind === "file" ? surface.relativePath : null]
         .filter(Boolean)
         .join("\n");
-  const subagentsState = surface.kind === "subagents" ? props.subagentsStatus ?? null : null;
-  const sideChatState = sideChatTabState(sideChatShell) ?? (
-    subagentsState === "approval" ? "needs approval" : subagentsState === "user_input"
-      ? "needs input" : subagentsState === "running" ? "running" : null
-  );
+  const subagentsState = surface.kind === "subagents" ? (props.subagentsStatus ?? null) : null;
+  const sideChatState =
+    sideChatTabState(sideChatShell) ??
+    (subagentsState === "approval"
+      ? "needs approval"
+      : subagentsState === "user_input"
+        ? "needs input"
+        : subagentsState === "running"
+          ? "running"
+          : null);
   return (
     <div
       ref={setNodeRef}
@@ -814,19 +825,17 @@ function RightPanelTab(
         ) : (
           <SharedTooltipTrigger
             render={
-              <button
+              <ContentButton
+                variant="tab"
                 type="button"
                 onDoubleClick={(event) => {
                   if (!event.shiftKey && surface.kind === "file" && isPreviewFileSurface(surface)) {
-                    props.onKeepFile(surface.relativePath);
+                    onKeepFile(surface.relativePath);
                   } else if (!event.shiftKey && surface.kind === "device" && canRename) {
                     onStartRename(surface.id);
                   }
                 }}
-                className={cn(
-                  "cursor-pointer flex min-w-0 items-center outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
-                  active && surface.kind === "diff" && "shrink-0",
-                )}
+                className={cn("h-auto min-w-0", active && surface.kind === "diff" && "shrink-0")}
                 onPointerEnter={active ? undefined : () => preloadRightPanelSurface(surface.kind)}
                 onFocus={active ? undefined : () => preloadRightPanelSurface(surface.kind)}
                 aria-pressed={active || props.selected}
@@ -840,18 +849,18 @@ function RightPanelTab(
                 onClick={(event) => onActivate(surface, event)}
               >
                 <span
-                  className={
-                    cn(
-                      notched
-                        ? active ? PANE_TAB_TITLE_CLASS : PANE_INACTIVE_TAB_TITLE_CLASS
-                        : cn("truncate", active && "max-w-60"),
-                      isPreviewFileSurface(surface) && "italic",
-                    )
-                  }
+                  className={cn(
+                    notched
+                      ? active
+                        ? PANE_TAB_TITLE_CLASS
+                        : PANE_INACTIVE_TAB_TITLE_CLASS
+                      : cn("truncate", active && "max-w-60"),
+                    isPreviewFileSurface(surface) && "italic",
+                  )}
                 >
                   {title}
                 </span>
-              </button>
+              </ContentButton>
             }
             className="whitespace-pre-line"
             label={
@@ -1026,13 +1035,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         disabledReason: messages(SURFACE_DISABLED_REASONS.device),
         onClick: props.onAddDevice,
       },
-      ...(props.onAddSubagents ? {
-        subagents: {
-          available: props.subagentsAvailable === true,
-          disabledReason: messages(SURFACE_DISABLED_REASONS.subagents),
-          onClick: props.onAddSubagents,
-        },
-      } : {}),
+      ...(props.onAddSubagents
+        ? {
+            subagents: {
+              available: props.subagentsAvailable === true,
+              disabledReason: messages(SURFACE_DISABLED_REASONS.subagents),
+              onClick: props.onAddSubagents,
+            },
+          }
+        : {}),
       ...(props.onAddSideChat
         ? {
             "side-chat": {

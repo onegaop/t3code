@@ -30,7 +30,6 @@ import {
   type ThreadRelationshipEdge,
   type ThreadRelationshipWalkRow,
 } from "@t3tools/client-runtime/state/thread-relationships";
-import { partitionProjectionSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import {
   canDetachThreadProviderSession,
   resolveLatestMergeBackRun,
@@ -49,7 +48,6 @@ import {
 } from "@t3tools/contracts";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { groupBy } from "effect/Array";
-import * as DateTime from "effect/DateTime";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   BotIcon,
@@ -712,14 +710,16 @@ function useThreadLineage(props: {
         }),
   );
   const resolvedThreadTitles = threadTitles.data ?? {};
-  // Omitted and archived threads remain reachable; only a settled lookup proves one is gone.
+  // Transfers can outlive their endpoints, so wait for the lookup before rendering a transfer-only row.
   const visibleRelationships = relationshipRows.filter(
     ({ threadId, edge }) =>
       edge.kind === "subagent" ||
       !unlistedThreadIds.includes(threadId) ||
-      !threadTitles.isSuccess ||
-      threadTitles.isPending ||
-      Object.hasOwn(resolvedThreadTitles, threadId),
+      Object.hasOwn(resolvedThreadTitles, threadId) ||
+      ((!threadTitles.isSuccess || threadTitles.isPending) &&
+        (edge.kind !== "transfer" ||
+          graph.nodes.get(threadId)?.missing !== true ||
+          threadTitles.error !== null)),
   );
   const canDetach = projection ? canDetachThreadProviderSession(projection) : false;
 
@@ -1383,28 +1383,28 @@ export function ThreadRelationshipsPanel(props: {
                   </SharedTooltipTrigger>
                 ) : null}
                 {canDetach ? (
-              <Menu>
-                <MenuTrigger
-                  render={
-                    <ThreadDetailsControl
-                      part="icon"
-                      aria-label={gt`Lineage actions`}
-                      disabled={busyAction !== null}
-                    />
-                  }
-                >
-                  <EllipsisIcon />
-                </MenuTrigger>
-                <MenuPopup align="end">
-                  <MenuItem disabled={busyAction !== null} onClick={() => void detach()}>
-                    <UnplugIcon />
-                    <MenuItemLabel>
-                      <T>Disconnect agent session</T>
-                    </MenuItemLabel>
-                  </MenuItem>
-                </MenuPopup>
-              </Menu>
-            ) : undefined}
+                  <Menu>
+                    <MenuTrigger
+                      render={
+                        <ThreadDetailsControl
+                          part="icon"
+                          aria-label={gt`Lineage actions`}
+                          disabled={busyAction !== null}
+                        />
+                      }
+                    >
+                      <EllipsisIcon />
+                    </MenuTrigger>
+                    <MenuPopup align="end">
+                      <MenuItem disabled={busyAction !== null} onClick={() => void detach()}>
+                        <UnplugIcon />
+                        <MenuItemLabel>
+                          <T>Disconnect agent session</T>
+                        </MenuItemLabel>
+                      </MenuItem>
+                    </MenuPopup>
+                  </Menu>
+                ) : undefined}
               </div>
             ) : undefined
           }

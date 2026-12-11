@@ -19,6 +19,8 @@ import { SubagentPendingApprovals } from "./ChildThreadApprovals";
 import { environmentThreadDetails } from "../../state/threads";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { MiddleTruncate } from "../ui/middle-truncate";
+import ChatMarkdown from "../ChatMarkdown";
+import { sliceThoughtPreviewSource } from "./TimelineWorkEntryRow.logic";
 import * as DateTime from "effect/DateTime";
 import { WorkLogRow, WorkLogTarget, WorkLogVerb } from "./WorkLog";
 import {
@@ -100,11 +102,12 @@ export function V2LifecycleRow(props: {
   const gt = useGT();
   const m = useMessages();
   if (item.type === "run_interrupt_result") {
+    const reason = runStopReasonLabel(item.message, m);
     return (
       <>
         <TimelineSystemDivider
           label={gt`Run interrupted`}
-          detail={runStopReasonLabel(item.message, m)}
+          detail={reason}
           icon={CircleStopIcon}
           wrapDetail
           placement="turn"
@@ -527,6 +530,7 @@ function SubagentModelLabel(props: {
     </span>
   );
 }
+const SUBAGENT_DETAIL_PREVIEW_MAX_LENGTH = 2_048;
 
 function SubagentTimelineLink(props: {
   readonly parentRef: ScopedThreadRef;
@@ -622,7 +626,21 @@ function SubagentTimelineLink(props: {
         {detail === null ? null : detail.includes("/") && !detail.includes(" ") ? (
           <MiddleTruncate value={detail} showTitle={false} className="flex" />
         ) : (
-          detail
+          <span className="block truncate">
+            <ChatMarkdown
+              inline
+              text={sliceThoughtPreviewSource(rawDetail ?? detail)}
+              cwd={undefined}
+              parseRawHtml={false}
+              extensions={{
+                preview: {
+                  fallback: detail,
+                  maxLength: SUBAGENT_DETAIL_PREVIEW_MAX_LENGTH,
+                  html: "text",
+                },
+              }}
+            />
+          </span>
         )}
       </span>
       {agent?.model ? (

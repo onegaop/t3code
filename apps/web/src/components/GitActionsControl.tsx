@@ -581,7 +581,6 @@ function CheckoutGitActionsControl({
       (commitFilesStatus !== null && !hasFullCommitFiles && rawCommitFilesError === null));
   const commitFilesError = isCommitFilesLoading ? null : rawCommitFilesError;
   const hasCurrentCommitFiles = hasFullCommitFiles && rawCommitFilesError === null;
-  const allFiles = hasCurrentCommitFiles ? commitFilesStatus.workingTree.files : [];
   // Changed-file paths are repository-relative, so they must resolve against
   // the worktree root from the same status snapshot, not the project cwd.
   const workingTreeRoot = commitFilesStatus?.workingTree.rootPath ?? null;
@@ -1005,7 +1004,7 @@ function CheckoutGitActionsControl({
     }
     const target = joinDiffFilePath(workingTreeRoot, filePath);
     void (async () => {
-      const result = await openInPreferredEditor(target);
+      const result = await openInPreferredEditor(target, { exactPath: true });
       if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
         return;
       }
@@ -1521,7 +1520,13 @@ function CheckoutGitActionsControl({
           if (!open) setExcludedFiles(new Set());
         }}
         gitStatus={hasCurrentCommitFiles ? commitFilesStatus : null}
-        availabilityMessage={isCommitFilesLoading ? gt`Loading changed files…` : commitFilesError ? gt`Could not load changed files.` : undefined}
+        availabilityMessage={
+          isCommitFilesLoading
+            ? gt`Loading changed files…`
+            : commitFilesError
+              ? gt`Could not load changed files.`
+              : undefined
+        }
         isDefaultRef={commitDialogIsDefaultRef}
         canWriteSourceControl={canWriteSourceControl}
         canChangeThreadBranch={canCreateFeatureBranch}

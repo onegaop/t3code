@@ -218,7 +218,8 @@ export function AssistantSelectionToolbar({
     setSelection(null);
   };
   const cite = () => {
-    if (!selection || tooLong || !onCite?.(selection.citation, selection.sourceAnchor)) return false;
+    if (!selection || tooLong || !onCite?.(selection.citation, selection.sourceAnchor))
+      return false;
     view.getSelection()?.removeAllRanges();
     dismiss();
     return true;
@@ -255,7 +256,7 @@ export function AssistantSelectionToolbar({
       ref={toolbarRef}
       role="toolbar"
       aria-label={gt`Selection actions`}
-      className="fixed z-50 flex flex-wrap gap-0.5 rounded-control border border-border surface-panel p-1 text-popover-foreground shadow-lg"
+      className="fixed z-50 flex flex-wrap gap-0.5 rounded-control border border-divider surface-panel p-1 text-popover-foreground "
       onPointerDown={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         event.stopPropagation();

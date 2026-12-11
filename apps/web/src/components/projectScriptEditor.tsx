@@ -267,6 +267,8 @@ export function ProjectScriptEditorDialog({
   }
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useComposerMenuState(!canEditActions);
   const [deleteName, setDeleteName] = useState("");
+  // Not autoFocus: that runs before Base UI records the opener, so closing would send focus to <body>.
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   return (
     <>
@@ -279,10 +281,14 @@ export function ProjectScriptEditorDialog({
         }}
       >
         {/* The form owns its fields so a keystroke re-renders it, not the dialog chrome. */}
-        <DialogPopup className="sm:max-w-115">
+        <DialogPopup
+          className="sm:max-w-115"
+          {...(canEditActions ? { initialFocus: nameInputRef } : {})}
+        >
           {shown ? (
             <ProjectScriptEditorForm
               key={shown.key}
+              nameInputRef={nameInputRef}
               environmentId={environmentId}
               editScope={editScope}
               request={shown.request}
@@ -350,6 +356,7 @@ function ProjectScriptEditorForm({
   onSubmit,
   onRequestDelete,
   onClose,
+  nameInputRef,
 }: {
   environmentId: EnvironmentId;
   editScope: typeof AuthOrchestrationOperateScope | typeof AuthSettingsWriteScope;
@@ -360,6 +367,7 @@ function ProjectScriptEditorForm({
   onSubmit: ProjectScriptSubmit;
   onRequestDelete: (name: string) => void;
   onClose: () => void;
+  nameInputRef: React.Ref<HTMLInputElement>;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -394,6 +402,12 @@ function ProjectScriptEditorForm({
   );
 
   const isEditing = request.scriptId != null;
+  // Another window can delete the action and add one with the same name, so the same id. Once
+  // gone it stays gone, so Save never overwrites the replacement.
+  const [removed, setRemoved] = useState(false);
+  if (!removed && isEditing && !scripts.some((script) => script.id === request.scriptId)) {
+    setRemoved(true);
+  }
 
   const close = () => {
     pendingSubmissionRef.current = null;
@@ -446,6 +460,10 @@ function ProjectScriptEditorForm({
       return;
     }
 
+    if (removed) {
+      setValidationError(m(msg("Script not found.")));
+      return;
+    }
     setValidationError(null);
     const createdScriptId = createdScriptIdRef.current;
     const scriptId = request.scriptId ?? createdScriptId;
@@ -579,7 +597,7 @@ function ProjectScriptEditorForm({
                   </Popover>
                   <Input
                     id="script-name"
-                    autoFocus
+                    ref={nameInputRef}
                     placeholder={gt({ context: "example action name" })`Test`}
                     value={name}
                     onChange={(event) => setName(event.target.value)}

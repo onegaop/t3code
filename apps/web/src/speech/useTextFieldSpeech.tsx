@@ -3,11 +3,15 @@ import { resolveTranscriptCommit } from "@t3tools/client-runtime/voice-input";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
-import { ComposerSpeechButton } from "~/components/chat/ComposerSpeechButton";
+import { ComposerSpeechControls } from "~/components/chat/ComposerSpeechButton";
 import { VoiceInputSetup } from "~/components/chat/VoiceInputSetup";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useDictationShortcut } from "./useDictationShortcut";
-import { useEnvironmentSpeechInput, useSpeechUnavailableReason } from "./useEnvironmentSpeechInput";
+import {
+  useEnvironmentSpeechInput,
+  useSpeechUnavailableReason,
+  type VoiceInputPersistentDraft,
+} from "./useEnvironmentSpeechInput";
 
 type DraftSelection = { readonly start: number; readonly end: number };
 
@@ -16,6 +20,8 @@ export function useTextFieldSpeech(input: {
   readonly environmentId: EnvironmentId;
   readonly projectId?: ProjectId | null | undefined;
   readonly ownerKey: string;
+  readonly label?: string | null | undefined;
+  readonly persistentDraft?: VoiceInputPersistentDraft | undefined;
   readonly text: string;
   readonly textareaRef: RefObject<HTMLTextAreaElement | null>;
   readonly onTextChange: (text: string) => void;
@@ -33,8 +39,11 @@ export function useTextFieldSpeech(input: {
     environmentId: input.environmentId,
     projectId: input.projectId,
     ownerKey: input.ownerKey,
+    label: input.label,
+    persistentDraft: input.persistentDraft,
     disabled: input.disabled,
     offerSetup: false,
+    readsActivity: false,
     readDraft: () => {
       const field = latest.current.textareaRef.current;
       const cursor = field?.selectionStart ?? latest.current.text.length;
@@ -49,7 +58,7 @@ export function useTextFieldSpeech(input: {
       latest.current.onTextChange(text);
       window.requestAnimationFrame(() => {
         const field = latest.current.textareaRef.current;
-        if (!field) return;
+        if (!field || !field.isConnected) return;
         field.focus({ preventScroll: true });
         field.setSelectionRange(selection.start, selection.end);
       });
@@ -101,21 +110,17 @@ export function TextFieldSpeechControls({
   const showsMic = speech.available || speech.unavailableReason !== null;
   return (
     <>
-      {showsMic ? (
-        <ComposerSpeechButton
-          state={speech.state}
-          recordingStartedAt={speech.recordingStartedAt}
+      {showsMic || speech.state.phase !== "idle" ? (
+        <ComposerSpeechControls
           size="compact"
+          state={speech.state}
           shortcutLabel={speech.shortcutLabel}
           disabled={disabled}
           unavailableReason={speech.unavailableReason}
-          dictation={{
-            level: speech.level,
-            onStop: () => void speech.stop(),
-            onCancel: speech.cancel,
-            onSkipPostProcessing: speech.skipPostProcessing,
-          }}
           onStart={() => void speech.start()}
+          onStop={() => void speech.stop()}
+          onCancel={speech.cancel}
+          onSkipPostProcessing={speech.skipPostProcessing}
         />
       ) : null}
       <VoiceInputSetup

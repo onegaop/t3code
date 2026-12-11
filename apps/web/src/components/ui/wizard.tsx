@@ -170,7 +170,9 @@ export function WizardPanel({
         className,
       )}
     >
-      <AnimatedHeight holdHeight={holdHeight}>{children}</AnimatedHeight>
+      <ScrollArea observeContent>
+        <AnimatedHeight holdHeight={holdHeight}>{children}</AnimatedHeight>
+      </ScrollArea>
     </div>
   );
 }

@@ -92,7 +92,12 @@ import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.l
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
-import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector, v2ItemInspectorHasContent } from "./V2ItemInspector";
+import {
+  FetchedToolOutput,
+  TurnItemDetailStatus,
+  V2ItemInspector,
+  v2ItemInspectorHasContent,
+} from "./V2ItemInspector";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
 import { inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 
@@ -650,7 +655,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           viewedImage ||
           workEntry.questionAnswer ||
           showsPlainToolOutput ||
-          (isReasoning && (workEntry.detail?.trim() || (item?.type === "reasoning" && item.textOmitted === true))),
+          (isReasoning &&
+            (workEntry.detail?.trim() ||
+              (item?.type === "reasoning" && item.textOmitted === true))),
         ));
   const iconWrapperClass = cn(
     "flex size-3.5 items-center justify-center",
@@ -853,6 +860,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               className={cn(
                 "flex size-4 shrink-0 items-center justify-center",
                 wrapLabel && "mt-1",
+                !expanded &&
+                  "opacity-0 transition-opacity group-hover/timeline-row:opacity-100 group-focus-within/timeline-row:opacity-100 pointer-coarse:opacity-100",
               )}
               aria-hidden
             >

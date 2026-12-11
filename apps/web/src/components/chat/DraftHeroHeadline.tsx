@@ -76,6 +76,7 @@ export function useProjectPickerModel(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
   const projectGroups = useSortedProjectGroups(environmentLabelById);
+  const pickableGroups = pickableProjectGroups(projectGroups);
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const environmentMachineById = new Map(
     environments.map(
@@ -87,7 +88,7 @@ export function useProjectPickerModel(
     ),
   );
   const projectPickerEntries = buildSidebarProjectPickerEntries({
-    groups: pickableProjectGroups(projectGroups),
+    groups: pickableGroups,
     preferredProjectRef: activeProjectRef,
   });
   const activeProjectGroup =
@@ -196,6 +197,7 @@ export function ProjectPickerRows({
           <ProjectFavicon
             project={targetProject}
             fallbackProjects={groupIconFallbacks(group.memberProjects, targetProject)}
+            defer
             className="size-4 shrink-0"
           />
         }

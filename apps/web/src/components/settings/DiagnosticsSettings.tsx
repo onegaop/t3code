@@ -23,6 +23,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { Fragment, useRef, useState, type ReactNode, type ComponentProps } from "react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import type { MessageResolver } from "../../i18n/messages";
 import type {
   ServerProcessDiagnosticsEntry,
@@ -52,7 +53,11 @@ import {
 } from "./DiagnosticsSettings.logic";
 import { ExpandableText } from "./ExpandableText";
 import { ResourceTelemetryDiagnostics } from "./ResourceTelemetryDiagnostics";
-import { formatCpuPercent, formatCpuTime, formatHistoryWindowLabel } from "./ResourceTelemetryDiagnostics.logic";
+import {
+  formatCpuPercent,
+  formatCpuTime,
+  formatHistoryWindowLabel,
+} from "./ResourceTelemetryDiagnostics.logic";
 import {
   SettingsPageContainer,
   SettingsNote,
@@ -65,13 +70,8 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { TelemetryExportSettings } from "./TelemetryExportSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-const NUMBER_FORMAT = new Intl.NumberFormat();
 /** Shown in place of a total the process monitor could not measure. */
 const UNAVAILABLE_VALUE = "-";
-
-function formatCount(value: number): string {
-  return NUMBER_FORMAT.format(value);
-}
 
 function RelativeTimeNoWrap(props: { value: DateTime.Utc }) {
   const relative = useRelativeTimeState(DateTime.formatIso(props.value));
@@ -762,6 +762,7 @@ export function DiagnosticsSettingsPanel() {
 function DiagnosticsSettingsBody() {
   const gt = useGT();
   const m = useMessages();
+  const countFormat = new Intl.NumberFormat(useFormattingLocale());
   const { environment } = useSettingsScope();
   const environmentId = environment?.environmentId ?? null;
   const canMaintainEnvironment = useEnvironmentScope(environmentId, AuthEnvironmentMaintainScope);
@@ -1027,7 +1028,7 @@ function DiagnosticsSettingsBody() {
               processTotalsUnavailable
                 ? UNAVAILABLE_VALUE
                 : processData
-                  ? formatCount(processData.processCount)
+                  ? countFormat.format(processData.processCount)
                   : "..."
             }
           />
@@ -1099,7 +1100,7 @@ function DiagnosticsSettingsBody() {
           description={gt`Recorded in the current trace files.`}
           control={
             <span className="font-mono text-body tabular-nums text-foreground">
-              {data ? formatCount(data.recordCount) : "..."}
+              {data ? countFormat.format(data.recordCount) : "..."}
             </span>
           }
         />
@@ -1107,14 +1108,14 @@ function DiagnosticsSettingsBody() {
           title={gt`Failures`}
           description={
             data && data.commonFailures[0]
-              ? gt`${{ count: formatCount(data.commonFailures[0].count) }} in ${{ span: data.commonFailures[0].name }}`
+              ? gt`${{ count: countFormat.format(data.commonFailures[0].count) }} in ${{ span: data.commonFailures[0].name }}`
               : gt`Spans that ended with an error.`
           }
           control={
             data ? (
               <Badge variant={data.failureCount > 0 ? "error" : "secondary"}>
                 {data.failureCount > 0
-                  ? gt`${plural({ count: data.failureCount }, { one: part`${{ formatted: formatCount(data.failureCount) }} failed`, other: part`${{ formatted: formatCount(data.failureCount) }} failed` })}`
+                  ? gt`${plural({ count: data.failureCount }, { one: part`${{ formatted: countFormat.format(data.failureCount) }} failed`, other: part`${{ formatted: countFormat.format(data.failureCount) }} failed` })}`
                   : gt({ context: "no failed spans" })`None`}
               </Badge>
             ) : (
@@ -1131,7 +1132,7 @@ function DiagnosticsSettingsBody() {
           }
           control={
             <Badge variant={data && data.slowSpanCount > 0 ? "warning" : "secondary"}>
-              {data ? formatCount(data.slowSpanCount) : "..."}
+              {data ? countFormat.format(data.slowSpanCount) : "..."}
             </Badge>
           }
         />
@@ -1139,7 +1140,7 @@ function DiagnosticsSettingsBody() {
           <SettingsRow
             title={gt`Parse errors`}
             description={gt`Trace lines that could not be read.`}
-            control={<Badge variant="warning">{formatCount(data.parseErrorCount)}</Badge>}
+            control={<Badge variant="warning">{countFormat.format(data.parseErrorCount)}</Badge>}
           />
         ) : null}
         {openLogsDirectoryError || traceDiagnosticsError || error ? (
@@ -1235,7 +1236,7 @@ function DiagnosticsSettingsBody() {
                   <ExpandableText text={failure.cause} />
                 </td>
                 <td className="py-3 pr-4 pl-3 text-right align-top font-mono tabular-nums sm:pr-5">
-                  {formatCount(failure.count)}
+                  {countFormat.format(failure.count)}
                 </td>
               </tr>
             ))}
@@ -1344,10 +1345,10 @@ function DiagnosticsSettingsBody() {
                   <SpanName name={span.name} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-right align-top font-mono tabular-nums">
-                  {formatCount(span.count)}
+                  {countFormat.format(span.count)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-right align-top font-mono tabular-nums">
-                  {formatCount(span.failureCount)}
+                  {countFormat.format(span.failureCount)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-right align-top font-mono tabular-nums">
                   {formatDiagnosticsDuration(span.averageDurationMs)}
@@ -1395,7 +1396,7 @@ function DiagnosticsSettingsBody() {
           />
           <StatBlock
             label={gt`Samples`}
-            value={resourceData ? formatCount(resourceData.retainedSampleCount) : "..."}
+            value={resourceData ? countFormat.format(resourceData.retainedSampleCount) : "..."}
             tooltip={gt`In-memory process samples retained by the server. The server samples only while diagnostics is open, and this resets when the server restarts.`}
           />
           <StatBlock
@@ -1414,7 +1415,7 @@ function DiagnosticsSettingsBody() {
               resourceTotalsUnavailable
                 ? UNAVAILABLE_VALUE
                 : resourceData
-                  ? formatCount(resourceData.topProcesses.length)
+                  ? countFormat.format(resourceData.topProcesses.length)
                   : "..."
             }
           />

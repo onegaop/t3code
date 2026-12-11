@@ -190,9 +190,7 @@ function friendlyReviewState(value: string): string {
 }
 
 function ReviewStateBadge({ state }: { state: string }) {
-  return (
-    <span className="text-3xs font-medium text-muted-foreground">{friendlyReviewState(state)}</span>
-  );
+  return <span className="text-micro  text-muted-foreground">{friendlyReviewState(state)}</span>;
 }
 
 function AddToChatButton({
@@ -298,14 +296,14 @@ function ConversationCard({
             "data-pr-link-target": true,
             tabIndex: -1,
             // Inset: the collapsible panel clips an outer ring's left and right edges.
-            className: "group rounded-lg py-2 ring-1 ring-inset ring-primary/40 outline-none",
+            className: "group rounded-control py-2 ring-1 ring-inset ring-primary/40 outline-none",
           }
         : { className: "group py-2" })}
     >
       <div className="px-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1">
-            <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+            <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-meta">
               {event.kind === "review" ? (
                 <T>
                   <Var>
@@ -328,7 +326,7 @@ function ConversationCard({
               )}
               {event.reviewState ? <ReviewStateBadge state={event.reviewState} /> : null}
             </h2>
-            <PullRequestMetaLine className="mt-1 flex-wrap text-2xs text-muted-foreground">
+            <PullRequestMetaLine className="mt-1 flex-wrap text-micro text-muted-foreground">
               <span>
                 <RelativeTime timestamp={event.at} />
               </span>
@@ -453,7 +451,7 @@ function ConversationGroup({
             )}
           >
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold">
+              <span className="block text-caption ">
                 {gt`${plural(
                   { count: events.length },
                   {
@@ -462,7 +460,7 @@ function ConversationGroup({
                   },
                 )}`}
               </span>
-              <span className="block truncate text-3xs text-muted-foreground">
+              <span className="block truncate text-micro text-muted-foreground">
                 {gt`${plural(
                   { count: actors.length },
                   {
@@ -470,7 +468,9 @@ function ConversationGroup({
                     other: part`${{ formatted: actors.length.toLocaleString() }} authors`,
                   },
                 )}`}{" "}
-                · <RelativeTime timestamp={first.at} />
+                <span className="ms-1">
+                  <RelativeTime timestamp={first.at} />
+                </span>
               </span>
             </span>
             <ChevronDownIcon
@@ -548,7 +548,7 @@ function ReviewThreadEvent({
       />
       <button
         type="button"
-        className="flex w-full min-w-0 items-center gap-2 px-2 py-2 text-left text-2xs text-muted-foreground hover:text-foreground"
+        className="flex w-full min-w-0 items-center gap-2 px-2 py-2 text-left text-micro text-muted-foreground hover:text-foreground"
         aria-expanded={expanded}
         onClick={() => {
           setExpanded(!expanded);
@@ -568,28 +568,26 @@ function ReviewThreadEvent({
           </>
         )}
         {thread.isResolved ? (
-          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-success-foreground">
+          <span className="inline-flex shrink-0 items-center gap-1 text-label text-success-foreground">
             <CircleCheckIcon aria-hidden className="size-3" />
             <T context="review thread state">Resolved</T>
           </span>
         ) : null}
         {dismissed ? (
-          <span className="shrink-0 font-medium">
+          <span className="shrink-0 text-label">
             <T>Review dismissed</T>
           </span>
         ) : null}
         {thread.isOutdated ? (
-          <span className="shrink-0 font-medium">
+          <span className="shrink-0 text-label">
             <T context="review thread state">Outdated</T>
           </span>
         ) : null}
         {expanded ? null : (
           <span className="shrink-0">
-            · {event.actor?.login ?? "ghost"}
+            <span className="ms-1">{event.actor?.login ?? "ghost"}</span>
             {replyCount > 0 ? (
-              <>
-                {" "}
-                ·{" "}
+              <span className="ms-1">
                 {gt`${plural(
                   { count: replyCount },
                   {
@@ -597,7 +595,7 @@ function ReviewThreadEvent({
                     other: part`${{ formatted: replyCount.toLocaleString() }} replies`,
                   },
                 )}`}
-              </>
+              </span>
             ) : null}
           </span>
         )}
@@ -626,7 +624,7 @@ function ReviewThreadEvent({
             }
           />
           {thread.replies.length > 0 ? (
-            <div className="ml-2 space-y-1 border-l border-border/60 pl-3">
+            <div className="ml-2 space-y-1 border-l border-divider pl-3">
               {thread.replies.map((reply) => (
                 <ConversationCard
                   key={reply.id}
@@ -663,7 +661,7 @@ function CommitEvent({
   return (
     <button
       type="button"
-      className="group relative mb-5 block w-full cursor-pointer rounded-sm pl-12 text-left outline-none [contain-intrinsic-block-size:48px] [content-visibility:auto] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="group relative mb-5 block w-full cursor-pointer rounded-control pl-12 text-left outline-none [contain-intrinsic-block-size:48px] [content-visibility:auto] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       aria-label={gt`View commit ${{ sha: event.id }}`}
       onClick={() => onOpen(event.id)}
     >
@@ -673,10 +671,10 @@ function CommitEvent({
       />
       <div className="flex min-w-0 items-center gap-2.5 py-1.5">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">
+          <div className="truncate text-caption  text-foreground transition-colors group-hover:text-primary">
             {event.body ?? gt`Untitled commit`}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-3xs text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-muted-foreground">
             <code className="font-mono">{event.id.slice(0, 7)}</code>
             <span>
               <RelativeTime timestamp={event.at} />
@@ -687,7 +685,7 @@ function CommitEvent({
           <PullRequestDiffStat
             additions={event.additions}
             deletions={event.deletions}
-            className="ml-auto shrink-0 font-mono text-3xs"
+            className="ml-auto shrink-0 font-mono text-micro"
           />
         ) : null}
       </div>
@@ -743,12 +741,12 @@ function LifecycleEvent({
   return (
     <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
       <IconMarker icon={presentation.icon} />
-      <div className="py-1.5 text-xs">
+      <div className="py-1.5 text-meta">
         <div className="flex flex-wrap items-center gap-1.5">
           {event.actor ? <ActorName actor={event.actor} /> : null}
-          <span className="font-semibold text-foreground">{presentation.label}</span>
+          <span className=" text-foreground">{presentation.label}</span>
         </div>
-        <div className="mt-0.5 text-2xs text-muted-foreground">
+        <div className="mt-0.5 text-micro text-muted-foreground">
           <RelativeTime timestamp={event.at} />
         </div>
       </div>
@@ -798,7 +796,7 @@ function ReviewVerdictEvent({
       className={cn(
         "group relative mb-5",
         isTarget
-          ? "ml-12 rounded-lg px-2 ring-1 ring-inset ring-primary/40 outline-none"
+          ? "ml-12 rounded-control px-2 ring-1 ring-inset ring-primary/40 outline-none"
           : "pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]",
         isTarget && event.body && "pb-2",
       )}
@@ -810,14 +808,14 @@ function ReviewVerdictEvent({
       />
       <div className="flex min-w-0 flex-wrap items-center gap-2 py-1.5">
         <div className="min-w-0 flex-1">
-          <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+          <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-meta">
             <ActorName actor={event.actor} />
             <SharedTooltipTrigger
               disabled={!stale}
               render={
                 <span
                   className={cn(
-                    "font-medium lowercase",
+                    "text-label lowercase",
                     stale
                       ? "text-muted-foreground opacity-70"
                       : pullRequestReviewOutcomeToneClassName(outcome),
@@ -837,7 +835,7 @@ function ReviewVerdictEvent({
             </SharedTooltipTrigger>
           </h2>
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <PullRequestMetaLine className="flex-wrap text-2xs text-muted-foreground">
+            <PullRequestMetaLine className="flex-wrap text-micro text-muted-foreground">
               <span>
                 <RelativeTime timestamp={event.at} />
               </span>
@@ -1075,7 +1073,7 @@ export function PullRequestTimelineTab({
       >
         <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
           <PullRequestGlyph.pullRequest className="mb-2 size-5" />
-          <p className="text-xs">
+          <p className="text-meta">
             <T>No activity yet.</T>
           </p>
         </div>
@@ -1107,7 +1105,7 @@ export function PullRequestTimelineTab({
       contentContainerClassName="relative mx-auto w-full max-w-3xl before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border/45"
       ListHeaderComponent={
         anchor !== null && targetIndex < 0 && revealUrl === undefined ? (
-          <p role="status" className="py-4 text-xs text-muted-foreground">
+          <p role="status" className="py-4 text-meta text-muted-foreground">
             <T>The linked item is not in the loaded activity.</T>
           </p>
         ) : (

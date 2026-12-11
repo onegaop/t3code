@@ -108,11 +108,11 @@ export function AgentRowLayout({
         />
       </RowIcon>
       <div className="min-w-0 flex-1">
-        <span className={cn("block truncate text-sm text-foreground", !compact && "font-medium")}>
+        <span data-agent-name className="block truncate text-label text-foreground">
           {name}
         </span>
         {detail ? (
-          <div className="line-clamp-2 text-xs leading-relaxed break-words text-muted-foreground">
+          <div className="line-clamp-2 text-meta leading-relaxed break-words text-muted-foreground">
             {detail}
           </div>
         ) : null}
@@ -124,7 +124,7 @@ export function AgentRowLayout({
 
 export function ReadyMark() {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success-foreground">
+    <span className="inline-flex items-center gap-1.5 text-caption  text-success-foreground">
       <CheckIcon className="size-3.5" />
       <T context="agent status">Ready</T>
     </span>
@@ -576,13 +576,13 @@ export function SetupAgentRow({
     const installing = isInstallRunning(install);
     const installedLine =
       phase === "signIn" || phase === "terminalSignIn"
-        ? gt`Installed · up next`
+        ? gt`Installed, up next`
         : gt({ context: "agent setup status" })`Up next`;
     const detail =
       state === "ready" ? (
         <span className="inline-flex items-center gap-1.5">
           <ReadyMark />
-          {provider.auth.label ? <span>· {provider.auth.label}</span> : null}
+          {provider.auth.label ? <span>{provider.auth.label}</span> : null}
         </span>
       ) : installing ? (
         <InstallProgressText install={install} />
@@ -642,7 +642,7 @@ export function SetupAgentRow({
 function InstallProgressText({ install }: { readonly install: ProviderInstallState | null }) {
   const gt = useGT();
   if (install === null || install.totalBytes === null) return gt`Installing…`;
-  return gt`Installing · ${{ downloaded: megabytes(install.downloadedBytes) }} of ${{ total: megabytes(install.totalBytes) }} MB`;
+  return gt`Installing ${{ downloaded: megabytes(install.downloadedBytes) }} of ${{ total: megabytes(install.totalBytes) }} MB`;
 }
 
 // Keyed by the sign-in flow, so what the user did on one sign-in never carries to the next.
@@ -763,17 +763,17 @@ function StepItem({
 }) {
   return (
     <li
-      className={cn("flex gap-3 text-sm", status === "todo" && "opacity-45")}
+      className={cn("flex gap-3 text-body", status === "todo" && "opacity-45")}
       aria-current={status === "current" ? "step" : undefined}
     >
       <span
         className={cn(
-          "flex size-5 shrink-0 items-center justify-center rounded-full text-xs tabular-nums",
+          "flex size-5 shrink-0 items-center justify-center rounded-full text-meta tabular-nums",
           status === "done"
             ? "text-success-foreground"
             : status === "current"
-              ? "bg-foreground font-semibold text-background"
-              : "border border-border text-muted-foreground",
+              ? "bg-foreground  text-background"
+              : "border border-divider text-muted-foreground",
         )}
       >
         {status === "done" ? <CheckIcon className="size-3.5" /> : number}
@@ -784,11 +784,7 @@ function StepItem({
 }
 
 function StepTitle({ children, done }: { readonly children: ReactNode; readonly done: boolean }) {
-  return (
-    <p className={cn("leading-5 text-foreground", done ? "font-normal" : "font-medium")}>
-      {children}
-    </p>
-  );
+  return <p className={cn("leading-5 text-foreground", done ? "" : "text-label")}>{children}</p>;
 }
 
 function StepText({ children }: { readonly children: ReactNode }) {
@@ -907,7 +903,7 @@ function StepBody({
   // A method switch whose old sign-in did not stop reports here.
   const shownError = error ?? setup.signInErrors.get(instanceId) ?? null;
   const errorLine = shownError ? (
-    <p role="alert" className="mt-1 text-xs text-destructive">
+    <p role="alert" className="mt-1 text-meta text-destructive">
       {shownError}
     </p>
   ) : null;
@@ -926,7 +922,7 @@ function StepBody({
         return (
           <StepTitle done>
             {provider.version
-              ? gt`Installed · ${{ version: provider.version }}`
+              ? gt`Version ${{ version: provider.version }} installed`
               : gt({ context: "agent setup step" })`Installed`}
           </StepTitle>
         );
@@ -1086,8 +1082,7 @@ function StepBody({
         return (
           <StepTitle done>
             {gt`${{ host }} opened`}{" "}
-            <span className="text-muted-foreground">
-              ·{" "}
+            <span className="ms-1 text-muted-foreground">
               <InlineButton tone="muted" onClick={() => openPage(step.url)}>
                 <T>Open again</T>
               </InlineButton>
@@ -1203,7 +1198,7 @@ function StepBody({
           </StepText>
           {/* The one place the Welcome page names ChatGPT: Codex's device code needs this setting. */}
           {provider.driver === "codex" ? (
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-meta text-muted-foreground">
               <T>First time? Turn on device code sign-in in ChatGPT security settings.</T>
             </p>
           ) : null}
@@ -1293,7 +1288,7 @@ function CopyCodeStep({
   return (
     <>
       {title}
-      <code className="mt-1 block font-mono text-2xl tracking-widest text-foreground select-all">
+      <code className="mt-1 block font-mono text-title tracking-widest text-foreground select-all">
         {code}
       </code>
       {error}

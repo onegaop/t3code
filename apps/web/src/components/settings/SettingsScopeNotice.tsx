@@ -15,6 +15,7 @@ import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import type { SettingsScopeSearch } from "./settingsScope";
 import {
+  countProjectDisplayNames,
   projectScopeMenuGroups,
   selectProjectAxis,
   settingsScopeEnvironmentAddress,
@@ -62,7 +63,9 @@ export function SettingsScopeNotice({
     target === "checkout"
       ? groups.filter((group) => !search.project || group.projectKey === search.project)
       : [null];
-  const projectGroups = projectScopeMenuGroups(groups, search);
+  const projectGroups = target === "project" ? projectScopeMenuGroups(groups, search) : [];
+  const projectNameCounts =
+    target === "project" ? countProjectDisplayNames(projectGroups) : undefined;
   const renderChoices = (group: SidebarProjectSnapshot | null) => {
     const choices: ScopeChoice[] = group
       ? group.memberProjects.map((member) => {
@@ -91,17 +94,14 @@ export function SettingsScopeNotice({
             label: group.displayName,
             secondary: [
               ...(group.archived ? [gt({ context: "project state" })`Archived`] : []),
-              ...(projectGroups.some(
-                (other) =>
-                  other.projectKey !== group.projectKey && other.displayName === group.displayName,
-              )
+              ...((projectNameCounts?.get(group.displayName) ?? 0) > 1
                 ? settingsScopeProjectMachines(group, environments).flatMap(
                     ({ primary, secondary }) => [primary, secondary].filter(Boolean),
                   )
                 : []),
               group.workspaceRoot,
             ].filter(Boolean),
-            icon: <ProjectFavicon project={group} className="size-4 shrink-0" />,
+            icon: <ProjectFavicon project={group} className="size-4 shrink-0" defer />,
             search: selectProjectAxis(search, group.projectKey),
           }))
         : target === "environment"
@@ -128,7 +128,15 @@ export function SettingsScopeNotice({
               },
             ];
     return choices.map((choice) => (
-      <div key={JSON.stringify(choice.search)} className={ITEM_ROW_CLASSNAME}>
+      <div
+        key={JSON.stringify(choice.search)}
+        className={
+          target === "project"
+            ? ITEM_ROW_CLASSNAME +
+              " [content-visibility:auto] [contain-intrinsic-block-size:auto_60px]"
+            : ITEM_ROW_CLASSNAME
+        }
+      >
         <Button
           size="sm-multiline"
           variant="secondary"

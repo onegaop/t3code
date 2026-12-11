@@ -8,11 +8,14 @@ import {
   type EnvironmentId,
   type McpGatewayServer,
   type McpServerConfig,
+  type ServerSettings,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
+import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { BuildingIcon, CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
+import { BuildingIcon, EllipsisIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -46,8 +49,6 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import {
   classifyMcpServerGroup,
   configOf,
-  formatAgentSourcesCompact,
-  formatAgentSourcesDetail,
   gatewayOffImpact,
   groupMcpServers,
   isAgentMcpServerInT3,
@@ -62,8 +63,6 @@ const TOOLS_GRID_ACTIONS =
   "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_max-content_max-content]";
 const TOOLS_GRID_READONLY =
   "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_max-content]";
-const AGENT_GRID =
-  "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_minmax(9rem,11.5rem)_max-content]";
 const SUBGRID_ROW =
   "@min-[42rem]/tools-table:col-span-full @min-[42rem]/tools-table:grid-cols-subgrid @min-[42rem]/tools-table:gap-x-4";
 
@@ -157,6 +156,9 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         <AgentMcpServerRows
           environmentId={environmentId}
           configs={configs}
+          serversOff={settings?.disabledAgentMcpServers ?? []}
+          projectOverrides={settings?.projectSettingsOverrides ?? {}}
+          canSwitch={canWriteSettings && settings !== null && !projectScoped}
           canAdd={canEdit}
           addLockedReason={addLockedReason}
           editDisabledReason={editDisabledReason}
@@ -196,7 +198,7 @@ function McpServerRows({
   );
   const notice =
     editDisabledReason === undefined ? null : (
-      <p className="px-4 py-2 text-xs text-muted-foreground first:rounded-t-xl">
+      <p className="px-4 py-2 text-meta text-muted-foreground first:rounded-t-control">
         {editDisabledReason}
       </p>
     );
@@ -264,8 +266,8 @@ function McpServerRows({
           <div
             aria-hidden
             className={cn(
-              "hidden border-b border-border/50 px-4 py-2 text-xs font-normal text-muted-foreground/75 @min-[42rem]/tools-table:grid @min-[42rem]/tools-table:items-center",
-              !hasTopBanner && "rounded-t-xl",
+              "hidden border-b border-divider px-4 py-2 text-meta  text-muted-foreground/75 @min-[42rem]/tools-table:grid @min-[42rem]/tools-table:items-center",
+              !hasTopBanner && "rounded-t-control",
               SUBGRID_ROW,
             )}
           >
@@ -284,8 +286,8 @@ function McpServerRows({
                   <h3
                     key={`group:${group}`}
                     className={cn(
-                      "px-4 pt-2.5 pb-1 text-xs font-medium text-muted-foreground @min-[42rem]/tools-table:col-span-full",
-                      groupIndex > 0 && "border-t border-border/50",
+                      "px-4 pt-2.5 pb-1 text-caption  text-muted-foreground @min-[42rem]/tools-table:col-span-full",
+                      groupIndex > 0 && "border-t border-divider",
                     )}
                   >
                     <ServerGroupLabel group={group} />
@@ -328,8 +330,8 @@ function McpGatewayOffRow({
   readonly impact: "sign-in-and-use" | "sign-in" | "use";
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 first:rounded-t-xl">
-      <p className="min-w-0 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 first:rounded-t-control">
+      <p className="min-w-0 text-meta text-muted-foreground">
         {impact === "sign-in" ? (
           <T>The MCP gateway is off, so you can't sign in here.</T>
         ) : impact === "use" ? (
@@ -546,11 +548,11 @@ function McpGatewayServerRow({
     <>
       <div
         className={cn(
-          "grid min-h-10.5 items-center gap-y-0.5 px-4 py-2 transition-colors last:rounded-b-xl hover:bg-muted/25 @min-[42rem]/tools-table:py-1.5",
+          "grid min-h-10.5 items-center gap-y-0.5 px-4 py-2 transition-colors last:rounded-b-control hover:surface-ghost-hover @min-[42rem]/tools-table:py-1.5",
           canManage ? "grid-cols-[minmax(0,1fr)_auto] gap-x-3" : "grid-cols-1",
           SUBGRID_ROW,
-          divided && "border-t border-border/50",
-          topRoundedOnNarrow && "@max-[42rem]/tools-table:rounded-t-xl",
+          divided && "border-t border-divider",
+          topRoundedOnNarrow && "@max-[42rem]/tools-table:rounded-t-control",
         )}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -567,7 +569,7 @@ function McpGatewayServerRow({
                   tabIndex={0}
                   role="img"
                   aria-label={lockedReason}
-                  className="inline-flex shrink-0 cursor-default items-center rounded-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="inline-flex shrink-0 cursor-default items-center rounded-control text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 />
               }
               label={lockedReason}
@@ -658,7 +660,7 @@ function McpServerNoteBadge({ note }: { readonly note: McpServerNote }) {
       render={
         <span
           tabIndex={0}
-          className="inline-flex max-w-full cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="inline-flex max-w-full cursor-default items-center gap-1.5 rounded-control text-meta leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         />
       }
       label={detail}
@@ -731,7 +733,9 @@ function mcpServerNoteCopy(
 function ServerAddressText({ summary }: { readonly summary: string }) {
   return (
     <SharedTooltipTrigger
-      render={<span className="block truncate font-mono text-xs leading-5 text-muted-foreground" />}
+      render={
+        <span className="block truncate font-mono text-meta leading-5 text-muted-foreground" />
+      }
       label={summary}
       align="start"
       variant="code"
@@ -763,7 +767,7 @@ function EditControl({
           role="group"
           aria-disabled="true"
           aria-label={disabledReason}
-          className="inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="inline-flex rounded-control outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         />
       }
       label={disabledReason}
@@ -778,6 +782,9 @@ function EditControl({
 function AgentMcpServerRows({
   environmentId,
   configs,
+  serversOff,
+  projectOverrides,
+  canSwitch,
   canAdd,
   addLockedReason,
   editDisabledReason,
@@ -785,6 +792,10 @@ function AgentMcpServerRows({
 }: {
   readonly environmentId: EnvironmentId;
   readonly configs: Readonly<Record<string, McpServerConfig>>;
+  /** The agents' own servers T3's agent sessions skip, by name. */
+  readonly serversOff: ReadonlyArray<string>;
+  readonly projectOverrides: ServerSettings["projectSettingsOverrides"];
+  readonly canSwitch: boolean;
   readonly canAdd: boolean;
   readonly addLockedReason: string | undefined;
   readonly editDisabledReason: string | undefined;
@@ -796,6 +807,38 @@ function AgentMcpServerRows({
     useMessages(),
   );
   const [agentFilter, setAgentFilter] = useState<string>("all");
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
+  const isOff = (name: string) =>
+    isAgentMcpServerOff(
+      {
+        disabledAgentMcpServers: serversOff,
+        mcpServers: configs,
+        projectSettingsOverrides: projectOverrides,
+      },
+      name,
+    );
+  // The dimmed row and "Turn on" carry the off state; status text would widen the action column.
+  const turnedOff = (name: string) => (
+    <EditControl lockedReason={undefined} disabledReason={editDisabledReason}>
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-label={gt`Turn ${{ server: name }} back on for agents in T3 Code`}
+        disabled={!canSwitch}
+        onClick={() =>
+          void writeAgentMcpServerOff(
+            environmentId,
+            serversOff,
+            { server: name, off: false },
+            (disabledAgentMcpServers) =>
+              updateSettings({ environmentId, input: { patch: { disabledAgentMcpServers } } }),
+          )
+        }
+      >
+        <T context="lets agents load an MCP server again">Turn on</T>
+      </Button>
+    </EditControl>
+  );
   const section = (children: ReactNode, filter?: ReactNode) => (
     <SettingsSection
       id="agent-mcp-servers"
@@ -854,7 +897,11 @@ function AgentMcpServerRows({
     ),
     configs,
   );
-  if (servers.length === 0) {
+  // A server turned off from a notice may come from a file T3 doesn't read, such as a plugin's.
+  const found = new Set(query.data.servers.map((server) => server.name));
+  const unlisted =
+    shown === "all" ? serversOff.filter((name) => isOff(name) && !found.has(name)) : [];
+  if (servers.length === 0 && unlisted.length === 0) {
     return section(
       <SettingsRow
         title={<T>No MCP servers found</T>}
@@ -893,17 +940,6 @@ function AgentMcpServerRows({
         </SelectPopup>
       </Select>
     );
-  const inT3 = (server: AgentMcpServer) => {
-    if (server.transport === undefined) return false;
-    const base = suggestMcpServerName(server.name, new Set());
-    const summary = mcpServerTransportSummary(server.transport);
-    return Object.entries(configs).some(
-      ([name, config]) =>
-        (name === base ||
-          (name.startsWith(`${base}-`) && /^\d+$/.test(name.slice(base.length + 1)))) &&
-        mcpServerTransportSummary(config.transport) === summary,
-    );
-  };
   const rows = servers.map((server) => {
     const sources = server.sources
       .map((source) =>
@@ -912,7 +948,7 @@ function AgentMcpServerRows({
           : gt`${{ agent: source.agent }} (${{ project: source.project }})`,
       )
       .join(", ");
-    const added = inT3(server);
+    const added = isAgentMcpServerInT3(server, configs);
     return (
       <SettingsRow
         key={`${server.name}\n${server.sources.map((source) => `${source.file}:${source.project ?? ""}`).join("\n")}`}
@@ -937,7 +973,9 @@ function AgentMcpServerRows({
           </span>
         }
         control={
-          added || server.transport === undefined ? null : (
+          isOff(server.name) ? (
+            turnedOff(server.name)
+          ) : added || server.transport === undefined ? null : (
             <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
               <Button
                 size="sm"
@@ -955,7 +993,15 @@ function AgentMcpServerRows({
       />
     );
   });
-  return section(rows, filter);
+  return section(
+    [
+      ...rows,
+      ...unlisted.map((name) => (
+        <SettingsRow key={name} title={name} control={turnedOff(name)} serverScoped />
+      )),
+    ],
+    filter,
+  );
 }
 
 /** A server's name with its icon: the one it advertises or its site's, else what kind it is. */
@@ -981,7 +1027,7 @@ function McpServerTitle({
         render={
           <span
             className={cn(
-              "min-w-0 truncate text-sm leading-5 font-medium",
+              "min-w-0 truncate text-label leading-5 ",
               dimmed ? "text-muted-foreground" : "text-foreground",
             )}
           />

@@ -12,7 +12,6 @@ import {
 } from "../pullRequest/PullRequestRow";
 
 import {
-  PULL_REQUEST_PAGE_ROW_CLASS,
   PULL_REQUEST_ROW_CLASS,
   PULL_REQUEST_ROW_NUMBER_CLASS,
   PullRequestRowAuthor,

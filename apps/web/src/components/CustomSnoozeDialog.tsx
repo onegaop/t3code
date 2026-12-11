@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useNowMinute } from "../hooks/useNowMinute";
@@ -120,6 +120,8 @@ export function CustomSnoozeDialog() {
   const [error, setError] = useState<string | null>(null);
   const now = useMinuteClock();
   const totalMinutes = durationMinutes(duration);
+  const durationInputs = useRef<Partial<Record<keyof DurationParts, HTMLInputElement>>>({});
+  const unparsedAmounts = useRef<Partial<Record<keyof DurationParts, Set<string>>>>({});
   const input: CustomSnoozeInput =
     mode === "date"
       ? { mode, date: localSnoozeDate(date), time }
@@ -137,7 +139,20 @@ export function CustomSnoozeDialog() {
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            const snoozedUntil = resolveCustomSnooze(input, new Date());
+            const invalidFields =
+              mode === "duration"
+                ? DURATION_FIELDS.filter(({ key }) =>
+                    unparsedAmounts.current[key]?.has(durationInputs.current[key]?.value ?? ""),
+                  )
+                : [];
+            const unparsed = invalidFields.length > 0;
+            if (unparsed) {
+              setDuration((current) => ({
+                ...current,
+                ...Object.fromEntries(invalidFields.map(({ key }) => [key, 0])),
+              }));
+            }
+            const snoozedUntil = unparsed ? null : resolveCustomSnooze(input, new Date());
             if (!snoozedUntil) {
               setError(
                 mode === "date"
@@ -251,6 +266,7 @@ export function CustomSnoozeDialog() {
                             {...(locale === undefined ? {} : { locale })}
                             value={duration[field.key]}
                             onValueChange={(value) => {
+                              delete unparsedAmounts.current[field.key];
                               setDuration((current) => ({
                                 ...current,
                                 [field.key]: Math.max(0, Math.floor(value ?? 0)),
@@ -260,7 +276,17 @@ export function CustomSnoozeDialog() {
                           >
                             <NumberFieldGroup>
                               <NumberFieldDecrement aria-label={messages(field.decrementLabel)} />
-                              <NumberFieldInput aria-label={messages(field.label)} />
+                              <NumberFieldInput
+                                ref={(node) => {
+                                  if (node) durationInputs.current[field.key] = node;
+                                  else delete durationInputs.current[field.key];
+                                }}
+                                onChange={(event) => {
+                                  const seen = (unparsedAmounts.current[field.key] ??= new Set());
+                                  seen.add(event.currentTarget.value);
+                                }}
+                                aria-label={messages(field.label)}
+                              />
                               <NumberFieldIncrement aria-label={messages(field.incrementLabel)} />
                             </NumberFieldGroup>
                             <label
@@ -309,7 +335,12 @@ export function CustomSnoozeDialog() {
               <Settings2Icon />
               <T>Edit snooze options</T>
             </Button>
-            <Button size="standard" type="button" variant="secondary" onClick={() => finishCustomSnooze(null)}>
+            <Button
+              size="standard"
+              type="button"
+              variant="secondary"
+              onClick={() => finishCustomSnooze(null)}
+            >
               <T>Cancel</T>
             </Button>
             <Button size="standard" type="submit">

@@ -16,7 +16,7 @@ import { MessageId, type TurnItemId } from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basename-lookup";
 import { T, useGT, useMessages } from "gt-react";
-import { use, useMemo, useState } from "react";
+import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
 import { GitForkIcon, ReplyIcon } from "lucide-react";
@@ -51,17 +51,15 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
       ? gt`(empty response)`
       : text;
   const textRef = useCarriedTextFade(row.message.id, Boolean(row.message.streaming));
-  const messageTextRef = useMemo(() => {
-    const attachHighlight = readAloudHighlightRoot(readAloudId);
-    return (element: HTMLDivElement | null) => {
-      textRef.current = element;
-      const detach = attachHighlight(element);
-      return () => {
-        textRef.current = null;
-        detach?.();
-      };
+  const attachHighlight = readAloudHighlightRoot(readAloudId);
+  const messageTextRef = (element: HTMLDivElement | null) => {
+    textRef.current = element;
+    const detach = attachHighlight(element);
+    return () => {
+      textRef.current = null;
+      detach?.();
     };
-  }, [readAloudId, textRef]);
+  };
 
   return (
     <>
