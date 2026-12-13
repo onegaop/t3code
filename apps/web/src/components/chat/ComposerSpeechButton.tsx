@@ -164,6 +164,7 @@ export function ComposerSpeechButton(props: {
   /** Set when voice input cannot start here yet: the mic shows dimmed and the tooltip says why. */
   unavailableReason?: string | null | undefined;
   dictation: { level: number; onStop(): void; onCancel(): void; onSkipPostProcessing(): void };
+  onPrewarm?: (() => void) | undefined;
   onStart(): void;
 }) {
   const gt = useGT();
@@ -266,6 +267,8 @@ export function ComposerSpeechButton(props: {
               data-voice-phase={phase}
               disabled={disabled}
               onPointerDown={keepFocus}
+              onPointerEnter={phase === "idle" && !unavailable ? props.onPrewarm : undefined}
+              onFocus={phase === "idle" && !unavailable ? props.onPrewarm : undefined}
               onClick={onClick}
               onContextMenu={(event) => void onContextMenu(event)}
               onKeyDown={onKeyDown}
@@ -287,6 +290,8 @@ export function ComposerSpeechButton(props: {
               data-voice-phase={phase}
               disabled={disabled}
               onPointerDown={keepFocus}
+              onPointerEnter={phase === "idle" && !unavailable ? props.onPrewarm : undefined}
+              onFocus={phase === "idle" && !unavailable ? props.onPrewarm : undefined}
               onClick={onClick}
               onContextMenu={(event) => void onContextMenu(event)}
               onKeyDown={onKeyDown}
@@ -323,7 +328,7 @@ export function ComposerSpeechButton(props: {
 }
 
 /** The recording-stop square, the same shape as the composer's Interrupt glyph. */
-export function StopGlyph(props: { tone?: "destructive" | "current" }) {
+export function StopGlyph() {
   return (
     <svg
       width="12"
@@ -331,7 +336,7 @@ export function StopGlyph(props: { tone?: "destructive" | "current" }) {
       viewBox="0 0 12 12"
       fill="currentColor"
       aria-hidden="true"
-      className={props.tone === "current" ? "size-3" : "size-3 text-destructive"}
+      className="size-3 text-destructive"
     >
       <rect x="2" y="2" width="8" height="8" rx="1.5" />
     </svg>
@@ -345,8 +350,6 @@ type SpeechControlsProps = {
   disabled?: boolean | undefined;
   /** Compact matches the `xs` buttons beside text-field editors. */
   size?: "default" | "compact" | undefined;
-  /** Inside the capsule shared with the send button: round, so it nests in the capsule's end. */
-  joined?: boolean | undefined;
   /**
    * Errors, a model download and transcript cleanup report in `ComposerSpeechNotice`, floating
    * beside this control, so the control keeps one size in every state.
@@ -356,6 +359,8 @@ type SpeechControlsProps = {
   download?: DownloadProgress | undefined;
   onStart(): void;
   onStop(): void;
+  /** Called when the pointer or focus reaches the idle mic, so the model loads before a press. */
+  onPrewarm?: (() => void) | undefined;
 };
 
 /**
@@ -366,9 +371,9 @@ type SpeechControlsProps = {
 export const ComposerFilledPillContext = createContext(false);
 
 function ComposerSpeechToggle(props: SpeechControlsProps) {
+  const inFilledPill = use(ComposerFilledPillContext);
   const gt = useGT();
   const m = useMessages();
-  const inFilledPill = use(ComposerFilledPillContext);
   const { phase } = props.state;
   if (phase === "error" && !props.floatingStatus) return null;
   const download = props.download ?? null;
@@ -408,19 +413,23 @@ function ComposerSpeechToggle(props: SpeechControlsProps) {
             aria-disabled={unavailable || (!idle && !recording) ? true : undefined}
             disabled={idle && props.disabled}
             onPointerDown={keepFocus}
+            onPointerEnter={idle && !unavailable ? props.onPrewarm : undefined}
+            onFocus={idle && !unavailable ? props.onPrewarm : undefined}
             onClick={onClick}
             className="size-9 shrink-0 sm:size-8"
           />
         ) : (
           <Button
             type="button"
-            size={props.joined ? "icon-sm-pill" : props.size === "compact" ? "icon-xs" : "icon-sm"}
+            size={props.size === "compact" ? "icon-xs" : "icon-sm"}
             variant="ghost"
             aria-label={label}
             aria-busy={!idle && !recording ? true : undefined}
             aria-disabled={unavailable || (!idle && !recording) ? true : undefined}
             disabled={idle && props.disabled}
             onPointerDown={keepFocus}
+            onPointerEnter={idle && !unavailable ? props.onPrewarm : undefined}
+            onFocus={idle && !unavailable ? props.onPrewarm : undefined}
             onClick={onClick}
             className="shrink-0"
           />
@@ -436,13 +445,7 @@ function ComposerSpeechToggle(props: SpeechControlsProps) {
         </>
       }
     >
-      {idle ? (
-        <MicIcon />
-      ) : recording ? (
-        <StopGlyph tone={inFilledPill ? "current" : "destructive"} />
-      ) : (
-        <Spinner aria-hidden size="sm" />
-      )}
+      {idle ? <MicIcon /> : recording ? <StopGlyph /> : <Spinner aria-hidden size="sm" />}
     </SharedTooltipTrigger>
   );
 }
@@ -501,8 +504,6 @@ export function ComposerSpeechControls(
 /** A first-use model download, reported where the mic sits until dictation can start. */
 function ComposerSpeechDownload(props: {
   progress: NonNullable<DownloadProgress>;
-  /** Inside the capsule shared with the send button, which already draws the outline. */
-  joined?: boolean;
   onCancel(): void;
 }) {
   const gt = useGT();
@@ -512,8 +513,8 @@ function ComposerSpeechDownload(props: {
     props.progress,
     m,
   );
-  const content = (
-    <>
+  return (
+    <VoiceInputPill>
       <SharedTooltipTrigger
         render={
           <Button
@@ -534,12 +535,7 @@ function ComposerSpeechDownload(props: {
         <Spinner aria-hidden size="sm" tone="muted" className="shrink-0" />
         <span className="min-w-0 truncate text-body text-muted-foreground">{status}</span>
       </div>
-    </>
-  );
-  return props.joined ? (
-    <div className="flex min-w-0 flex-1 items-center gap-1.5">{content}</div>
-  ) : (
-    <VoiceInputPill>{content}</VoiceInputPill>
+    </VoiceInputPill>
   );
 }
 
@@ -547,7 +543,12 @@ function ComposerSpeechDownload(props: {
  * While a draft records, a full row of level bars stands in for its text. It subscribes to the
  * level itself, so the editor around it does not re-render many times a second.
  */
-export function ComposerDictationLevel(props: { ownerKey: string; live: boolean }) {
+export function ComposerDictationLevel(props: {
+  ownerKey: string;
+  live: boolean;
+  /** `row` fills an empty draft; `pill` is the short meter that floats above a draft with text. `compact` shares the controls row. */
+  size?: "row" | "pill" | "compact";
+}) {
   const session = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
   const { levels } = useVoiceInputSessionActivity(session, props.ownerKey);
   // After Stop the bars hold their last shape, dimmed, until the transcript takes their place.
@@ -556,8 +557,33 @@ export function ComposerDictationLevel(props: { ownerKey: string; live: boolean 
       revision={levels}
       history={session?.getLevelHistory() ?? SILENT_LEVEL_HISTORY}
       fadeEdges
-      className={cn("h-8 w-full text-foreground", !props.live && "opacity-50")}
+      className={cn(
+        "text-foreground",
+        props.size === "pill"
+          ? "h-5 w-40 shrink-0"
+          : props.size === "compact"
+            ? "h-5 min-w-6 flex-1"
+            : "h-8 w-full",
+        !props.live && "opacity-50",
+      )}
     />
+  );
+}
+
+/**
+ * The level meter for a draft that already had text when dictation began. It floats above the
+ * composer, so the text stays readable while its transcript is on the way.
+ */
+export function ComposerDictationLevelPill(props: { ownerKey: string; live: boolean }) {
+  return (
+    // The capsule is translucent; this backs it so the conversation under it does not show through.
+    <div className="rounded-full surface-floating">
+      <VoiceInputPill>
+        <span className="flex items-center px-3">
+          <ComposerDictationLevel size="pill" ownerKey={props.ownerKey} live={props.live} />
+        </span>
+      </VoiceInputPill>
+    </div>
   );
 }
 

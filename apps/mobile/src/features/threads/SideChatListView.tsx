@@ -161,7 +161,7 @@ function SideChatRow({
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected: active }}
-        accessibilityLabel={gt`Switch to side chat ${sideChat.title}`}
+        accessibilityLabel={gt`Switch to side chat ${{ title: sideChat.title }}`}
         accessibilityHint={activity?.label}
         className="min-h-12 min-w-0 flex-1 flex-row items-center gap-2 rounded-xl px-3 active:bg-row-hover"
         onPress={() => onSelect(sideChat.id)}
@@ -195,7 +195,7 @@ function SideChatRow({
       {onDelete ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Delete side chat ${sideChat.title}`}
+          accessibilityLabel={gt`Delete side chat ${{ title: sideChat.title }}`}
           className="size-12 shrink-0 items-center justify-center rounded-xl active:bg-row-hover"
           onPress={() => onDelete(sideChat.id)}
         >

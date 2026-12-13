@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { FileFinder } from "@ff-labs/fff-node";
 import { it, afterEach, describe, expect } from "@effect/vitest";
@@ -10,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as TestClock from "effect/testing/TestClock";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Exercises the Node filesystem boundary and injects races in its operations.
 import * as NodeFSP from "node:fs/promises";
 import { vi } from "vite-plus/test";
 
@@ -363,6 +363,29 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         expect((yield* search("*.{ts}")).toSorted()).toEqual(["src/foo{bar}.ts", "src/main.ts"]);
         expect(yield* search("src/{main}.ts")).toEqual(["src/main.ts"]);
         expect(yield* search("src/{foo{bar},notes}.md")).toEqual(["src/notes.md"]);
+      }),
+    );
+
+    it.effect("keeps the case of glob words, which fff matches case-sensitively", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-glob-case-" });
+        yield* writeTextFile(cwd, "README.md");
+        yield* writeTextFile(cwd, "src/Components/Button.tsx");
+        yield* writeTextFile(cwd, "src/Components/Modal.tsx");
+        yield* writeTextFile(cwd, "src/index.ts");
+
+        const search = (query: string) =>
+          searchWorkspaceEntries({ cwd, query, limit: 10, kind: "file" }).pipe(
+            Effect.map((result) => result.entries.map((entry) => entry.path).toSorted()),
+          );
+
+        expect(yield* search("*README*")).toEqual(["README.md"]);
+        expect(yield* search("src/Components/*.tsx")).toEqual([
+          "src/Components/Button.tsx",
+          "src/Components/Modal.tsx",
+        ]);
+        expect(yield* search("*.TS")).toEqual(["src/index.ts"]);
+        expect(yield* search("Readme")).toEqual(["README.md"]);
       }),
     );
 

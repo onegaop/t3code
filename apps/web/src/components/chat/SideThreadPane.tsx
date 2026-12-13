@@ -56,6 +56,7 @@ import {
 import { useOpenThreadFamily, useThreadLoadFailure } from "../ThreadRouteView";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadPopout } from "../../threadPopoutStore";
+import { textDirection } from "../../textDirection";
 import ChatView from "../ChatView";
 import { PanelTabActions, useInPanelTabBar } from "../PanelTabBreadcrumb";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
@@ -101,7 +102,12 @@ export function SubagentPaneHeader(props: {
         />
       ) : null}
       {props.leading}
-      <h2 className="min-w-0 flex-1 truncate text-caption  text-foreground">{props.title}</h2>
+      <h2
+        className="min-w-0 flex-1 truncate text-caption text-foreground"
+        dir={textDirection(props.title)}
+      >
+        {props.title}
+      </h2>
       {props.trailing}
       {props.onOpenInMainView ? (
         <SharedTooltipTrigger
@@ -413,7 +419,9 @@ export default function SideThreadPane(props: {
         <PanelTabActions>{actions}</PanelTabActions>
       ) : (
         <div className="flex h-9 shrink-0 items-center gap-1 pr-1 pl-3">
-          <h2 className="min-w-0 flex-1 truncate text-meta">{title}</h2>
+          <h2 className="min-w-0 flex-1 truncate text-meta" dir={textDirection(title)}>
+            {title}
+          </h2>
           {actions}
         </div>
       )}

@@ -40,6 +40,7 @@ import {
 import { useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { isElementOfAnyWindow } from "../../lib/ownerWindow";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -85,7 +86,7 @@ export function SecretRequestCard(props: {
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
 
 /** A label written as an environment variable name, the only kind worth repeating as a prefix. */
-const VARIABLE_NAME = /^[A-Z][A-Z0-9_]{1,47}$/;
+const VARIABLE_NAME = /^[A-Z_][A-Z0-9_]{0,47}$/;
 
 // A tooltip above the link would cover the reason being read, so it opens to the side instead.
 const TOOLTIP_ROOM_BELOW_PX = 48;
@@ -99,7 +100,8 @@ function HostLink(props: { readonly href: string; readonly host: string }) {
       onOpenChange={(open) => {
         const trigger = triggerRef.current;
         if (!open || trigger === null) return;
-        const roomBelow = window.innerHeight - trigger.getBoundingClientRect().bottom;
+        const view = trigger.ownerDocument.defaultView ?? window;
+        const roomBelow = view.innerHeight - trigger.getBoundingClientRect().bottom;
         setSide(roomBelow >= TOOLTIP_ROOM_BELOW_PX ? "bottom" : "inline-end");
       }}
     >
@@ -210,11 +212,11 @@ function PendingSecretRequestForm(props: {
   // moves focus back off the input. A click that ends a text selection
   // leaves it alone so the reason can still be copied.
   const onCardClick = (event: MouseEvent<HTMLFormElement>) => {
-    if (!(event.target instanceof Element)) return;
+    if (!isElementOfAnyWindow(event.target)) return;
     if (event.target.closest("input, button, a, [data-slot='tooltip-trigger']")) return;
-    if (window.getSelection()?.isCollapsed === false) return;
+    if (event.currentTarget.ownerDocument.getSelection()?.isCollapsed === false) return;
     const empty = inputs.findIndex((input) => !secretRequestValue(values, input.key).trim());
-    document.getElementById(inputId(Math.max(empty, 0)))?.focus();
+    event.currentTarget.ownerDocument.getElementById(inputId(Math.max(empty, 0)))?.focus();
   };
   const reason = secretRequestReasonParts(item);
   const prefix = !multiple && VARIABLE_NAME.test(item.label) ? item.label : null;
@@ -242,12 +244,17 @@ function PendingSecretRequestForm(props: {
       autoComplete="off"
       onClick={onCardClick}
     >
-      <div className="flex min-h-9 min-w-0 items-center gap-2 px-2.5 pb-1">
+      <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-2 px-2.5 pb-1">
         <KeyRoundIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
         {multiple ? (
-          <p className="min-w-0 flex-1 text-label text-foreground">{item.label}</p>
+          <p className="min-w-0 grow basis-36 wrap-anywhere text-label text-foreground">
+            {item.label}
+          </p>
         ) : (
-          <label htmlFor={inputId(0)} className="min-w-0 flex-1 text-label text-foreground">
+          <label
+            htmlFor={inputId(0)}
+            className="min-w-0 grow basis-36 wrap-anywhere text-label text-foreground"
+          >
             {item.label}
           </label>
         )}
@@ -275,7 +282,7 @@ function PendingSecretRequestForm(props: {
       {/* Flat paints wells and secondary buttons with the composer fill, so this box takes the tray fill. */}
       <div className="flex min-w-0 flex-col gap-2.5 rounded-lg surface-composer px-2.5 pt-2 pb-2.5 in-data-[surface-style=flat]:[--composer-fill:var(--tray-fill)]">
         {reason.before !== "" || reason.link !== null ? (
-          <p className="min-w-0 px-1 text-body text-muted-foreground">
+          <p className="min-w-0 px-1 text-body wrap-anywhere whitespace-pre-line text-muted-foreground">
             {reason.before}
             {reason.link !== null ? (
               <HostLink href={reason.link.href} host={reason.link.host} />
@@ -298,7 +305,7 @@ function PendingSecretRequestForm(props: {
             />
           ) : null}
           {multiple ? null : (
-            <div className="min-w-40 flex-1">
+            <div className={prefix ? "min-w-0 grow basis-72" : "min-w-40 flex-1"}>
               {source === null ? (
                 inputs.map(field)
               ) : (
@@ -326,7 +333,7 @@ function PendingSecretRequestForm(props: {
             </div>
           )}
           {/* One group, so a narrow pane wraps both buttons together. */}
-          <div className="ms-auto flex shrink-0 items-center gap-1">
+          <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
             <Button type="submit" variant="secondary" disabled={submitting || !canSave}>
               <T>Save securely</T>
               <Kbd size="sm" aria-hidden>
@@ -437,7 +444,7 @@ function SecretRequestField(props: {
   if (props.label === undefined) return control;
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={props.id} className="px-1 text-meta text-muted-foreground">
+      <label htmlFor={props.id} className="px-1 text-meta wrap-anywhere text-muted-foreground">
         {props.label}
       </label>
       {control}

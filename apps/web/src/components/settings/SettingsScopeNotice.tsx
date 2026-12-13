@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
+import { textDirection } from "../../textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
@@ -39,7 +40,8 @@ export function SettingsScopeNotice({
   eligibleEnvironmentIds,
   inline = false,
 }: {
-  children: string;
+  /** A line above the choices; leave it out when the page already says what to pick. */
+  children?: string;
   /** Renders inside a section instead of as its own page. */
   inline?: boolean;
   target: "environment" | "all" | "project" | "checkout";
@@ -159,7 +161,9 @@ export function SettingsScopeNotice({
           <span className="flex min-w-0 flex-1 items-center gap-3 text-left">
             {choice.icon}
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-label">{choice.label}</span>
+              <span className="block truncate text-label" dir={textDirection(choice.label)}>
+                {choice.label}
+              </span>
               {choice.secondary?.length ? (
                 <span className="flex min-w-0 flex-col text-meta text-muted-foreground">
                   {choice.secondary.map((detail) => (
@@ -182,9 +186,11 @@ export function SettingsScopeNotice({
   };
   const notice = (
     <div className="space-y-3">
-      <p role="status" className="px-3 text-body text-muted-foreground sm:px-4">
-        {children}
-      </p>
+      {children ? (
+        <p role="status" className="px-3 text-body text-muted-foreground sm:px-4">
+          {children}
+        </p>
+      ) : null}
       <div className="space-y-4">
         {choiceGroups.map((group) =>
           group?.displayName ? (

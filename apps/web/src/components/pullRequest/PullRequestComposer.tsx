@@ -210,6 +210,7 @@ export function PullRequestComposer({
             headSha={shownHeadSha}
             completionScope={pullRequestCompletionScope(detail, environmentId, reference)}
             verdict={mode}
+            approvalAdvisory={detail.viewerPermissions.approvalAdvisory === true}
             term={term}
             requestChangesSummaryRequired={sourceControlClients
               .get(detail.provider)

@@ -1,6 +1,6 @@
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { SettingsIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { msg, plural, T, useGT, useMessages, type Msg } from "gt-react";
 import { useRef, useState } from "react";
 import { type BackgroundActivityProfile } from "@t3tools/contracts";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
@@ -211,7 +211,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: automaticGitFetchIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -250,7 +250,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: providerHealthRefreshIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -286,7 +286,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: hostPowerMonitorActiveIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -322,7 +322,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: hostPowerMonitorIdleIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>

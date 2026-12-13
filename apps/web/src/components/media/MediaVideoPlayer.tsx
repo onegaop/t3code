@@ -106,6 +106,12 @@ export function MediaVideoPlayer({
       video.removeEventListener("webkitendfullscreen", pauseWhenHidden);
       video.pause();
       setVideo(null);
+      // Pausing leaves the download open. React can reattach the ref in the same commit.
+      queueMicrotask(() => {
+        if (video.isConnected) return;
+        video.removeAttribute("src");
+        video.load();
+      });
       // A detached element's pause event never reaches onPause.
       setPlaying(false);
     };

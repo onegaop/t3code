@@ -48,8 +48,11 @@ export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void 
   }
 }
 
-/** True while the palette popup is open. */
-export function isCommandPaletteOpen(): boolean {
-  // A palette playing its close animation is closed: shortcuts work again.
-  return isCommandPalettePopupMounted() && openLayerMatches("[data-command-palette]:not([data-closed])");
+/** The main-window palette blocks shortcuts only while open, including in a multi-window session. */
+export function isCommandPaletteOpen(view?: Window): boolean {
+  return (
+    (view === undefined || view === window) &&
+    isCommandPalettePopupMounted() &&
+    openLayerMatches("[data-command-palette]:not([data-closed])")
+  );
 }

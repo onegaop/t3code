@@ -738,7 +738,7 @@ function PlatformIcon(props: {
         closeDelay={100}
         render={
           <Button
-            size="icon-xs"
+            size="icon-fixed-xs"
             variant={available ? "ghost" : "ghost-muted"}
             aria-label={
               available
@@ -748,7 +748,13 @@ function PlatformIcon(props: {
           />
         }
       >
-        <props.Icon className={cn("size-3.5", props.platform === "ios" && "-translate-y-px")} />
+        <props.Icon
+          className={cn(
+            "size-3.5",
+            !available && "opacity-45",
+            props.platform === "ios" && "-translate-y-px",
+          )}
+        />
         {partial ? (
           <span
             aria-hidden
@@ -848,7 +854,7 @@ function DeviceSourceRow(props: { row: SourceRow }) {
         <div className="flex min-w-0 items-center gap-1.5">
           <p className="truncate text-label text-strong-foreground">{row.title}</p>
           {row.kind ? (
-            <span className="shrink-0 rounded border border-border px-1 text-caption uppercase text-muted-foreground">
+            <span className="shrink-0 rounded-badge surface-badge px-1 text-caption uppercase text-muted-foreground">
               {row.kind}
             </span>
           ) : null}

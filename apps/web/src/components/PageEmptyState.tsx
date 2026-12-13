@@ -11,6 +11,7 @@ export const PAGE_EMPTY_GHOST_OPACITY = ["opacity-70", "opacity-45", "opacity-25
  * in the remaining scroll area when the page has no centered container.
  */
 export function PageEmptyState({
+  className,
   fill = false,
   align = "center",
   icon,
@@ -20,6 +21,7 @@ export function PageEmptyState({
   description,
   children,
 }: {
+  className?: string;
   fill?: boolean;
   align?: "center" | "start";
   icon?: ReactNode;
@@ -35,6 +37,7 @@ export function PageEmptyState({
         "mx-auto flex w-full max-w-150 flex-col items-center gap-7 pt-8 text-center",
         fill && "flex-1 justify-center pb-16",
         align === "start" && "max-w-105 items-start text-left",
+        className,
       )}
     >
       {ghost !== undefined ? (
@@ -83,15 +86,17 @@ export function PageEmptyState({
 export function PageEmptyTiles({
   title,
   narrow = false,
+  wide = false,
   children,
 }: {
   title?: string;
   /** Match the 420px text column instead of the full empty state. */
   narrow?: boolean;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className={cn("flex w-full flex-col gap-2 text-left", narrow && "max-w-105")}>
+    <div className={cn("flex w-full flex-col gap-2 text-left", narrow && !wide && "max-w-105")}>
       {/* Settings section rhythm: the title starts on the tile edge in a 28px row, 8px above
           the tiles, which sit 12px apart like the other settings tile grids. */}
       {title ? (

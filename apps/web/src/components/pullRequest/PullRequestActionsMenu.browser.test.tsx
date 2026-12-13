@@ -1,37 +1,12 @@
 import "~/index.css";
-import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, PullRequestOperationError } from "@t3tools/contracts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { Cause } from "effect";
+import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-
-const mocks = vi.hoisted(() => ({
-  update:
-    vi.fn<(input: unknown) => Promise<{ _tag: "Success" } | { _tag: "Failure"; cause: unknown }>>(),
-  notify: vi.fn(),
-}));
-vi.mock(
-  import("~/state/pullRequests"),
-  () => ({ pullRequestEnvironment: { update: {} } }) as never,
-);
-vi.mock(
-  import("~/state/use-atom-command"),
-  () => ({ useAtomCommand: () => mocks.update }) as never,
-);
-
-vi.mock(import("../ui/toast"), () => ({ toastManager: { add: mocks.notify } }) as never);
-vi.mock(import("~/state/server"), async () => {
-  const { Atom } = await import("effect/reactivity");
-  return { primaryServerKeybindingsAtom: Atom.make([]) } as never;
-});
-vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => async () => {} }));
-vi.mock(import("./PullRequestThreadLinks"), () => ({ PullRequestThreadLinks: () => null }));
-vi.mock(
-  import("./PullRequestDetailActions"),
-  () => ({ ActOnEnvironmentPicker: () => null }) as never,
-);
-
+import { pullRequestEnvironment } from "~/state/pullRequests";
 import { render } from "../../../test/render";
+import { toastManager } from "../ui/toast";
 import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 
 const reference = { projectId: ProjectId.make("project"), repository: "owner/repo", number: 7 };
@@ -41,28 +16,8 @@ const environmentId = EnvironmentId.make("environment");
 type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"] & { observedAt?: number };
 
 const openDetail: Detail = {
-  provider: SourceControlProviderKind.make("github"),
-  projectId: reference.projectId,
-  projectTitle: "Project",
-  workspaceRoot: "/workspace",
   repository: reference.repository,
-  number: reference.number,
-  title: "Test pull request",
-  body: "Original description",
   author: { login: "author", name: null, avatarUrl: null },
-  mergeability: "mergeable",
-  additions: 1,
-  deletions: 0,
-  changedFiles: 1,
-  baseBranch: "main",
-  createdAt: "2026-09-01T00:00:00Z",
-  updatedAt: "2026-09-01T00:00:00Z",
-  mergedAt: null,
-  closedAt: null,
-  reviewers: [],
-  labels: [],
-  checks: [],
-  mergeCapabilities: { merge: false, squash: false, rebase: false },
   url: "https://github.com/owner/repo/pull/7",
   state: "open",
   isDraft: false,
@@ -90,8 +45,6 @@ const openDetail: Detail = {
 };
 
 function setup() {
-  mocks.update.mockReset().mockResolvedValue({ _tag: "Success" });
-  mocks.notify.mockReset();
   return (detail: Detail = openDetail) => (
     <PullRequestActionsMenu
       environmentId={environmentId}
@@ -153,6 +106,8 @@ function setup() {
 }
 
 it("saves maintainer edits, locks while saving, and restores the saved value when a save fails", async () => {
+  using update = vi.spyOn(pullRequestEnvironment.update, "run").mockReturnValue(Effect.void);
+  using notify = vi.spyOn(toastManager, "add");
   const control = setup();
   await using screen = await render(control());
   await screen.getByRole("button", { name: "More pull request actions" }).click();
@@ -160,31 +115,32 @@ it("saves maintainer edits, locks while saving, and restores the saved value whe
   await expect.element(checkbox).toBeChecked();
   await checkbox.click();
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
-  expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
+  expect(update).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
     environmentId,
     input: { ...reference, maintainerCanModify: false },
   });
 
-  let settle!: (value: { _tag: "Failure"; cause: unknown }) => void;
-  mocks.update.mockReturnValueOnce(
-    new Promise((resolve) => {
-      settle = resolve;
+  const refusal = new PullRequestOperationError({
+    operation: "update",
+    detail: "Resource not accessible by integration",
+  });
+  let settle!: () => void;
+  update.mockReturnValueOnce(
+    Effect.callback<void, PullRequestOperationError>((resume) => {
+      settle = () => resume(Effect.fail(refusal));
     }),
   );
   await checkbox.click();
   await expect.element(checkbox).toBeChecked();
   await expect.element(checkbox).toBeDisabled();
   await expect.element(page.getByRole("status")).toHaveTextContent("Saving…");
-  settle({
-    _tag: "Failure",
-    cause: Cause.fail(new Error("Resource not accessible by integration")),
-  });
+  settle();
   await expect.element(checkbox).not.toBeChecked();
-  expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(
+  expect(notify).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       type: "error",
       title: "Could not save maintainer access",
-      description: "Resource not accessible by integration",
+      description: expect.stringContaining("Resource not accessible by integration"),
     }),
   );
 });
@@ -194,15 +150,15 @@ it("keeps a saved choice through a stale refresh, then follows the host", async 
   await using screen = await render(control());
   await screen.getByRole("button", { name: "More pull request actions" }).click();
   const checkbox = page.getByRole("menuitemcheckbox", { name: "Allow edits from maintainers" });
-  let settle!: (value: { _tag: "Success" }) => void;
-  mocks.update.mockReturnValueOnce(
-    new Promise((resolve) => {
-      settle = resolve;
+  let settle!: () => void;
+  using _update = vi.spyOn(pullRequestEnvironment.update, "run").mockReturnValueOnce(
+    Effect.callback<void>((resume) => {
+      settle = () => resume(Effect.void);
     }),
   );
   await checkbox.click();
   await screen.rerender(control({ ...openDetail, observedAt: 2 }));
-  settle({ _tag: "Success" });
+  settle();
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
   await screen.rerender(control({ ...openDetail, observedAt: 2 }));
   await expect.element(checkbox).not.toBeChecked();
@@ -213,6 +169,7 @@ it("keeps a saved choice through a stale refresh, then follows the host", async 
 });
 
 it("follows the host's first reading after a save, even when it matches the old value", async () => {
+  using _update = vi.spyOn(pullRequestEnvironment.update, "run").mockReturnValue(Effect.void);
   const control = setup();
   await using screen = await render(control());
   await screen.getByRole("button", { name: "More pull request actions" }).click();

@@ -222,7 +222,9 @@ function ProjectChooser() {
                   }
                 >
                   <ProjectFavicon project={group} className="size-4 shrink-0" />
-                  <span className="min-w-0 truncate text-label">{group.displayName}</span>
+                  <span className="min-w-0 truncate text-label" dir="auto">
+                    {group.displayName}
+                  </span>
                   <span className="min-w-0 flex-1 truncate text-left text-meta text-dim-foreground">
                     {location}
                   </span>

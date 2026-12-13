@@ -22,7 +22,11 @@ import {
 } from "@t3tools/contracts";
 import { chatMarkdownImageSources } from "@t3tools/shared/markdownPipeline";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
-import { projectThreadProjectionForWire, projectTurnItemForDetail, threadStreamEventItem } from "@t3tools/shared/wireProjection";
+import {
+  projectThreadProjectionForWire,
+  projectTurnItemForDetail,
+  threadStreamEventItem,
+} from "@t3tools/shared/wireProjection";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -40,6 +44,7 @@ import * as PayloadSigner from "../auth/PayloadSigner.ts";
 import {
   attachmentFileExtension,
   createAttachmentId,
+  removeAttachmentFiles,
   resolveAttachmentPath,
   resolveAttachmentPathById,
   threadHtmlRenderAttachmentIds,
@@ -108,6 +113,7 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
       "unsupported_file",
       "files_busy",
     ]),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
@@ -369,10 +375,14 @@ const make = Effect.gen(function* () {
         host,
         expiresAt,
       })
-      .pipe(Effect.mapError(() => new GuestShareCreateError({ reason: "thread_unavailable" })));
-    const { thread } = yield* orchestrator
-      .getThreadRecords(input.threadId, [])
-      .pipe(Effect.mapError(() => new GuestShareCreateError({ reason: "read_failed" })));
+      .pipe(
+        // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error that carries only a reason code clients match on
+        Effect.mapError(() => new GuestShareCreateError({ reason: "thread_unavailable" })),
+      );
+    const { thread } = yield* orchestrator.getThreadRecords(input.threadId, []).pipe(
+      // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error that carries only a reason code clients match on
+      Effect.mapError(() => new GuestShareCreateError({ reason: "read_failed" })),
+    );
     if (!thread.guestShare || thread.guestShare.id !== shareId) {
       return yield* new GuestShareCreateError({ reason: "changed" });
     }
@@ -407,12 +417,7 @@ const make = Effect.gen(function* () {
         const path = resolveAttachmentPath({ attachmentsDir, attachment });
         return path === null
           ? Effect.void
-          : fileSystem
-              .remove(path, { force: true })
-              .pipe(
-                Effect.andThen(fileSystem.remove(`${path}.txt`, { force: true })),
-                Effect.ignore,
-              );
+          : removeAttachmentFiles(fileSystem, path).pipe(Effect.ignore);
       },
       { discard: true },
     );

@@ -41,6 +41,7 @@ import { ContextWindowSegments } from "./ContextWindowMeter";
 import { contextWindowSegments, formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   foldLimitRows,
@@ -341,7 +342,10 @@ export function ThreadDetailsContext({
     );
   }
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
-  const used = maxTokens !== null ? Math.max(0, Math.min(100, usage.usedPercentage ?? 0)) : null;
+  const used =
+    maxTokens !== null && usage.usedPercentage !== null
+      ? Math.max(0, Math.min(100, usage.usedPercentage))
+      : null;
   const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
   const maxTokensFormatted =
     maxTokens !== null ? formatContextWindowTokens(maxTokens, formattingLocale) : null;
@@ -641,7 +645,14 @@ function StatusRow({
             className={cn(!opensUsage && "cursor-default")}
             render={
               opensUsage ? (
-                <Link to="/usage" aria-label={ariaLabel} aria-describedby={describedBy} />
+                <Link
+                  to="/usage"
+                  onClick={() =>
+                    saveUsagePagePreferences({ ...readUsagePagePreferences(), metric: "limits" })
+                  }
+                  aria-label={ariaLabel}
+                  aria-describedby={describedBy}
+                />
               ) : (
                 <span tabIndex={0} aria-label={ariaLabel} aria-describedby={describedBy} />
               )

@@ -34,7 +34,9 @@ export function ThreadCommandSubtitle(props: {
   const environmentLabel = props.environmentLabel?.trim() || null;
   const label = projectLabel || branchLabel || environmentLabel || gt`Thread`;
   const providerName =
-    props.variant === "favicon-workspace" ? null : props.providerDisplayName?.trim() || null;
+    props.variant === "favicon-workspace"
+      ? null
+      : props.providerDisplayName?.trim() || props.driverKind || null;
   const BranchIcon = props.worktreePath?.trim()
     ? FolderGit2Icon
     : props.variant === "favicon-branch-harness"

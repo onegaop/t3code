@@ -18,7 +18,7 @@ import type { EnvironmentId, EnvironmentMachineKind, ThreadId } from "@t3tools/c
 import { useShallow } from "zustand/react/shallow";
 import { terminalContextDisplayLabels } from "~/lib/terminalContext";
 import { cn } from "~/lib/utils";
-import { markdownProseDirection } from "~/textDirection";
+import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
@@ -33,11 +33,11 @@ import {
 } from "../../composerDraftStore";
 import {
   draftPenClassName,
+  draftSurfaceClassName,
   JUMP_HINT_SLOT_CLASS_NAME,
   JumpHintBadge,
   SIDEBAR_CARD_BODY_CLASS_NAME,
   SIDEBAR_CARD_META_LINE_CLASS_NAME,
-  SIDEBAR_CARD_PROJECT_LABEL_CLASS_NAME,
   sidebarCardHeightRem,
 } from "./SidebarThreadRow";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -227,8 +227,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         className={cn(
           "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-control text-left text-sidebar-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           props.isActive
-            ? "surface-sidebar-row-selected"
-            : "bg-transparent hover:surface-sidebar-row-hover active:surface-sidebar-row-active",
+            ? "bg-sidebar-row-active forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+            : draftSurfaceClassName,
         )}
         onClick={handleActivate}
         onContextMenu={handleContextMenu}
@@ -246,13 +246,12 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 className="size-4 shrink-0"
               />
             ) : null}
-            {props.projectDisplayName ? (
-              <span className={SIDEBAR_CARD_PROJECT_LABEL_CLASS_NAME}>
-                {props.projectDisplayName}
-              </span>
-            ) : (
-              <span className="flex-1" />
-            )}
+            <span
+              className="min-w-0 flex-1 truncate text-meta text-secondary-label"
+              dir={props.projectDisplayName ? textDirection(props.projectDisplayName) : undefined}
+            >
+              {props.projectDisplayName}
+            </span>
             <span
               className={cn(
                 "ml-auto flex h-5 min-w-5 shrink-0 items-center justify-end",

@@ -100,6 +100,7 @@ import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadR
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
 import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { openSideThread } from "../../lib/sideChatPane";
 import { useRightPanelStore } from "../../rightPanelStore";
 
@@ -110,6 +111,7 @@ import { toastManager } from "../ui/toast";
 import { Spinner } from "../ui/spinner";
 import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { textDirection } from "~/textDirection";
 import {
   THREAD_DETAILS_PANEL_ACTION_GROUP_CLASS,
   THREAD_DETAILS_PANEL_META_CLASS,
@@ -605,6 +607,7 @@ function useThreadLineage(props: {
       : null;
   const parentProjection = useQuietThreadProjection(parentRef)?.projection;
   const navigate = useNavigate();
+  const view = useOwnerWindow();
   const trigger = useSideThreadTrigger();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack);
   const stopSession = useAtomCommand(threadEnvironment.stopSession);
@@ -800,6 +803,7 @@ function useThreadLineage(props: {
     const routeRef = resolveThreadOpenRoute(
       scopeThreadRef(props.environmentId, threadId),
       graph.nodes.get(threadId)?.thread ?? null,
+      view !== window,
     );
     if (routeRef.threadId === ref.threadId) return;
     const open = () =>
@@ -1164,7 +1168,12 @@ export function ThreadRelationshipsPanel(props: {
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 flex-1 truncate text-label leading-4">{threadTitle}</span>
+            <span
+              className="min-w-0 flex-1 truncate text-label leading-4"
+              dir={textDirection(threadTitle)}
+            >
+              {threadTitle}
+            </span>
             {childFailed || running ? (
               <span className={`${THREAD_DETAILS_PANEL_META_CLASS} ${trailingVisibilityClass}`}>
                 {childFailed ? (

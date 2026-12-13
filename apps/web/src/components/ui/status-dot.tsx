@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -46,6 +47,7 @@ function StatusDot({
   ping = false,
   framed = ping,
   label,
+  tooltipContent,
 }: {
   tone?: StatusDotTone;
   size?: "sm" | "md";
@@ -53,6 +55,7 @@ function StatusDot({
   ping?: boolean;
   framed?: boolean;
   label?: string | null | undefined;
+  tooltipContent?: ReactNode;
 }) {
   const dot = (
     <span
@@ -83,7 +86,7 @@ function StatusDot({
             className="relative flex size-3 shrink-0 cursor-help items-center justify-center rounded-full outline-hidden"
           />
         }
-        label={label}
+        label={tooltipContent ?? label}
         className="whitespace-pre-wrap"
       >
         {halo}

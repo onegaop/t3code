@@ -1,6 +1,9 @@
 import { type TimelineRow, TimelineRowCtx } from "./timelineRowContext";
 import { WorkLogBlock } from "./WorkLog";
+import { Button } from "../ui/button";
 import { memo, use } from "react";
+import { useGT } from "gt-react";
+import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { V2LifecycleRow } from "./V2LifecycleRow";
 import { HandoffRequestCard } from "./HandoffRequestCard";
@@ -9,6 +12,7 @@ import { SecretRequestCard } from "./SecretRequestCard";
 
 export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "event" }> }) {
   const ctx = use(TimelineRowCtx);
+  const gt = useGT();
   const { item, visibility } = row.projectedItem;
   const retryRunId =
     visibility === "local" &&
@@ -18,9 +22,26 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       ? item.runId
       : null;
   if (item.type === "subagent") {
+    const disclosure = row.agentDisclosure;
+    const Chevron = disclosure?.expanded ? ChevronUpIcon : ChevronDownIcon;
     return (
       <WorkLogBlock continues={row.continuesWorkLog} precedesPrompt={row.precedesPrompt}>
         <V2SubagentGroup key={`${ctx.routeThreadKey}:${row.id}`} row={row} />
+        {disclosure ? (
+          <Button
+            variant="bare"
+            size="xs"
+            aria-expanded={disclosure.expanded}
+            data-scroll-anchor-ignore
+            onClick={() => ctx.onToggleWorkGroup(disclosure.groupId, row.id)}
+            className="ms-7"
+          >
+            <span className="text-meta">
+              {disclosure.expanded ? gt`Show less` : gt`Show ${{ count: disclosure.count }} more`}
+            </span>
+            <Chevron aria-hidden className="size-3.5 shrink-0" />
+          </Button>
+        ) : null}
       </WorkLogBlock>
     );
   }

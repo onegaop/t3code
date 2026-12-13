@@ -1,5 +1,10 @@
 import * as Schema from "effect/Schema";
-import { NonBlankString, NonNegativeInt, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  NonBlankString,
+  NonNegativeInt,
+  PositiveInt,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 
 const FILESYSTEM_PATH_MAX_LENGTH = 512;
 const FILESYSTEM_BROWSE_PATH_MAX_LENGTH = 4096;
@@ -72,7 +77,7 @@ export class FilesystemBrowseError extends Schema.TaggedError<FilesystemBrowseEr
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- derives `message` from the other fields so callers do not pass it
   constructor(props: {
     readonly partialPath: string;
     readonly cwd?: string | undefined;
@@ -119,7 +124,7 @@ export class FilesystemCreateDirectoryError extends Schema.TaggedError<Filesyste
   "FilesystemCreateDirectoryError",
   {
     parentPath: Schema.optional(TrimmedNonEmptyString),
-    // @effect-diagnostics-next-line errorPayloadShadowsName:off -- The RPC field is the requested directory name.
+    // oxlint-disable-next-line effecttsgo/error-payload-shadows-name -- The RPC field is the requested directory name.
     name: Schema.optional(TrimmedNonEmptyString),
     cwd: Schema.optional(TrimmedNonEmptyString),
     failure: Schema.optional(FilesystemCreateDirectoryFailure),
@@ -128,7 +133,7 @@ export class FilesystemCreateDirectoryError extends Schema.TaggedError<Filesyste
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off -- An absent directory name must not encode as Error.name.
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- An absent directory name must not encode as Error.name.
   constructor(
     props: (typeof FilesystemCreateDirectoryError)["~type.make.in"],
     options?: Schema.MakeOptions,

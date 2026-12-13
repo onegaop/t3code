@@ -164,7 +164,8 @@ import {
   resolveDisclosureRevealScrollDelta,
 } from "./timelineScrollAnchoring";
 import { AssistantSelectionToolbar } from "./AssistantSelectionToolbar";
-import { type AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import type { ShortcutMatchContext } from "~/keybindings";
 import { type AssistantCitationRequest } from "./AssistantCitationSource";
 import { useAssistantCitationTarget } from "./useAssistantCitationTarget";
 import { resolveCitationPhase, type CitedHistory } from "./citationProcedure";
@@ -332,6 +333,7 @@ interface MessagesTimelineProps {
     citation: AssistantCitation,
     sourceAnchor: AssistantCitationSourceAnchor,
   ) => boolean;
+  getShortcutContext?: (target?: EventTarget | null) => ShortcutMatchContext;
   onAskAssistantTextInSideChat?: (citation: AssistantCitation) => boolean;
   onReplyToResponse?: TimelineRowSharedState["onReplyToResponse"];
   isWorking: boolean;
@@ -378,6 +380,7 @@ interface MessagesTimelineProps {
   /** Off where another region already speaks the thread's status, like a subagent's bar. */
   announceTurnStatus?: boolean;
   onOpenToolDiff?: (target: ToolCallDiffTarget) => void;
+  subagentRequests?: TimelineRowSharedState["subagentRequests"];
   onOpenThread: (
     threadId: OrchestrationV2TurnItem["threadId"],
     environmentId?: EnvironmentId,
@@ -483,6 +486,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   citationRequest = null,
   citationHistory = CITED_HISTORY_LOADING,
   onCiteAssistantText,
+  getShortcutContext,
   onAskAssistantTextInSideChat,
   onReplyToResponse,
   isWorking,
@@ -525,6 +529,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   announceTurnStatus = true,
   onOpenToolDiff,
   onOpenThread,
+  subagentRequests,
   renderHtmlRender,
   turnItemSource,
   parentThreadLink = null,
@@ -823,6 +828,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     runningRunId,
     usageLimitRunId: usageLimit?.runId ?? null,
     expandedRunIds: visibleExpandedRunIds,
+    subagentRequests,
     expandedAttemptIds: visibleExpandedAttemptIds,
     expandedWorkGroupIds: paintedExpandedWorkGroupIds,
     isWorking,
@@ -1152,7 +1158,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       : -1;
   const restoringAlwaysRender =
     restoringThreadPosition && restoreRowIndex >= 0 ? { indices: [restoreRowIndex] } : undefined;
-  const showsEmptyState =
+  const empty =
     rows.length === 0 &&
     unmatchedPendingApprovals.length === 0 &&
     unmatchedChildApprovals.length === 0 &&
@@ -1161,8 +1167,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
     historyControls === undefined &&
     footer === null;
   const [listOpening, setListOpening] = useState<TimelineListOpening>(() =>
-    nextListOpening({ mounted: false }, !showsEmptyState, listIdentityKey),
+    nextListOpening({ mounted: false }, !empty, listIdentityKey),
   );
+  // A fresh LegendList hides its rows until it measures them. Keep the measured
+  // viewport across a cold switch, with no rows from the previous thread.
+  const loading = empty && syncing && hideEmptyPlaceholder;
+  const showsEmptyState = empty && !(loading && listOpening.mounted);
   const nextOpening = nextListOpening(listOpening, !showsEmptyState, listIdentityKey);
   if (nextOpening !== listOpening) setListOpening(nextOpening);
   const listOpenedOn = nextOpening.mounted ? nextOpening.identity : null;
@@ -1743,6 +1753,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     openPullRequest,
     onOpenToolDiff,
     onOpenThread,
+    subagentRequests,
     renderHtmlRender,
     turnItemSource,
     workflowOpening,
@@ -2245,6 +2256,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 ref={attachTimelineViewportElement}
                 className="relative -mt-[var(--timeline-top-inset,0px)] h-[calc(100%+var(--timeline-top-inset,0px))] min-h-0"
                 data-assistant-citation-viewport="true"
+                data-timeline-loading={loading ? "true" : undefined}
                 data-thread-find-highlights={findActive ? "" : undefined}
                 data-sidebar-slide-track="end"
                 data-pane-slide-track="lane"
@@ -2255,6 +2267,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                     viewport={timelineViewportElement}
                     threadRef={citationThreadRef}
                     {...(onCiteAssistantText ? { onCite: onCiteAssistantText } : {})}
+                    {...(getShortcutContext ? { getShortcutContext } : {})}
                     {...(onAskAssistantTextInSideChat
                       ? { onAskInSideChat: onAskAssistantTextInSideChat }
                       : {})}

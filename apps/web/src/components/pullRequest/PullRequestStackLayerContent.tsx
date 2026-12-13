@@ -4,6 +4,7 @@ import { useGT, useMessages, select } from "gt-react";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { changeRequestTermKind } from "./changeRequestTerm";
+import { textDirection } from "~/textDirection";
 import { resolvePullRequestState } from "./pullRequestPresentation";
 
 /**
@@ -73,10 +74,13 @@ export function PullRequestStackLayerContent({
         ) : null}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate leading-4">{layer.title || layer.headBranch}</span>
-        <span className="mt-0.5 flex min-w-0 gap-1.5 font-mono text-meta text-muted-foreground">
-          <span>#{layer.number}</span>
-          <span className="truncate">{layer.headBranch}</span>
+        <span className="block truncate" dir={layer.title ? textDirection(layer.title) : undefined}>
+          {layer.title || layer.headBranch}
+        </span>
+        <span className="flex min-w-0 items-baseline gap-1.5 text-meta text-muted-foreground">
+          <span className="shrink-0">#{layer.number}</span>
+          {compact ? null : <span className="min-w-0 truncate">{layer.headBranch}</span>}
+          <span className="min-w-0 truncate">{state.label}</span>
         </span>
       </span>
       {badge}

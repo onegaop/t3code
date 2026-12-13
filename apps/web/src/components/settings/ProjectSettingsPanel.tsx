@@ -664,6 +664,7 @@ function ProjectDetail({
                 key={`${group.projectKey}:${group.displayName}`}
                 size="settings"
                 className="w-full sm:w-50"
+                dir="auto"
                 aria-label={gt`Project name`}
                 disabled={!canEditGroup}
                 defaultValue={group.displayName}

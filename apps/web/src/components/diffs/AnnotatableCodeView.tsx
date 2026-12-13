@@ -9,6 +9,7 @@ import type {
 import type { CodeViewHandle, CodeViewProps } from "@pierre/diffs/react";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
+import { QuoteIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode, type Ref } from "react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
@@ -226,7 +227,8 @@ export function AnnotatableCodeView({
           (comment) =>
             comment.sectionId === sectionId &&
             comment.filePath === filePath &&
-            (comment.fenceLanguage ?? "diff") === "diff",
+            (comment.fenceLanguage ?? "diff") === "diff" &&
+            comment.text.trim().length > 0,
         )
         .reduce<DiffCommentLineAnnotation[]>((annotations, comment) => {
           const range = restoreDiffReviewCommentRange(fileDiff, comment);
@@ -279,7 +281,11 @@ export function AnnotatableCodeView({
 
   const submitEntry = (entryId: string, text: string) => {
     if (draft?.comment.id !== entryId || !composerDraftTarget) return;
-    addReviewComment(composerDraftTarget, { ...draft.comment, text: text.trim(), createdAt: new Date().toISOString() });
+    addReviewComment(composerDraftTarget, {
+      ...draft.comment,
+      text: text.trim(),
+      createdAt: new Date().toISOString(),
+    });
     onCommentAdded?.(entryId);
     setSelectedLines(null);
     setDraft(null);
@@ -374,6 +380,18 @@ export function AnnotatableCodeView({
                 onCancel={() => removeEntry(entry.id)}
                 onComment={(text) => submitEntry(entry.id, text)}
                 onDelete={() => removeEntry(entry.id)}
+                {...(entry.kind === "draft"
+                  ? {
+                      secondaryAction: {
+                        label: gt({
+                          context: "verb, quotes selected code into the prompt",
+                        })`Quote`,
+                        icon: <QuoteIcon className="size-3" aria-hidden="true" />,
+                        allowEmpty: true,
+                        onAction: (text: string) => submitEntry(entry.id, text),
+                      },
+                    }
+                  : {})}
               />
             ))}
           </div>

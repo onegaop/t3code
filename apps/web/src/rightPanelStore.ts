@@ -233,6 +233,7 @@ interface RightPanelStoreState {
       "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
     >,
   ) => void;
+  toggle: RightPanelStoreState["open"];
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
@@ -347,14 +348,7 @@ interface RightPanelStoreState {
     update: { open?: boolean; activeSurfaceId?: string; dropSurfaceIds?: readonly string[] },
   ) => void;
   setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
-  toggleVisibility: (ref: ScopedThreadRef) => void;
-  toggle: (
-    ref: ScopedThreadRef,
-    kind: Exclude<
-      RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
-    >,
-  ) => void;
+  toggleVisibility: (ref: ScopedThreadRef, inPopout?: boolean) => void;
   setThreadPanelOpen: (
     ref: ScopedThreadRef,
     presentation: ThreadPanelPresentation,
@@ -1786,6 +1780,22 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               : { ...otherObservations, [threadKey]: { ids: observedIds, snapshotId } },
         });
       },
+      toggle: (ref, kind) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const active = current.surfaces.find(
+              (surface) => surface.id === current.activeSurfaceId,
+            );
+            if (current.isOpen && active?.kind === kind) {
+              return { ...current, isOpen: false };
+            }
+            if (kind === "preview") {
+              const existing = current.surfaces.find((surface) => surface.kind === "preview");
+              return upsertSurface(current, existing ?? browserSurface(null));
+            }
+            return upsertSurface(current, singletonSurface(kind));
+          }),
+        ),
       show: (ref) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) =>
@@ -1837,27 +1847,19 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             return maximized ? { ...rest, maximized: true } : rest;
           }),
         ),
-      toggleVisibility: (ref) =>
-        set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) => ({
-            ...current,
-            isOpen: !current.isOpen,
-          })),
-        ),
-      toggle: (ref, kind) =>
+      toggleVisibility: (ref, inPopout) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
-            const active = current.surfaces.find(
-              (surface) => surface.id === current.activeSurfaceId,
-            );
-            if (current.isOpen && active?.kind === kind) {
-              return { ...current, isOpen: false };
+            // With only hidden tabs, explicitly opening the panel shows the launcher.
+            if (
+              inPopout &&
+              current.activeSurfaceId !== null &&
+              current.surfaces.every(isConversationSurface)
+            ) {
+              const { maximized: _maximized, ...rest } = current;
+              return { ...rest, isOpen: true, activeSurfaceId: null };
             }
-            if (kind === "preview") {
-              const existing = current.surfaces.find((surface) => surface.kind === "preview");
-              return upsertSurface(current, existing ?? browserSurface(null));
-            }
-            return upsertSurface(current, singletonSurface(kind));
+            return { ...current, isOpen: !current.isOpen };
           }),
         ),
       setThreadPanelOpen: (ref, presentation, open) =>
@@ -1994,6 +1996,27 @@ export function closeWorkflowRunTab() {
     surface,
   });
   panels.close(WORKFLOWS_PANEL_REF);
+}
+
+function isConversationSurface(surface: RightPanelSurface) {
+  return surface.kind === "thread" || surface.kind === "linked-thread";
+}
+
+/**
+ * A panel as a thread pop-out shows it: without the tabs that hold another conversation. A
+ * pop-out has one conversation, and the stored tabs wait for the thread to return.
+ */
+export function withoutConversationSurfaces(state: ThreadRightPanelState): ThreadRightPanelState {
+  const surfaces = state.surfaces.filter((surface) => !isConversationSurface(surface));
+  if (surfaces.length === state.surfaces.length) return state;
+  if (
+    state.activeSurfaceId === null ||
+    surfaces.some((surface) => surface.id === state.activeSurfaceId)
+  ) {
+    return { ...state, surfaces };
+  }
+  const fallback = surfaces[0];
+  return fallback ? { ...state, surfaces, activeSurfaceId: fallback.id } : EMPTY_THREAD_STATE;
 }
 
 export function selectThreadRightPanelState(

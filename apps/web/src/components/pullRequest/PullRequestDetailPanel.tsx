@@ -14,6 +14,7 @@ import { PullRequestDetailCrumbs } from "./PullRequestDetailCrumbs";
 import { PullRequestTitleEditor } from "./PullRequestTitleEditor";
 import { PullRequestBaseBranch, PullRequestBaseFreshnessWarning } from "./PullRequestBaseBranch";
 import {
+  PullRequestApproveAction,
   PullRequestCheckoutMenuItems,
   PullRequestFinishedMenuItems,
   PullRequestResolveConflictsButton,
@@ -56,6 +57,8 @@ import {
   BookOpenIcon,
   CodeIcon,
   FileDiffIcon,
+  GitCommitHorizontalIcon,
+  MessageSquareIcon,
   HistoryIcon,
   type LucideIcon,
   PanelRightIcon,
@@ -75,6 +78,7 @@ import {
 import { msg, T, useGT, useMessages, select, plural, part, type Msg } from "gt-react";
 
 import { m } from "~/i18n/messages";
+import { textDirection } from "~/textDirection";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { type PullRequestDetailTab, useRightPanelStore } from "~/rightPanelStore";
@@ -93,6 +97,7 @@ import {
 import { offHeadPullRequestCheckoutToast } from "./pullRequestCheckoutToast";
 import { usePreparePullRequestThreadAction } from "~/state/sourceControlActions";
 import { cn } from "~/lib/utils";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { readLocalApi } from "~/localApi";
 import { type ReviewCommentContext } from "~/reviewCommentContext";
 import { useProjects, useServerConfigs } from "~/state/entities";
@@ -146,6 +151,7 @@ import {
   buildPullRequestContext,
   buildResolveConflictsPrompt,
   loadingPullRequestCheckoutCommand,
+  latestPullRequestReviewOutcomes,
   isPullRequestNotFound,
   isStackedPullRequestBase,
   pullRequestActionNeedsHostRefresh,
@@ -162,6 +168,7 @@ import {
   pullRequestReferenceHostTarget,
   resolvePullRequestReferenceHost,
   resolvePullRequestPrimaryControl,
+  resolvePullRequestViewerReview,
   allowedPullRequestMergeMethods,
   allowsSinglePullRequestMerge,
   canDeletePullRequestBranch,
@@ -179,6 +186,10 @@ import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logi
 import { PullRequestReadinessCard } from "./PullRequestReadinessCard";
 import {
   PullRequestActorLabel,
+  PullRequestMetaLine,
+  PullRequestReviewDecisionGlyph,
+  PullRequestReviewOutcomeIcon,
+  pullRequestReviewOutcomeToneClassName,
   pullRequestChecksState,
   pullRequestChecksStatePresentation,
   resolvePullRequestState,
@@ -465,6 +476,8 @@ export function PullRequestDetailPanel({
   const [openReviewRequest, setOpenReviewRequest] = useState(0);
   const [quoteRequest, setQuoteRequest] = useState<PullRequestQuoteRequest>();
   const backgroundThread = use(BackgroundThreadContext);
+  // The panel's own window: a thread pop-out's panel must not take the main window's keys.
+  const view = useOwnerWindow();
   const revealAnchor = parsePullRequestAnchor(revealUrl);
   const [selectedTab, setTab] = useState<PullRequestDetailTab>(
     () => linkedTab(revealAnchor) ?? initialTab,
@@ -700,7 +713,7 @@ export function PullRequestDetailPanel({
       !shortcutsEnabled ||
       backgroundThread ||
       event.defaultPrevented ||
-      isCommandPaletteOpen() ||
+      isCommandPaletteOpen(view) ||
       (event.target instanceof Element && event.target.closest("[data-keybinding-capture]"))
     )
       return;
@@ -737,9 +750,9 @@ export function PullRequestDetailPanel({
   useEffect(() => {
     if (!shortcutsEnabled || backgroundThread) return;
     const onKeyDown = (event: KeyboardEvent) => copyFromShortcut(event);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [backgroundThread, shortcutsEnabled]);
+    view.addEventListener("keydown", onKeyDown, true);
+    return () => view.removeEventListener("keydown", onKeyDown, true);
+  }, [backgroundThread, shortcutsEnabled, view]);
   const autoMergeKey = `${pullRequestKey}:${detail?.autoMergeMethod ?? ""}`;
   const [seenAutoMergeKey, setSeenAutoMergeKey] = useState<string | null>(null);
   if (seenAutoMergeKey !== autoMergeKey) {
@@ -1595,9 +1608,12 @@ export function PullRequestDetailPanel({
   const conflicting = isPullRequestConflicting(detail);
   const autoMergeArmed = detail?.state === "open" && detail.autoMergeEnabled === true;
   const armedMergeMethod = detail?.autoMergeMethod;
-  const armedAutoMergeLabel = armedMergeMethod
-    ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
-    : gt`Auto-merge`;
+  const queue = detail?.mergeQueue;
+  const armedAutoMergeLabel = queue
+    ? gt`Queued (#${{ position: queue.position }}, ${select({ state: queue.state }, { queued: "waiting", mergeable: "ready to merge", unmergeable: "cannot merge", locked: "locked", other: "awaiting checks" })})`
+    : armedMergeMethod
+      ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
+      : gt`Auto-merge`;
   const workflowApprovalsRequired =
     detail?.state === "open" ? (detail.workflowApprovalsRequired ?? 0) : 0;
   const freshness = detail === null ? null : resolveBaseFreshness(detail);
@@ -1646,6 +1662,7 @@ export function PullRequestDetailPanel({
         can("enable-auto-merge") &&
         allowedMergeMethods.length > 0));
   const showsMergeNow =
+    !queue &&
     canMergeSinglePullRequest &&
     detail?.state === "open" &&
     (primaryAction === "enable-auto-merge" || primaryAction === "auto-merge-armed") &&
@@ -1654,6 +1671,7 @@ export function PullRequestDetailPanel({
     !conflicting &&
     allowedMergeMethods.length > 0;
   const showsMergeMethods =
+    !queue &&
     detail?.state === "open" &&
     can("merge") &&
     !detail.isDraft &&
@@ -1689,6 +1707,27 @@ export function PullRequestDetailPanel({
     : detail
       ? summarizePullRequestChecks(detail.checks, resolve)
       : null;
+  const reviewOutcomes =
+    detail && activity !== null && !detail.commentsTruncated
+      ? latestPullRequestReviewOutcomes(detail.comments, detail.commits)
+      : null;
+  const approvalCount =
+    reviewOutcomes?.filter((entry) => entry.outcome === "approved" && !entry.stale).length ?? 0;
+  // Without full verdict history, an existing approval would read as missing or a stale one as current.
+  const viewerReview =
+    detail && reviewOutcomes !== null && !hostClient?.omitsReviewVerdicts
+      ? resolvePullRequestViewerReview({
+          viewer: detail.viewer,
+          author: detail.author,
+          state: detail.state,
+          isDraft: detail.isDraft,
+          canApprove:
+            detail.capabilities.review.verdicts.includes("approve") &&
+            detail.viewerPermissions.verdicts.includes("approve"),
+          outcomes: reviewOutcomes,
+        })
+      : null;
+  const approvalAdvisory = detail?.viewerPermissions.approvalAdvisory === true;
 
   // Checking the branch out, offered from the actions menu and the merge button's menu. Beside a
   // thread the branch is already under the reader's feet, so neither offers it there.
@@ -2064,6 +2103,26 @@ export function PullRequestDetailPanel({
               />
             </TooltipProvider>
           ) : null}
+          {viewerReview !== null ? (
+            <PullRequestApproveAction
+              key={pullRequestKey}
+              environmentId={environmentId}
+              reference={reference}
+              pullRequestKey={pullRequestKey}
+              headSha={shownHeadSha}
+              viewerReview={viewerReview}
+              reviewsReadAt={activityQuery.dataUpdatedAt}
+              emphasized={
+                !approvalAdvisory &&
+                !stackOwnsMerge &&
+                primaryAction !== "merge" &&
+                primaryAction !== "enable-auto-merge"
+              }
+              approvalAdvisory={approvalAdvisory}
+              onFinishReview={() => setOpenReviewRequest((count) => count + 1)}
+              onApproved={refreshDetail}
+            />
+          ) : null}
           {detail ? (
             <PullRequestActionsMenu
               environmentId={environmentId}
@@ -2186,7 +2245,10 @@ export function PullRequestDetailPanel({
                 />
                 <SharedTooltipTrigger
                   render={
-                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                    <span
+                      className="min-w-0 flex-1 truncate font-medium text-foreground"
+                      dir={textDirection(detail.title)}
+                    >
                       {detail.title}
                     </span>
                   }
@@ -2318,16 +2380,17 @@ export function PullRequestDetailPanel({
                   value={item.value}
                   className="@container/pr-tab flex-1"
                   onPointerEnter={
-                    (item.value === "code" || pullRequestTabUsesActivity(item.value))
+                    item.value === "code" || pullRequestTabUsesActivity(item.value)
                       ? () => {
                           clearTimeout(codeIntentTimer.current);
-                          codeIntentTimer.current = setTimeout(() => handleTabIntent(item.value), 150);
+                          codeIntentTimer.current = setTimeout(
+                            () => handleTabIntent(item.value),
+                            150,
+                          );
                         }
                       : undefined
                   }
-                  onPointerLeave={
-                    () => clearTimeout(codeIntentTimer.current)
-                  }
+                  onPointerLeave={() => clearTimeout(codeIntentTimer.current)}
                   onFocus={() => handleTabIntent(item.value)}
                 >
                   <item.icon aria-hidden className="hidden @max-[4.25em]/pr-tab:block" />
@@ -2336,6 +2399,72 @@ export function PullRequestDetailPanel({
               ))}
             </ToggleGroup>
           </nav>
+        ) : null}
+        {detail && tab === "timeline" ? (
+          <div className="col-span-2 px-4 pb-2">
+            <PullRequestMetaLine className="gap-3 text-caption text-muted-foreground">
+              <span
+                className="inline-flex items-center gap-1"
+                aria-label={
+                  activityError
+                    ? gt`Comments unavailable`
+                    : gt`${plural(
+                        { count: detail.commentCount },
+                        {
+                          one: part`${{ formatted: detail.commentCount.toLocaleString() }} comment`,
+                          other: part`${{ formatted: detail.commentCount.toLocaleString() }} comments`,
+                        },
+                      )}`
+                }
+              >
+                <MessageSquareIcon aria-hidden className="size-3" />
+                {activityError ? "-" : activityPending ? "…" : detail.commentCount.toLocaleString()}
+              </span>
+              <span
+                className="inline-flex items-center gap-1"
+                aria-label={
+                  activityError
+                    ? gt`Commits unavailable`
+                    : gt`${plural(
+                        { count: detail.commits.length },
+                        {
+                          one: part`${{ formatted: detail.commits.length.toLocaleString() }} commit`,
+                          other: part`${{ formatted: detail.commits.length.toLocaleString() }} commits`,
+                        },
+                      )}`
+                }
+              >
+                <GitCommitHorizontalIcon aria-hidden className="size-3" />
+                {activityError
+                  ? "-"
+                  : activityPending
+                    ? "…"
+                    : detail.commits.length.toLocaleString()}
+              </span>
+              {detail.reviewDecision ? (
+                <PullRequestReviewDecisionGlyph decision={detail.reviewDecision} labeled />
+              ) : approvalCount > 0 ? (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1",
+                    pullRequestReviewOutcomeToneClassName("approved"),
+                  )}
+                >
+                  <PullRequestReviewOutcomeIcon outcome="approved" className="size-3" />
+                  <span aria-hidden>{approvalCount.toLocaleString()}</span>
+                  <span className="sr-only">
+                    {gt`${plural(
+                      { count: approvalCount },
+                      {
+                        one: part`${{ formatted: approvalCount.toLocaleString() }} approval`,
+                        other: part`${{ formatted: approvalCount.toLocaleString() }} approvals`,
+                      },
+                    )}`}
+                  </span>
+                </span>
+              ) : null}
+            </PullRequestMetaLine>
+          </div>
         ) : null}
       </div>
       <div

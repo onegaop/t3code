@@ -25,6 +25,7 @@ import {
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 
 export interface ThreadDetailsCardLayout {
   /** Sections a squeezed card hides whole; they carry `data-thread-details-unit`. */
@@ -76,6 +77,7 @@ export function ThreadDetailsCard({
   children: (layout: ThreadDetailsCardLayout) => ReactNode;
 }) {
   const gt = useGT();
+  const ownerDocument = useOwnerWindow().document;
   const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const canvas = useChatCanvas();
   const preferredPlacement = canvas?.preferredDetailsCard ?? null;
@@ -312,7 +314,7 @@ export function ThreadDetailsCard({
         data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
         initialFocus={() => {
           if (onFocusRequest?.()) return false;
-          requestWorkspaceFocus({ area: "details" });
+          requestWorkspaceFocus({ area: "details" }, ownerDocument);
           return false;
         }}
         anchor={anchor}

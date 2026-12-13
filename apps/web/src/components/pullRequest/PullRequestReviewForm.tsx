@@ -10,7 +10,12 @@ import { useEffect, type RefObject } from "react";
 
 import { m } from "~/i18n/messages";
 
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
+import {
+  SpeechTextField,
+  TextFieldDictationCover,
+  TextFieldSpeechControls,
+  type TextFieldSpeech,
+} from "~/speech/useTextFieldSpeech";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 
@@ -30,6 +35,7 @@ import {
 } from "./PullRequestMarkdownTextarea";
 
 import type { ChangeRequestTermKind } from "./changeRequestTerm";
+import { ApprovalNote } from "./pullRequestPresentation";
 
 const sent = (term: ChangeRequestTermKind): Record<PullRequestReviewVerdict, string> => ({
   comment: m(msg`Review submitted`),
@@ -49,6 +55,8 @@ export function PullRequestReviewForm({
   headSha,
   completionScope,
   verdict,
+  approvalAdvisory,
+  SpeechField = SpeechTextField,
   term,
   requestChangesSummaryRequired,
   textareaRef,
@@ -65,6 +73,8 @@ export function PullRequestReviewForm({
   headSha: string | undefined;
   completionScope: PullRequestCompletionScope | null;
   verdict: PullRequestReviewVerdict;
+  approvalAdvisory: boolean;
+  SpeechField?: typeof SpeechTextField;
   term: ChangeRequestTermKind;
   requestChangesSummaryRequired: boolean;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -79,20 +89,6 @@ export function PullRequestReviewForm({
   const body = usePullRequestReviewStore((store) => store.summaries[reviewKey] ?? "");
   const removeComments = usePullRequestReviewStore((store) => store.removeComments);
   const setSummary = usePullRequestReviewStore((store) => store.setSummary);
-  const speech = useTextFieldSpeech({
-    environmentId,
-    projectId: reference.projectId,
-    ownerKey: JSON.stringify(["pr-review", environmentId, reviewKey]),
-    text: body,
-    textareaRef,
-    onTextChange: (text) => setSummary(reviewKey, text),
-    disabled: !active || pending,
-  });
-  const { cancel } = speech;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- discards a recording when the hidden form can no longer be submitted
-  useEffect(() => {
-    if (!active) cancel();
-  }, [active, cancel]);
   const clearSummary = usePullRequestReviewStore((store) => store.clearSummary);
   const clearComments = usePullRequestReviewStore((store) => store.clear);
   const submitReview = useAtomCommand(pullRequestEnvironment.submitReview, {
@@ -154,62 +150,96 @@ export function PullRequestReviewForm({
       : gt`Summarize your review or add line comments`;
 
   return (
-    <>
-      <PullRequestMarkdownTextarea
-        ref={textareaRef}
-        completionScope={completionScope}
-        rows={3}
-        readOnly={speech.freezesEditor}
-        value={speech.displayText}
-        placeholder={placeholder}
-        aria-label={gt`Review summary`}
-        onValueChange={(next) => setSummary(reviewKey, next)}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return;
-          // Approving takes no words, so the chord submits an empty summary too.
-          if (isCommentSubmitShortcut(event, body, pending || speech.preparing, true)) {
-            event.preventDefault();
-            event.stopPropagation();
-            speech.submitAfterDictation((text) => void submit(text));
-          }
-        }}
-      />
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {comments.length > 0 ? (
-            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-row border border-border py-0.5 pr-0.5 pl-2 text-meta text-muted-foreground">
-              <MessageSquareIcon aria-hidden className="size-3.5 shrink-0" />
-              <span className="truncate">
-                {gt`${plural(
-                  { count: comments.length },
-                  {
-                    one: part`${{ count: comments.length }} line comment`,
-                    other: part`${{ count: comments.length }} line comments`,
-                  },
-                )}`}
-              </span>
-              <Button
-                size="icon-micro"
-                variant="ghost-muted"
-                aria-label={gt`Discard pending line comments`}
-                disabled={pending}
-                onClick={() => clearComments(reviewKey)}
-              >
-                <XIcon className="size-3" />
-              </Button>
-            </span>
+    <SpeechField
+      environmentId={environmentId}
+      projectId={reference.projectId}
+      ownerKey={JSON.stringify(["pr-review", environmentId, reviewKey])}
+      text={body}
+      textareaRef={textareaRef}
+      onTextChange={(text) => setSummary(reviewKey, text)}
+      disabled={!active || pending}
+    >
+      {(speech) => (
+        <>
+          <CancelHiddenReviewDictation active={active} cancel={speech.cancel} />
+          <TextFieldDictationCover speech={speech}>
+            <PullRequestMarkdownTextarea
+              ref={textareaRef}
+              completionScope={completionScope}
+              rows={3}
+              readOnly={speech.freezesEditor}
+              value={speech.displayText}
+              placeholder={placeholder}
+              aria-label={gt`Review summary`}
+              onValueChange={(next) => setSummary(reviewKey, next)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return;
+                // Approving takes no words, so the chord submits an empty summary too.
+                if (isCommentSubmitShortcut(event, body, pending || speech.preparing, true)) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  speech.submitAfterDictation((text) => void submit(text));
+                }
+              }}
+            />
+          </TextFieldDictationCover>
+          {approvalAdvisory && verdict === "approve" ? (
+            <p className="mt-2 text-meta text-muted-foreground">
+              <ApprovalNote />
+            </p>
           ) : null}
-          <TextFieldSpeechControls speech={speech} disabled={pending} />
-        </div>
-        <Button
-          size="xs"
-          disabled={speech.preparing || pending || (!canSubmit && !speech.blocksSubmission)}
-          onClick={() => speech.submitAfterDictation((text) => void submit(text))}
-        >
-          {pending ? gt`Submitting...` : gt`Submit review`}
-          <PullRequestSubmitKeyHint />
-        </Button>
-      </div>
-    </>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {comments.length > 0 ? (
+                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-row border border-border py-0.5 pr-0.5 pl-2 text-meta text-muted-foreground">
+                  <MessageSquareIcon aria-hidden className="size-3.5 shrink-0" />
+                  <span className="truncate">
+                    {gt`${plural(
+                      { count: comments.length },
+                      {
+                        one: part`${{ count: comments.length }} line comment`,
+                        other: part`${{ count: comments.length }} line comments`,
+                      },
+                    )}`}
+                  </span>
+                  <Button
+                    size="icon-micro"
+                    variant="ghost-muted"
+                    aria-label={gt`Discard pending line comments`}
+                    disabled={pending}
+                    onClick={() => clearComments(reviewKey)}
+                  >
+                    <XIcon className="size-3" />
+                  </Button>
+                </span>
+              ) : null}
+              <TextFieldSpeechControls speech={speech} disabled={pending} />
+            </div>
+            <Button
+              size="xs"
+              disabled={speech.preparing || pending || (!canSubmit && !speech.blocksSubmission)}
+              onClick={() => speech.submitAfterDictation((text) => void submit(text))}
+            >
+              {pending ? gt`Submitting...` : gt`Submit review`}
+              <PullRequestSubmitKeyHint />
+            </Button>
+          </div>
+        </>
+      )}
+    </SpeechField>
   );
+}
+
+function CancelHiddenReviewDictation({
+  active,
+  cancel,
+}: {
+  active: boolean;
+  cancel: TextFieldSpeech["cancel"];
+}) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- discards a recording when the hidden form can no longer be submitted
+  useEffect(() => {
+    if (!active) cancel();
+  }, [active, cancel]);
+  return null;
 }

@@ -247,7 +247,10 @@ const layerPersistenceTest = Layer.merge(
           try: () => saveAgentAwarenessRegistrationRecord(record),
           catch: storageFailure,
         }),
-      clearAgentAwarenessRegistrationRecord: unexpectedStorage(),
+      clearAgentAwarenessRegistrationRecord: Effect.tryPromise({
+        try: () => clearAgentAwarenessRegistrationRecord(),
+        catch: storageFailure,
+      }),
       loadRecentThreadShortcuts: unexpectedStorage(),
       saveRecentThreadShortcuts: unexpectedStorage,
     }),
@@ -265,8 +268,16 @@ const layerPersistenceTest = Layer.merge(
   ),
 );
 
+const realFetch = globalThis.fetch;
+const relayFetch: typeof globalThis.fetch = (input, init) => {
+  if (globalThis.fetch === realFetch) {
+    throw new Error("The registration test must install a relay response fixture.");
+  }
+  return globalThis.fetch(input, init);
+};
 const layerRelayTest = ManagedRelayLayer.layer("https://relay.example.test").pipe(
   Layer.provide(Layer.mergeAll(FetchHttpClient.layer, Dpop.layer)),
+  Layer.provide(Layer.succeed(FetchHttpClient.Fetch, relayFetch)),
   Layer.merge(layerPersistenceTest),
 );
 
@@ -566,6 +577,7 @@ describe("makeRelayDeviceRegistrationRequest", () => {
   });
 
   it.effect("continues queued device registration after a failed auth lookup", () => {
+    stubRelayFetch();
     Constants.expoConfig!.extra = {
       relay: {
         url: "https://relay.example.test/",

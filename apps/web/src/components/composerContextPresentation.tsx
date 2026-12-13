@@ -1,6 +1,10 @@
 import ChatMarkdown from "./ChatMarkdown";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
-import { isUserAuthoredReviewComment } from "@t3tools/shared/reviewCommentFormat";
+import {
+  isFileQuoteReviewComment,
+  isFileReviewSectionId,
+  isUserAuthoredReviewComment,
+} from "@t3tools/shared/reviewCommentFormat";
 import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
 import type {
   ChatAttachment,
@@ -13,7 +17,7 @@ import type {
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@t3tools/shared/video";
-import { MessageCircleIcon, MousePointerClickIcon } from "lucide-react";
+import { MessageCircleIcon, MousePointerClickIcon, QuoteIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, use } from "react";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
@@ -344,14 +348,25 @@ function ReviewCommentContextChip(props: {
   kind: ContextChipKind;
 }) {
   const messages = useMessages();
+  const isFileQuote = !props.isPullRequest && isFileQuoteReviewComment(props.record);
   return (
     <ContextChip
-      icon={props.isPullRequest ? <PullRequestGlyph.pullRequest /> : <MessageCircleIcon />}
+      icon={
+        props.isPullRequest ? (
+          <PullRequestGlyph.pullRequest />
+        ) : isFileQuote ? (
+          <QuoteIcon />
+        ) : (
+          <MessageCircleIcon />
+        )
+      }
       label={reviewCommentContextLabel(props.record, messages)}
       kindLabel={
         props.isPullRequest
           ? pullRequestContextKindLabel(props.record, messages)
-          : msg("Review comment")
+          : isFileQuote
+            ? msg("File excerpt")
+            : msg("Review comment")
       }
       details={<ComposerReviewCommentDetails comment={props.record} />}
       detailsMode={props.detailsMode}
@@ -428,6 +443,10 @@ const USER_MESSAGE_MARKDOWN: MarkdownExtensions = { userMessage: true, leadingWh
 
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
   const messages = useMessages();
+  const previewName =
+    isFileReviewSectionId(comment.sectionId) || (comment.fenceLanguage ?? "diff") !== "diff"
+      ? comment.filePath || `review.${comment.fenceLanguage || "txt"}`
+      : "review.diff";
   return (
     <div className="space-y-2 overflow-hidden rounded-card border border-border bg-popover p-3">
       <div className="space-y-1">
@@ -448,10 +467,7 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
       ) : null}
       {comment.diff.trim() ? (
         <div className="flex h-64 min-h-0 flex-col overflow-hidden rounded-md border border-border">
-          <ReadOnlySourcePreview
-            name={`review.${comment.fenceLanguage ?? "diff"}`}
-            text={comment.diff}
-          />
+          <ReadOnlySourcePreview name={previewName} text={comment.diff} />
         </div>
       ) : null}
     </div>

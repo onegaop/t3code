@@ -3,13 +3,18 @@ import { SendIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
+import {
+  TextFieldDictationCover,
+  TextFieldSpeechControls,
+  useTextFieldSpeech,
+} from "~/speech/useTextFieldSpeech";
 
 import { Button } from "../ui/button";
 import {
   PullRequestMarkdownTextarea,
   type PullRequestCompletionScope,
 } from "../pullRequest/PullRequestMarkdownTextarea";
+import { trimCommentBody } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestSubmitKeyHint } from "../pullRequest/PullRequestSubmitKeyHint";
 
 /**
@@ -60,7 +65,7 @@ export function useWorkItemCommentForm<Action extends string = never>({
   }, [active, cancel]);
 
   const submit = async (action: Action | "comment", text: string) => {
-    const trimmed = text.trim();
+    const trimmed = trimCommentBody(text);
     if (trimmed.length === 0 || locked) return;
     setSubmitting(action);
     try {
@@ -104,31 +109,33 @@ export function WorkItemCommentForm<Action extends string = never>({
   const { speech } = form;
   return (
     <div className="space-y-2">
-      <PullRequestMarkdownTextarea
-        ref={textareaRef}
-        completionScope={completionScope}
-        // Lock while posting because success clears the draft.
-        disabled={form.locked}
-        readOnly={speech.freezesEditor}
-        value={speech.displayText}
-        rows={3}
-        placeholder={placeholder}
-        aria-label={label}
-        onValueChange={form.setBody}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-          if (
-            event.key === "Enter" &&
-            (event.metaKey || event.ctrlKey) &&
-            !event.shiftKey &&
-            !event.altKey
-          ) {
-            event.preventDefault();
-            event.stopPropagation();
-            if (!event.repeat) form.submit("comment");
-          }
-        }}
-      />
+      <TextFieldDictationCover speech={speech}>
+        <PullRequestMarkdownTextarea
+          ref={textareaRef}
+          completionScope={completionScope}
+          // Lock while posting because success clears the draft.
+          disabled={form.locked}
+          readOnly={speech.freezesEditor}
+          value={speech.displayText}
+          rows={3}
+          placeholder={placeholder}
+          aria-label={label}
+          onValueChange={form.setBody}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (
+              event.key === "Enter" &&
+              (event.metaKey || event.ctrlKey) &&
+              !event.shiftKey &&
+              !event.altKey
+            ) {
+              event.preventDefault();
+              event.stopPropagation();
+              if (!event.repeat) form.submit("comment");
+            }
+          }}
+        />
+      </TextFieldDictationCover>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <TextFieldSpeechControls speech={speech} disabled={form.locked} />
         {children}

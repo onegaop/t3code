@@ -39,6 +39,7 @@ import { beginLayoutContentDrag, beginLayoutTabDrag } from "../../layout/layoutD
 import { THREAD_TERMINAL_SURFACE_ID } from "../../layout/layoutModel";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -94,6 +95,7 @@ interface ChatHeaderProps {
    * tabs truncate before they run under them. Unset keeps the default room.
    */
   trailingInset?: number | null | undefined;
+  onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
   /** The chat's terminal pane while hidden (cmd+J): its notch offers it back. */
@@ -128,6 +130,7 @@ export const ChatHeader = memo(function ChatHeader({
   onOpenThread,
   rightPanelOpen,
   trailingInset,
+  onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
   hiddenTerminal,
@@ -146,12 +149,17 @@ export const ChatHeader = memo(function ChatHeader({
   const ghostOf = useLayoutTabGhostOf(ghostShown ? layoutTabId : null);
   const ghostParent = useQuietThreadShell(ghostOf);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const layoutMenuItems = () =>
-    layoutTabId === null
+  const layoutMenuItems = () => [
+    ...(layoutTabId === null
       ? []
-      : buildLayoutTabMenuItems(useLayoutStore.getState().layout, layoutTabId, keybindings);
+      : buildLayoutTabMenuItems(useLayoutStore.getState().layout, layoutTabId, keybindings)),
+    ...(onNewThreadInProject === undefined || activeProject === null
+      ? []
+      : [{ id: "new-thread-in-project", label: gt`New thread in this project` }]),
+  ];
   const runLayoutMenuAction = (id: string) => {
-    if (layoutTabId !== null && isLayoutTabMenuId(id)) runLayoutTabMenuAction(id, layoutTabId);
+    if (id === "new-thread-in-project") onNewThreadInProject?.();
+    else if (layoutTabId !== null && isLayoutTabMenuId(id)) runLayoutTabMenuAction(id, layoutTabId);
   };
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
@@ -255,6 +263,7 @@ export const ChatHeader = memo(function ChatHeader({
     leadingItems: layoutMenuItems,
     onLeadingAction: runLayoutMenuAction,
     onNewSideChat,
+    shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command),
   });
   const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (isTrailingDoubleClick(event.detail)) return;

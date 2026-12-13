@@ -1,3 +1,4 @@
+import { T, Var } from "gt-react";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -20,6 +21,7 @@ import {
   usePullRequestResolutionState,
 } from "~/state/sourceControlActions";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { parsePullRequestReference } from "@t3tools/client-runtime/pull-request-link-input";
 import {
   getSourceControlPresentation,
@@ -306,13 +308,19 @@ export function PullRequestThreadDialog({
             <div className="rounded-card surface-panel p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-sm text-strong-foreground">
+                  <p
+                    className="truncate font-medium text-sm text-strong-foreground"
+                    dir={textDirection(resolvedPullRequest.title)}
+                  >
                     {resolvedPullRequest.title}
                   </p>
                   <div className="text-muted-foreground text-meta">
                     <p>#{resolvedPullRequest.number}</p>
                     <p className="truncate">
-                      {resolvedPullRequest.headBranch} to {resolvedPullRequest.baseBranch}
+                      <T>
+                        <Var>{resolvedPullRequest.headBranch}</Var> to{" "}
+                        <Var>{resolvedPullRequest.baseBranch}</Var>
+                      </T>
                     </p>
                   </div>
                 </div>
@@ -345,7 +353,7 @@ export function PullRequestThreadDialog({
             </div>
           ) : null}
 
-          {errorMessage ? <p className="text-destructive text-xs">{errorMessage}</p> : null}
+          {errorMessage ? <p className="text-destructive text-meta">{errorMessage}</p> : null}
         </DialogPanel>
         <DialogFooter>
           <Button

@@ -1,31 +1,26 @@
 import { createRef } from "react";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
+import { SpeechTextField } from "~/speech/useTextFieldSpeech";
+import { pullRequestEnvironment } from "~/state/pullRequests";
 import { act, render } from "../../../test/render";
 import { PullRequestReviewForm } from "./PullRequestReviewForm";
 import { pullRequestReviewKey, usePullRequestReviewStore } from "./pullRequestReviewStore";
 
-const mocks = vi.hoisted(() => ({
-  submit: vi.fn().mockResolvedValue({ _tag: "Success" }),
-  queue: vi.fn<(submit: (text: string) => void) => void>(),
-}));
-vi.mock("~/speech/useTextFieldSpeech", () => ({
-  TextFieldSpeechControls: () => null,
-  useTextFieldSpeech: () => ({
-    blocksSubmission: true,
-    displayText: "",
-    submitAfterDictation: mocks.queue,
-  }),
-}));
-vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => mocks.submit }));
-vi.mock(import("~/state/pullRequests"), async (original) => ({
-  ...(await original()),
-  pullRequestEnvironment: { submitReview: {} } as never,
-}));
+const queue = vi.fn<(submit: (text: string) => void) => void>();
+
+function QueuedSpeechField({ children, ...props }: Parameters<typeof SpeechTextField>[0]) {
+  return (
+    <SpeechTextField {...props}>
+      {(speech) => children({ ...speech, blocksSubmission: true, submitAfterDictation: queue })}
+    </SpeechTextField>
+  );
+}
 
 it("submits only the line comments still in the draft when dictation finishes", async () => {
-  mocks.submit.mockClear();
-  mocks.queue.mockClear();
+  using submit = vi.spyOn(pullRequestEnvironment.submitReview, "run").mockReturnValue(Effect.void);
+  queue.mockClear();
   const reference = { projectId: ProjectId.make("test"), repository: "test/repo", number: 1 };
   const key = pullRequestReviewKey(reference);
   const store = usePullRequestReviewStore.getState();
@@ -46,6 +41,8 @@ it("submits only the line comments still in the draft when dictation finishes", 
       term="pr"
       verdict="comment"
       requestChangesSummaryRequired={false}
+      approvalAdvisory={false}
+      SpeechField={QueuedSpeechField}
       textareaRef={createRef()}
       pending={false}
       onPendingChange={vi.fn()}
@@ -55,8 +52,9 @@ it("submits only the line comments still in the draft when dictation finishes", 
   );
   await screen.getByRole("button", { name: "Submit review" }).click();
   await act(() => store.clear(key));
-  await act(() => mocks.queue.mock.calls[0]![0]("Dictated summary"));
-  expect(mocks.submit).toHaveBeenCalledWith(
+  await act(() => queue.mock.calls[0]![0]("Dictated summary"));
+  expect(submit).toHaveBeenCalledWith(
+    expect.anything(),
     expect.objectContaining({
       input: expect.objectContaining({
         body: "Dictated summary",

@@ -662,7 +662,7 @@ export function ComposerEffortColumn(props: {
 }
 
 const FOOTER_SEGMENT =
-  "justify-center rounded-control text-meta data-checked:surface-selected data-checked:text-foreground";
+  "justify-center rounded-control text-meta data-checked:surface-selected data-checked:text-foreground forced-colors:data-checked:outline-2 forced-colors:data-checked:outline-solid forced-colors:data-checked:-outline-offset-2 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:data-checked:focus-visible:outline-4 forced-colors:data-checked:focus-visible:outline-double forced-colors:data-checked:focus-visible:-outline-offset-4";
 
 function SpeedSegment(props: {
   checked: boolean;

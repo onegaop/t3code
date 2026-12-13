@@ -115,6 +115,8 @@ export function GitCommitDialog({
   onOpenChange,
   gitStatus,
   availabilityMessage,
+  filesError,
+  onRetryFiles,
   isDefaultRef,
   canWriteSourceControl,
   canChangeThreadBranch,
@@ -130,6 +132,8 @@ export function GitCommitDialog({
   onOpenChange: (open: boolean) => void;
   gitStatus: VcsStatusResult | null;
   availabilityMessage?: string | undefined;
+  filesError?: string | null;
+  onRetryFiles?: () => void;
   isDefaultRef: boolean;
   canWriteSourceControl: boolean;
   /** A new branch also moves the thread onto it. */
@@ -213,7 +217,24 @@ export function GitCommitDialog({
           <DialogTitle>{gt`Commit changes`}</DialogTitle>
         </DialogHeader>
         <DialogPanel>
-          {availabilityMessage ? <p role="status" className="mb-2 text-meta text-muted-foreground">{availabilityMessage}</p> : null}
+          {availabilityMessage ? (
+            <p role="status" className="mb-2 text-meta text-muted-foreground">
+              {availabilityMessage}
+            </p>
+          ) : null}
+          {filesError ? (
+            <div
+              role="alert"
+              className="mb-2 flex items-center justify-between gap-2 text-meta text-destructive"
+            >
+              <span className="min-w-0 break-words">{filesError}</span>
+              {onRetryFiles ? (
+                <Button size="xs" variant="secondary" onClick={onRetryFiles}>
+                  <T>Retry</T>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {folderName ? (
             <p className="mb-3 flex min-w-0 gap-1.5 text-meta">
               <span className="shrink-0 text-muted-foreground">

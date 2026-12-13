@@ -134,7 +134,19 @@ export function PullRequestActionsMenu({
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   pullRequestKey: string;
-  detail: PullRequestDetail;
+  detail: Pick<
+    PullRequestDetail,
+    | "url"
+    | "author"
+    | "repository"
+    | "state"
+    | "isDraft"
+    | "headBranch"
+    | "capabilities"
+    | "viewerPermissions"
+    | "mergeQueue"
+    | "maintainerCanModify"
+  >;
   /** When the detail was last read; the detail itself keeps its older stamp across refreshes. */
   observedAt: number | undefined;
   terminology: ChangeRequestTerminology;
@@ -451,7 +463,7 @@ export function PullRequestActionsMenu({
             {autoMergeArmed && can("disable-auto-merge") ? (
               <MenuItem disabled={actionPending} onClick={() => void perform("disable-auto-merge")}>
                 <PullRequestGlyph.merged className="size-3.5" />
-                <T>Disable auto-merge</T>
+                {detail.mergeQueue ? <T>Remove from queue</T> : <T>Disable auto-merge</T>}
               </MenuItem>
             ) : showsAutoMerge ? (
               <MenuItem

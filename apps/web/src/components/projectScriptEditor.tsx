@@ -430,7 +430,7 @@ function ProjectScriptEditorForm({
       setKeybinding("");
       return;
     }
-    const next = keybindingFromKeyboardEvent(event, navigator.platform);
+    const next = keybindingFromKeyboardEvent(event, navigator.platform, { layoutCharacter: true });
     if (!next) return;
     setKeybinding(next);
   };
@@ -579,7 +579,7 @@ function ProjectScriptEditorForm({
                               type="button"
                               className={`relative flex flex-col items-center gap-2 rounded-item border px-2 py-2 text-xs ${
                                 isSelected
-                                  ? "border-border surface-selected-soft text-strong-foreground"
+                                  ? "border-border surface-selected-soft text-strong-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
                                   : "border-border/70 surface-card-settings hover:surface-ghost-hover"
                               }`}
                               onClick={() => {
@@ -597,6 +597,7 @@ function ProjectScriptEditorForm({
                   </Popover>
                   <Input
                     id="script-name"
+                    dir="auto"
                     ref={nameInputRef}
                     placeholder={gt({ context: "example action name" })`Test`}
                     value={name}

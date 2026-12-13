@@ -60,6 +60,21 @@ describe("DesktopEnvironment", () => {
     }),
   );
 
+  it.effect("isolates macOS application data from the normal user profile when requested", () =>
+    Effect.gen(function* () {
+      const packaged = { isPackaged: true };
+      const ordinary = yield* makeEnvironment(packaged);
+      const isolated = yield* makeEnvironment(packaged, {
+        T3CODE_DESKTOP_APP_DATA_DIR: "/tmp/t3-profile-test",
+        T3CODE_HOME: "/tmp/t3-state-test",
+      });
+
+      assert.equal(ordinary.appDataDirectory, "/Users/alice/Library/Application Support");
+      assert.equal(isolated.appDataDirectory, "/tmp/t3-profile-test");
+      assert.equal(isolated.stateDir, "/tmp/t3-state-test/userdata");
+    }),
+  );
+
   it.effect("keeps implicit development state separate from production state", () =>
     Effect.gen(function* () {
       const development = yield* makeEnvironment(

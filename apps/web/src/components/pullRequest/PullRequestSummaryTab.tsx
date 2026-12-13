@@ -71,9 +71,9 @@ import {
   PullRequestLabelChip,
   PullRequestReviewOutcomeBadge,
 } from "./pullRequestPresentation";
-import { PullRequestLabelPicker } from "./PullRequestLabelPicker";
 import { WorkItemFacts } from "../workItem/WorkItemFacts";
 import { PullRequestThreadReplyForm, ReviewThreadCard } from "./PullRequestReviewAnnotation";
+import { PullRequestLabelPicker } from "./PullRequestLabelPicker";
 import { PullRequestActivityUnavailableState } from "./PullRequestActivityUnavailableState";
 import {
   filterPullRequestConversationItems,

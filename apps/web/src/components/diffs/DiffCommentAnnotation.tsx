@@ -13,10 +13,11 @@ import {
 } from "~/components/pullRequest/PullRequestMarkdownTextarea";
 import {
   SpeechTextField,
+  TextFieldDictationCover,
   TextFieldSpeechControls,
   type TextFieldSpeech,
 } from "~/speech/useTextFieldSpeech";
-import { textDirection } from "~/textDirection";
+import { markdownProseDirection } from "~/textDirection";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { formatElapsedDurationLabel } from "~/timestampFormat";
 
@@ -180,7 +181,7 @@ export function DiffCommentAnnotation({
           />
         </div>
         <p
-          dir={textDirection(displayedText)}
+          dir={markdownProseDirection(displayedText)}
           className="min-w-0 px-2.5 pt-1.5 pb-2.5 whitespace-pre-wrap text-body leading-5"
         >
           {displayedText}
@@ -229,33 +230,35 @@ export function DiffCommentAnnotation({
         meta={reviewCommentRangeText(rangeLabel, messages)}
         stateLabel={stateLabel}
       />
-      <PullRequestMarkdownTextarea
-        ref={textareaRef}
-        completionScope={completionScope}
-        readOnly={speech?.freezesEditor}
-        autoFocus={focusOnMount}
-        size="sm"
-        value={speech?.displayText ?? displayedText}
-        dir={textDirection(displayedText)}
-        placeholder={placeholder ?? gt`Add a comment…`}
-        aria-label={gt`Comment on lines ${{ rangeLabel: reviewCommentRangeText(rangeLabel, messages) }}`}
-        onValueChange={onTextChange ?? setLocalDraftText}
-        onFocus={(event) => {
-          const end = event.currentTarget.value.length;
-          event.currentTarget.setSelectionRange(end, end);
-        }}
-        onKeyDown={(event) => {
-          // Unclaimed, an IME Escape would close the right panel sheet or leave the pull requests page.
-          if (event.nativeEvent.isComposing || event.keyCode === 229) {
-            event.stopPropagation();
-            return;
-          }
-          if (isCommentSubmitShortcut(event, trimmedText, pending, speech?.blocksSubmission)) {
-            event.preventDefault();
-            submit(speech, onComment);
-          }
-        }}
-      />
+      <TextFieldDictationCover speech={speech}>
+        <PullRequestMarkdownTextarea
+          ref={textareaRef}
+          completionScope={completionScope}
+          readOnly={speech?.freezesEditor}
+          autoFocus={focusOnMount}
+          size="sm"
+          value={speech?.displayText ?? displayedText}
+          dir={markdownProseDirection(displayedText)}
+          placeholder={placeholder ?? gt`Add a comment…`}
+          aria-label={gt`Comment on lines ${{ rangeLabel: reviewCommentRangeText(rangeLabel, messages) }}`}
+          onValueChange={onTextChange ?? setLocalDraftText}
+          onFocus={(event) => {
+            const end = event.currentTarget.value.length;
+            event.currentTarget.setSelectionRange(end, end);
+          }}
+          onKeyDown={(event) => {
+            // Unclaimed, an IME Escape would close the right panel sheet or leave the pull requests page.
+            if (event.nativeEvent.isComposing || event.keyCode === 229) {
+              event.stopPropagation();
+              return;
+            }
+            if (isCommentSubmitShortcut(event, trimmedText, pending, speech?.blocksSubmission)) {
+              event.preventDefault();
+              submit(speech, onComment);
+            }
+          }}
+        />
+      </TextFieldDictationCover>
       <div className="flex flex-wrap items-center gap-1">
         <span className="mr-auto text-micro text-dim-foreground">
           {gt`${{ shortcut }} to send`}

@@ -2,12 +2,8 @@ import { msg, T, useMessages } from "gt-react";
 import { Trash2Icon } from "lucide-react";
 import { useRef, useSyncExternalStore } from "react";
 
-import {
-  completeConfirmDialogClose,
-  readConfirmDialogState,
-  respondToConfirmDialog,
-  subscribeConfirmDialogHost,
-} from "../confirmDialog";
+import { confirmDialogsFor } from "../confirmDialog";
+import { useOwnerWindow } from "../lib/ownerWindow";
 import { returnKeyboardToFocusedPane } from "../layout/layoutPaneContext";
 import {
   AlertDialog,
@@ -61,11 +57,9 @@ function resolveConfirmDialogCopy(message: string, resolve: MessageResolver): Co
 
 export function ConfirmDialogHost() {
   const m = useMessages();
-  const state = useSyncExternalStore(
-    subscribeConfirmDialogHost,
-    readConfirmDialogState,
-    readConfirmDialogState,
-  );
+  const view = useOwnerWindow();
+  const queue = confirmDialogsFor(view);
+  const state = useSyncExternalStore(queue.subscribe, queue.read, queue.read);
 
   const openerRef = useRef<Element | null>(null);
   const { popupRef, initialFocus } = useDialogActionInitialFocus();
@@ -80,8 +74,8 @@ export function ConfirmDialogHost() {
     (state.status === "idle" ? undefined : state.confirmLabel) ?? m(msg("Confirm"));
   const showDeleteIcon =
     state.status !== "idle" && confirmVariant === "destructive" && state.deleteIcon === true;
-  const onCancel = () => respondToConfirmDialog(false);
-  const onConfirm = () => respondToConfirmDialog(true);
+  const onCancel = () => queue.respond(state, false);
+  const onConfirm = () => queue.respond(state, true);
 
   return (
     <AlertDialog
@@ -90,14 +84,14 @@ export function ConfirmDialogHost() {
         if (!open) onCancel();
       }}
       onOpenChangeComplete={(open) => {
-        if (!open) completeConfirmDialogClose();
+        if (!open) queue.completeClose(state);
       }}
     >
       <AlertDialogPopup
         ref={popupRef}
         className="sm:max-w-105"
         initialFocus={(openType) => {
-          openerRef.current = document.activeElement;
+          openerRef.current = view.document.activeElement;
           return initialFocus(openType);
         }}
         finalFocus={() => {
@@ -106,7 +100,7 @@ export function ConfirmDialogHost() {
           if (returnKeyboardToFocusedPane()) return false;
           // A chat pane takes it in its composer.
           return (
-            document.querySelector<HTMLElement>(
+            view.document.querySelector<HTMLElement>(
               "[data-layout-pane-focused] [contenteditable='true']",
             ) ?? true
           );

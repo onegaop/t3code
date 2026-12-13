@@ -6,6 +6,8 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
+import { useAtomValue } from "@effect/atom-react";
+import { hasMcpFailuresAtom } from "../../state/presentation";
 import { cn } from "../../lib/utils";
 import { observeResize } from "../../lib/observeResize";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
@@ -190,6 +192,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
+  const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
@@ -244,7 +247,17 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         <SidebarMenuItem className="shrink-0">
           <div className="flex gap-1">
             <SidebarUtilityItem
-              icon={<SettingsIcon className="size-4" />}
+              icon={
+                <span className="relative inline-flex">
+                  <SettingsIcon className="size-4" />
+                  {hasMcpFailures ? (
+                    <span
+                      aria-hidden
+                      className="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-warning ring-2 ring-sidebar"
+                    />
+                  ) : null}
+                </span>
+              }
               label={gt`Settings`}
               onClick={handleSettingsClick}
             />

@@ -116,7 +116,7 @@ export function ReactionBar({
                 return (
                   <Button
                     key={content}
-                    size="icon-sm"
+                    size="icon-fixed-xs"
                     variant={reacted ? "secondary" : "ghost"}
                     aria-pressed={reacted}
                     aria-label={pullRequestReactionName(content, messages)}

@@ -1520,13 +1520,12 @@ function CheckoutGitActionsControl({
           if (!open) setExcludedFiles(new Set());
         }}
         gitStatus={hasCurrentCommitFiles ? commitFilesStatus : null}
-        availabilityMessage={
-          isCommitFilesLoading
-            ? gt`Loading changed files…`
-            : commitFilesError
-              ? gt`Could not load changed files.`
-              : undefined
-        }
+        availabilityMessage={isCommitFilesLoading ? gt`Loading changed files…` : undefined}
+        filesError={commitFilesError}
+        onRetryFiles={() => {
+          commitFilesStatusQuery.refresh();
+          if (gitStatusError !== null) gitStatusQuery.refresh();
+        }}
         isDefaultRef={commitDialogIsDefaultRef}
         canWriteSourceControl={canWriteSourceControl}
         canChangeThreadBranch={canCreateFeatureBranch}

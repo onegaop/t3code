@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
 import { m } from "~/i18n/messages";
+import { textDirection } from "~/textDirection";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
@@ -118,7 +119,10 @@ export function WorkItemTitleEditor({
       <PullRequestDetailTitleRow className="group gap-1">
         <SharedTooltipTrigger
           render={
-            <h1 className="min-w-0 flex-1 text-title leading-(--pr-title-leading) [--pr-title-leading:1.3] wrap-anywhere text-foreground [--type-title:0.9375rem]">
+            <h1
+              className="min-w-0 flex-1 text-title leading-(--pr-title-leading) [--pr-title-leading:1.3] wrap-anywhere text-foreground [--type-title:0.9375rem]"
+              dir={textDirection(title)}
+            >
               {title}
             </h1>
           }
@@ -151,6 +155,7 @@ export function WorkItemTitleEditor({
         size="sm"
         disabled={saving}
         value={draft}
+        dir={textDirection(draft) ?? "auto"}
         aria-label={label}
         onChange={(event) => onDraftChange(event.target.value)}
         onKeyDown={(event) => {

@@ -54,7 +54,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { expandedImageKey } from "./ExpandedImagePreview";
-import { registerThreadOverlay } from "./threadOverlayRetention";
+import { registerChatOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -340,7 +340,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
 
   if (!item) return null;
   const isVideo = item.type === "video";
-  const editTarget = editing && !isVideo ? item.edit : undefined;
+  const editTarget =
+    editing && !isVideo && item.src !== null && failedImageSrc !== item.src ? item.edit : undefined;
   const openOriginalLink =
     item.originalUrl && resolveExternalWebLinkHost(item.originalUrl) !== null ? (
       <OpenMediaLink originalUrl={item.originalUrl} />
@@ -556,7 +557,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                         variant={editing ? "secondary" : "ghost"}
                         aria-label={gt`Draw on image`}
                         aria-pressed={editing}
-                        disabled={showingAccessibilityDetails || editStatus.saving}
+                        disabled={showingAccessibilityDetails || imageFailed || editStatus.saving}
                         onClick={() => (editing ? cancelEdit() : setEditing(true))}
                       />
                     }
@@ -662,7 +663,11 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                   src={item.src}
                   name={item.name}
                   mimeType={itemMimeType(item)}
-                  onError={() => setFailedImageSrc(item.src)}
+                  onError={() => {
+                    setFailedImageSrc(item.src);
+                    setEditing(false);
+                    setEditStatus({ dirty: false, saving: false });
+                  }}
                   onNaturalSize={(size) => {
                     if (item.src !== null) setNaturalSize({ src: item.src, ...size });
                   }}
@@ -762,9 +767,9 @@ function closeExpandedImagePreview(): void {
 }
 
 // Leaving the thread's route (or the chat view) drops its preview.
-registerThreadOverlay((threadKey) => {
+registerChatOverlay((shown) => {
   const current = appAtomRegistry.get(expandedImagePreviewAtom);
-  if (current !== null && current.threadKey !== threadKey) closeExpandedImagePreview();
+  if (current !== null && !shown(current.threadKey)) closeExpandedImagePreview();
 });
 
 export function ExpandedImageDialogHost({

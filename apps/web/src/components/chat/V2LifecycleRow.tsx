@@ -23,6 +23,7 @@ import ChatMarkdown from "../ChatMarkdown";
 import { sliceThoughtPreviewSource } from "./TimelineWorkEntryRow.logic";
 import * as DateTime from "effect/DateTime";
 import { WorkLogRow, WorkLogTarget, WorkLogVerb } from "./WorkLog";
+import { TimelineRowCtx } from "./timelineRowContext";
 import {
   resolveHandoffEndpoints,
   type HandoffEndpoints,
@@ -308,8 +309,8 @@ function SubagentAvatar({
     <span
       aria-hidden
       className={cn(
-        "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted ring-2 ring-background",
-        className,
+        "relative inline-flex size-6 shrink-0 items-center justify-center",
+        !plain && "rounded-full border border-border/70 bg-muted ring-2 ring-background",
       )}
     >
       {driver ? (
@@ -321,10 +322,10 @@ function SubagentAvatar({
           showBadge={showBadge}
           size="compact"
           className="z-auto"
-          iconClassName="size-3.5"
+          iconClassName={plain ? "size-4" : "size-3.5"}
         />
       ) : (
-        <BotIcon className="size-3.5 text-muted-foreground" />
+        <BotIcon className={plain ? "size-4 text-icon-muted" : "size-3.5 text-muted-foreground"} />
       )}
       {status ? (
         <span
@@ -579,7 +580,10 @@ function SubagentTimelineLink(props: {
   const panel = threadId !== null || remoteOpener?.mode === "linked";
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
-  const statusLabel = props.event?.label ?? m(subagentStatusVisual(liveStatus).label);
+  const requests = use(TimelineRowCtx).subagentRequests;
+  const request = !props.event && threadId ? requests?.get(threadId) : undefined;
+  const attention = request === "approval" ? gt`Needs approval` : request ? gt`Needs input` : null;
+  const statusLabel = props.event?.label ?? attention ?? m(subagentStatusVisual(liveStatus).label);
   const result = (agent?.result ?? props.result)?.trim();
   const progress = (agent?.progress ?? props.progress)?.trim();
   const settled = SETTLED_SUBAGENT_STATUSES.has(status ?? liveStatus);
@@ -623,7 +627,11 @@ function SubagentTimelineLink(props: {
           failed ? "text-error-foreground" : "text-dim-foreground",
         )}
       >
-        {detail === null ? null : detail.includes("/") && !detail.includes(" ") ? (
+        {attention !== null ? (
+          <span className="text-warning">{attention}</span>
+        ) : detail === null ||
+          detail === props.title ||
+          detail === statusLabel ? null : detail.includes("/") && !detail.includes(" ") ? (
           <MiddleTruncate value={detail} showTitle={false} className="flex" />
         ) : (
           <span className="block truncate">
@@ -689,15 +697,20 @@ function SubagentTimelineLink(props: {
         delay={200}
         render={
           open === null ? (
-            <div data-v2-item-type="subagent" aria-description={statusLabel} className={className}>
+            <span
+              data-v2-item-type="subagent"
+              aria-description={statusLabel}
+              className={className}
+              tabIndex={0}
+            >
               {content}
-            </div>
+            </span>
           ) : (
             <button
               type="button"
               data-v2-item-type="subagent"
-              aria-label={gt`Open ${{ title: props.title }}`}
               aria-description={statusLabel}
+              aria-label={gt`Open ${{ title: props.title }}`}
               {...trigger(open, { panel })}
               className={cn(
                 className,
