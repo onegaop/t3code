@@ -29,6 +29,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { textDirection } from "../../textDirection";
 import { getEnvironmentBrowsePlatform } from "../CommandPalette.logic";
 import { resolveTrackedFolderInput, trackedFolderDisplayPath } from "./trackedFolders.logic";
 import { Badge } from "../ui/badge";
@@ -386,7 +387,7 @@ function CheckoutRepositories({
     <>
       <SettingsRow
         leading={rootState === "git" ? <FolderGit2Icon /> : <FolderIcon />}
-        title={folderName}
+        title={<span dir={textDirection(folderName)}>{folderName}</span>}
         description={
           spansEnvironments ? (
             <>
@@ -418,7 +419,7 @@ function CheckoutRepositories({
                 key={folder.path}
                 className="rounded-none px-0 py-2 sm:px-0"
                 leading={folder.state === "git" ? <FolderGit2Icon /> : <FolderIcon />}
-                title={folder.name}
+                title={<span dir={textDirection(folder.name)}>{folder.name}</span>}
                 description={
                   <PathWithTooltip
                     display={trackedFolderDisplayPath(folder.path, member.workspaceRoot)}
@@ -607,7 +608,9 @@ function AddTrackedFolderDialog(props: {
                   }
                 >
                   <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 truncate">{entry.name}</span>
+                  <span className="min-w-0 truncate" dir={textDirection(entry.name)}>
+                    {entry.name}
+                  </span>
                 </ContentButton>
               ))}
               {browseQuery.error ? (

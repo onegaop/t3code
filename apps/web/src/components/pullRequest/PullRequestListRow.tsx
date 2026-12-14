@@ -98,7 +98,9 @@ export function PullRequestRowLines({
       <span
         className={cn(
           "flex min-w-0 items-center",
-          page ? "gap-2 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1" : "gap-1.5",
+          page
+            ? "gap-2 @max-md/issue-list:flex-wrap @max-md/issue-list:gap-y-1 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1"
+            : "gap-1.5",
         )}
       >
         {page ? null : number}
@@ -106,7 +108,7 @@ export function PullRequestRowLines({
           className={cn(
             "min-w-0 truncate text-body text-foreground",
             page
-              ? "font-normal @max-md/pr-list:line-clamp-2 @max-md/pr-list:w-full @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere"
+              ? "font-normal @max-md/issue-list:w-full @max-md/issue-list:line-clamp-2 @max-md/issue-list:whitespace-normal @max-md/issue-list:wrap-anywhere @max-md/pr-list:line-clamp-2 @max-md/pr-list:w-full @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere"
               : "font-medium",
           )}
           dir={textDirection(title)}
@@ -125,11 +127,12 @@ export function PullRequestRowLines({
         className={cn(
           "flex min-w-0 items-center gap-1.5 overflow-hidden text-muted-foreground",
           page ? "text-meta @max-md/pr-list:flex-wrap" : "text-caption",
+          metaStatus && "@max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1",
           metaClassName,
         )}
       >
         {meta}
-        {page ? (
+        {page || metaStatus ? (
           <span className="ml-auto flex min-w-0 max-w-3/5 shrink-0 items-center gap-2 pl-2 @max-md/pr-list:ml-0 @max-md/pr-list:max-w-none @max-md/pr-list:basis-full @max-md/pr-list:justify-between @max-md/pr-list:pl-0">
             {metaStatus}
             {time}
@@ -166,9 +169,10 @@ export function PullRequestRowAuthor({
 export function PullRequestRowBranches({ head, base }: { head: string; base: string }) {
   return (
     <span className="flex min-w-0 items-center gap-1 font-mono">
-      <MiddleTruncate value={head} />
-      <span className="shrink-0">→</span>
-      <MiddleTruncate value={base} className="max-w-[45%] shrink-0" />
+      {/* Cap-aligned so the mono branches sit on the sans author's baseline. */}
+      <MiddleTruncate value={head} variant="cap-aligned" />
+      <span className="shrink-0 [text-box:trim-both_cap_alphabetic]">→</span>
+      <MiddleTruncate value={base} variant="cap-aligned" className="max-w-[45%] shrink-0" />
     </span>
   );
 }

@@ -60,6 +60,47 @@ describe("DesktopUpdates", () => {
     }),
   );
 
+  it.effect("checks an extracted AppImage without allowing a local or remote install", () => {
+    const harness = makeHarness({
+      platform: "linux",
+      extractedAppImage: true,
+      beforeSetUpdateChannel: Effect.void,
+    });
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        const desktop = yield* DesktopState.DesktopState;
+        assert.isFalse(yield* Ref.get(desktop.canInstallUpdates));
+        assert.isTrue((yield* updates.check("menu")).checked);
+        const offer = yield* nextPublishedState(() =>
+          harness.emit("update-available", { version: "1.2.4" }),
+        );
+        assert.equal(offer.status, "manual");
+        assert.equal(offer.availableVersion, "1.2.4");
+        assert.isFalse(offer.enabled);
+        assert.isFalse((yield* updates.download).accepted);
+        assert.isFalse((yield* updates.install).accepted);
+        assert.equal(harness.downloadCount(), 0);
+        assert.equal(harness.quitAndInstalls(), 0);
+        const withdrawn = yield* nextPublishedState(() => harness.emit("update-not-available", {}));
+        assert.equal(withdrawn.status, "up-to-date");
+        assert.isNull(withdrawn.availableVersion);
+
+        // A manual install only saves the track. There is no guarded reinstall or release floor.
+        yield* updates.setChannel("nightly");
+        const nightly = yield* nextPublishedState(() =>
+          harness.emit("update-available", { version: "1.2.4-nightly.20261213.1" }),
+        );
+        assert.equal(nightly.status, "manual");
+        assert.equal(nightly.channel, "nightly");
+        assert.isFalse(harness.checkAllowedDowngrade.at(-1));
+        const none = yield* nextPublishedState(() => harness.emit("update-not-available", {}));
+        assert.equal(none.status, "up-to-date");
+      }),
+    ).pipe(Effect.provide(harness.layer));
+  });
+
   it.effect("re-checks an offered update without announcing it again", () => {
     const harness = makeHarness();
 
@@ -583,7 +624,7 @@ describe("DesktopUpdates", () => {
         assert.include(state.message, "may still install the next time T3 Code quits");
         assert.deepEqual(
           [...harness.installRecords.values()].map((record) => JSON.parse(record)),
-          [{ fromVersion: "1.2.3", targetVersion: "1.2.4" }],
+          [{ fromVersion: "1.2.3", startedAt: 0, targetVersion: "1.2.4" }],
         );
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
@@ -607,7 +648,7 @@ describe("DesktopUpdates", () => {
         assert.isTrue((yield* updates.install).accepted);
         assert.deepEqual(
           recordsAtStop.map((record) => JSON.parse(record)),
-          [{ fromVersion: "1.2.3", targetVersion: "1.2.4" }],
+          [{ fromVersion: "1.2.3", startedAt: 0, targetVersion: "1.2.4" }],
         );
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));

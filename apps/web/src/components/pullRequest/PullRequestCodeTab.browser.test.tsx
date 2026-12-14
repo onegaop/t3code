@@ -260,6 +260,7 @@ const tabIn =
     revealRequest: { readonly path: string; readonly nonce: number } | null = null,
     revealUrl?: string,
     onRevealSettled?: (url: string) => void,
+    reviewThreads?: PullRequestDetailView["reviewThreads"],
   ) => (
     <PullRequestCodeTab
       scrollerRef={() => {}}
@@ -275,6 +276,7 @@ const tabIn =
             ? 2
             : 1,
         capabilities: { ...detail.capabilities, viewedFiles: "host" },
+        ...(reviewThreads ? { reviewThreads } : {}),
       }}
       selectedCommitOid={null}
       onSelectedCommitChange={() => {}}
@@ -539,7 +541,6 @@ it("keeps an unfinished inline comment when a background refresh changes another
   await expect.element(screen.getByText("4 files", { exact: true })).toBeVisible();
   await expect.element(input()).toHaveValue("Unsent review note");
 });
-
 
 // regression: a source file's fold was keyed by the whole patch's hash, so any refresh dropped it
 it("keeps a source file expanded when a background refresh changes another file", async () => {
@@ -1007,7 +1008,6 @@ it("follows whitespace setting changes until the tab toggle overrides it", async
   expect(changedLines()).toBe(0);
 });
 
-
 it("keeps an unsent reply to a review conversation when a background refresh changes the diff", async () => {
   const { environmentId } = setup({ paged: false });
   mocks.withTestFile = true;
@@ -1176,4 +1176,44 @@ it("comes back at the diff scroll position it left when remounted", async () => 
   await using screen = await render(tab(0), { container: pagedContainer() });
   await expect.element(screen.getByText(/\.ts$/).first()).toBeInTheDocument();
   await vi.waitFor(() => expect(surface().scrollTop).toBe(600));
+});
+
+it("refreshes inline review pagination when comment count or cursor changes", async () => {
+  const { tab } = setup({ paged: false });
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, diffFilesCollapsed: false });
+  using _prefs = { [Symbol.dispose]: () => __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS) };
+  const container = document.createElement("div");
+  container.className = "flex h-[700px] w-[900px]";
+  const thread = (commentCount: number, nextCommentsCursor?: string) => [
+    {
+      id: "thread",
+      path: "a.ts",
+      line: 3,
+      side: "right" as const,
+      isResolved: false,
+      isOutdated: false,
+      comments: [
+        {
+          id: "c1",
+          author: { login: "r", name: null, avatarUrl: null },
+          body: "Hi",
+          createdAt: "2026-09-01T00:00:00Z",
+          url: null,
+        },
+      ],
+      commentCount,
+      ...(nextCommentsCursor ? { nextCommentsCursor } : {}),
+    },
+  ];
+  await using screen = await render(tab(0, null, undefined, undefined, thread(1)), { container });
+  await expect.element(screen.getByRole("button", { name: "Open · 1 comment" })).toBeVisible();
+  await screen.rerender(tab(0, null, undefined, undefined, thread(2)));
+  await expect.element(screen.getByRole("button", { name: "Open · 2 comments" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Load more comments", exact: true }))
+    .not.toBeInTheDocument();
+  await screen.rerender(tab(0, null, undefined, undefined, thread(2, "page-2")));
+  await expect
+    .element(screen.getByRole("button", { name: "Load more comments", exact: true }))
+    .toBeVisible();
 });

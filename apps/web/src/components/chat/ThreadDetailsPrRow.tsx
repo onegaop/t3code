@@ -552,6 +552,7 @@ export function ThreadDetailsPrRow({
       </SharedTooltipTrigger>
     ) : null;
 
+  const showChecks = detail !== null && checksRollup !== null && !conflicting && !detail.isDraft;
   const openRow = (text: string, grow = false) => (
     <SharedTooltipTrigger
       {...rowTooltip}
@@ -572,13 +573,14 @@ export function ThreadDetailsPrRow({
       }
     >
       {icon}
-      <span className={cn("min-w-0 flex-1 truncate text-left", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+      <span
+        dir={textDirection(text)}
+        className={cn("min-w-0 flex-1 truncate text-left", THREAD_DETAILS_PANEL_LABEL_CLASS)}
+      >
         {text}
       </span>
     </SharedTooltipTrigger>
   );
-
-  const showChecks = detail !== null && checksRollup !== null && !conflicting && !detail.isDraft;
 
   return (
     <>
@@ -600,25 +602,15 @@ export function ThreadDetailsPrRow({
               }
             >
               <span className="line-clamp-2 text-meta text-foreground">
-                #{number} {detail.title}
+                #{number} <bdi dir={textDirection(detail.title)}>{detail.title}</bdi>
               </span>
             </SharedTooltipTrigger>
             {showChecks && checksRollup !== null ? (
               <PullRequestChecksPopover
                 checksState={checksRollup}
                 checks={detail.checks}
-                label={
-                  <span
-                    className={cn(
-                      "truncate text-caption",
-                      checksRollup === "failing"
-                        ? "text-error-foreground"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {describePullRequestChecks(detail.checks, m)[0]}
-                  </span>
-                }
+                variant="summary"
+                render={<ThreadDetailsControl part="checks" />}
               />
             ) : null}
           </div>
@@ -627,6 +619,9 @@ export function ThreadDetailsPrRow({
             <SharedTooltipTrigger
               render={
                 <ThreadDetailsControl
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   part="meta"
                   tone={trailingAction.destructive ? "destructive" : "primary"}
                   disabled={actionPending || handoff !== null}

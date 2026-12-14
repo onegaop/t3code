@@ -1,6 +1,7 @@
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
+import { voiceMessageDuration } from "@t3tools/shared/speech";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { msg, part, plural, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { mergeProps } from "@base-ui/react/merge-props";
@@ -71,7 +72,7 @@ import {
 } from "lucide-react";
 import { Button, InlineButton } from "../ui/button";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
-import { FreshSessionRow, HandoffNote, ModelSwitchNote } from "./V2LifecycleRow";
+import { FreshSessionRow, HandoffNote, useModelSwitchNote } from "./V2LifecycleRow";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
@@ -387,18 +388,20 @@ function UserVideoAttachment({
 
 export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const item = row.projectedItem?.item;
-  return (
-    <>
-      {item?.type === "user_message" && item.freshContext ? <FreshSessionRow /> : null}
-      <UserMessageContent row={row} />
-    </>
-  );
-}
-
-function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
-  return ctx.workflowOpening?.messageId === row.message.id ? (
-    <>
+  const modelSwitch = item?.type === "user_message" ? item.modelSwitch : undefined;
+  const modelNote = useModelSwitchNote(ctx.activeThreadEnvironmentId, modelSwitch);
+  const note = row.switchHandoff ? (
+    <HandoffNote
+      environmentId={ctx.activeThreadEnvironmentId}
+      item={row.switchHandoff}
+      runs={ctx.runs}
+    />
+  ) : (
+    modelNote
+  );
+  const specialRow =
+    ctx.workflowOpening?.messageId === row.message.id ? (
       <WorkflowOpeningBlock
         opening={ctx.workflowOpening}
         environmentId={ctx.activeThreadEnvironmentId}
@@ -406,48 +409,27 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
           ctx.onOpenThread(ThreadId.make(threadId), undefined, intent)
         }
       />
-      {userMessageHasSwitch(row) ? (
-        <div className="flex justify-end pe-1 pt-1">
-          <UserMessageSwitchNote row={row} />
-        </div>
-      ) : null}
+    ) : isThreadMoveMessage(row.message) ? (
+      <ThreadMovedRow
+        fromEnvironmentId={row.message.linkedSender?.environmentId ?? null}
+        toEnvironmentId={ctx.activeThreadEnvironmentId}
+      />
+    ) : null;
+  return (
+    <>
+      {item?.type === "user_message" && item.freshContext ? <FreshSessionRow /> : null}
+      {specialRow ? (
+        <>
+          {specialRow}
+          {note ? <div className="flex justify-end pe-1 pt-1">{note}</div> : null}
+        </>
+      ) : resolveUserMessagePresentation(row.message).attribution === "automation" ? (
+        <AutomationMessageRow row={row} note={note} />
+      ) : (
+        <UserTimelineRow row={row} note={note} />
+      )}
     </>
-  ) : isThreadMoveMessage(row.message) ? (
-    <ThreadMovedRow
-      fromEnvironmentId={row.message.linkedSender?.environmentId ?? null}
-      toEnvironmentId={ctx.activeThreadEnvironmentId}
-    />
-  ) : isThreadMoveMessage(row.message) ? (
-    <ThreadMovedRow
-      fromEnvironmentId={row.message.linkedSender?.environmentId ?? null}
-      toEnvironmentId={ctx.activeThreadEnvironmentId}
-    />
-  ) : resolveUserMessagePresentation(row.message).attribution === "automation" ? (
-    <AutomationMessageRow row={row} />
-  ) : (
-    <UserTimelineRow row={row} />
   );
-}
-
-function userMessageHasSwitch(row: Extract<TimelineRow, { kind: "message" }>) {
-  return Boolean(
-    row.switchHandoff ||
-    (row.projectedItem?.item.type === "user_message" && row.projectedItem.item.modelSwitch),
-  );
-}
-
-function UserMessageSwitchNote({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
-  const ctx = use(TimelineRowCtx);
-  const item = row.projectedItem?.item;
-  return row.switchHandoff ? (
-    <HandoffNote
-      environmentId={ctx.activeThreadEnvironmentId}
-      item={row.switchHandoff}
-      runs={ctx.runs}
-    />
-  ) : item?.type === "user_message" && item.modelSwitch ? (
-    <ModelSwitchNote environmentId={ctx.activeThreadEnvironmentId} modelSwitch={item.modelSwitch} />
-  ) : null;
 }
 
 function AutomationMessageToggle(props: useRender.ComponentProps<"button">) {
@@ -492,7 +474,7 @@ function ThreadMovedRow(props: {
       // A read-only view has no environment of its own to name as the destination.
       label={from !== null && arrives === null ? gt`Thread moved from` : gt`Thread moved`}
       detail={
-        <span className="inline-flex min-w-0 flex-wrap items-center justify-center gap-1.5">
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
           {from === null ? gt`from another machine` : endpoint(from)}
           {arrives !== null ? (
             <>
@@ -507,7 +489,13 @@ function ThreadMovedRow(props: {
 }
 
 /** Automation prompts are long, repeated runbooks; a folded bubble keeps them out of the way. */
-function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+function AutomationMessageRow({
+  row,
+  note,
+}: {
+  row: Extract<TimelineRow, { kind: "message" }>;
+  note: ReactNode;
+}) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
@@ -571,11 +559,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
         />
       ) : null}
       <UserMessageProjectedStatus row={row} />
-      {userMessageHasSwitch(row) ? (
-        <div className="flex max-w-full justify-end pe-1">
-          <UserMessageSwitchNote row={row} />
-        </div>
-      ) : null}
+      {note ? <div className="flex max-w-full justify-end pe-1">{note}</div> : null}
       {expanded ? (
         <div className="flex items-center justify-end whitespace-nowrap text-meta tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:static pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/user-row:opacity-100 has-[button]:-me-1.5">
           <div className="flex shrink-0 items-center gap-2">
@@ -689,7 +673,13 @@ function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind:
 /** The "Sent by" line above a user message that someone other than the user sent. */
 const USER_MESSAGE_ATTRIBUTION_CLASS_NAME = "text-2xs text-dim-foreground";
 
-function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+function UserTimelineRow({
+  row,
+  note,
+}: {
+  row: Extract<TimelineRow, { kind: "message" }>;
+  note: ReactNode;
+}) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const m = useMessages();
@@ -717,7 +707,9 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const userFiles = (row.message.attachments ?? []).filter(isFileAttachment);
   const userVideos = userFiles.filter(isVideoAttachment);
   const userAudio = userFiles.filter(
-    (file) => file.downloadable !== false && filePreviewKind(file) === "audio",
+    (file) =>
+      voiceMessageDuration(file) !== null ||
+      (file.downloadable !== false && filePreviewKind(file) === "audio"),
   );
   const otherUserFiles = userFiles.filter(
     (file) => !isVideoAttachment(file) && !userAudio.includes(file),
@@ -1174,6 +1166,19 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       </div>
     </div>
   );
+  const footerActions =
+    !folded || expanded ? (
+      <div
+        className={cn(
+          "flex justify-end",
+          note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
+          floatActions && "@min-[37rem]:hidden",
+          ACTIONS_REVEAL_CLASS_NAME,
+        )}
+      >
+        {messageActions}
+      </div>
+    ) : null;
   return (
     <div
       className="group/user-row @container relative flex flex-col items-end gap-1"
@@ -1276,16 +1281,21 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                   <InlineAudioPreview
                     key={file.id}
                     name={file.name}
+                    voiceDuration={voiceMessageDuration(file)}
                     variant={audioOnly ? "bubble" : "chip"}
                     environmentId={ctx.activeThreadEnvironmentId}
-                    resource={{
-                      _tag: "attachment",
-                      attachmentId: file.id,
-                      fileName: file.name,
-                      mimeType: file.mimeType,
-                      disposition: "inline",
-                    }}
-                    onOpen={() => ctx.onFileOpen(file)}
+                    resource={
+                      file.downloadable === false
+                        ? undefined
+                        : {
+                            _tag: "attachment",
+                            attachmentId: file.id,
+                            fileName: file.name,
+                            mimeType: file.mimeType,
+                            disposition: "inline",
+                          }
+                    }
+                    onOpen={file.downloadable === false ? undefined : () => ctx.onFileOpen(file)}
                   />
                 ))}
               </div>
@@ -1404,27 +1414,14 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         ) : null}
       </div>
       <UserMessageProjectedStatus row={row} />
-      {!folded || expanded || userMessageHasSwitch(row) ? (
-        <div
-          className={cn(
-            "flex w-full min-w-0 items-center justify-end gap-x-2 pe-1",
-            floatActions && !userMessageHasSwitch(row) && "@min-[37rem]:hidden",
-          )}
-        >
-          {!folded || expanded ? (
-            <div
-              className={cn(
-                "flex shrink-0 justify-end",
-                floatActions && "@min-[37rem]:hidden",
-                ACTIONS_REVEAL_CLASS_NAME,
-              )}
-            >
-              {messageActions}
-            </div>
-          ) : null}
-          <UserMessageSwitchNote row={row} />
+      {note ? (
+        <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
+          {footerActions}
+          {note}
         </div>
-      ) : null}
+      ) : (
+        footerActions
+      )}
     </div>
   );
 }

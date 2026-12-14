@@ -23,10 +23,8 @@ import {
 } from "./TimelineWorkEntryRow.logic";
 import { WORK_LOG_OUTPUT_CLASS_NAME, WorkLogDetails, WorkLogRow } from "./WorkLog";
 import {
-  getQuestionAnswerPreview,
-  getQuestionAnswerText,
+  getQuestionAnswerHistory,
   getQuestionTextPreview,
-  hasQuestionAnswer,
   userInputRequestQuestions,
 } from "@t3tools/client-runtime/work-log/user-input";
 import {
@@ -583,13 +581,13 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     (editItem.additions !== undefined || editItem.deletions !== undefined)
       ? { additions: editItem.additions ?? 0, deletions: editItem.deletions ?? 0 }
       : null;
-  const answerPreview =
-    workEntry.questionAnswer && hasQuestionAnswer(workEntry.questionAnswer)
-      ? getQuestionAnswerPreview(
-          workEntry.questionAnswer,
-          userInputRequestQuestions(workEntry.structuredPayload),
-        )
-      : null;
+  const answerPreview = workEntry.questionAnswer
+    ? getQuestionAnswerHistory(
+        workEntry.questionAnswer,
+        userInputRequestQuestions(workEntry.structuredPayload),
+        m,
+      ).preview
+    : null;
   const payload = workEntry.structuredPayload;
   const mcpSignIn =
     payload?.type === "system_notice" &&
@@ -812,11 +810,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               <span
                 className={cn(
                   "min-w-0 truncate",
-                  !expanded &&
-                    workEntry.questionAnswer &&
-                    hasQuestionAnswer(workEntry.questionAnswer)
-                    ? "text-foreground"
-                    : "text-muted-foreground",
+                  expanded ? "text-muted-foreground" : "text-foreground",
                 )}
               >
                 {answerPreview}
@@ -956,6 +950,7 @@ function QuestionAnswerHistory({
   questions: ReturnType<typeof userInputRequestQuestions>;
 }) {
   const { activeThreadEnvironmentId } = use(TimelineRowCtx);
+  const { entries } = getQuestionAnswerHistory(answer, questions, useMessages());
   const attachments = Object.values(answer.attachmentsByQuestionId).flat();
   const resources = attachments.map((attachment) => ({
     _tag: "attachment" as const,
@@ -964,41 +959,31 @@ function QuestionAnswerHistory({
   const urls = useAssetUrls(activeThreadEnvironmentId, resources);
   return (
     <div className="ms-7.5 mt-2 space-y-2" onClick={stopRowToggle}>
-      {[
-        ...new Set([
-          ...Object.keys(answer.questionTextById ?? {}),
-          ...Object.keys(answer.answers),
-          ...Object.keys(answer.attachmentsByQuestionId),
-        ]),
-      ].map((questionId) => {
-        const answerText = getQuestionAnswerText(
-          answer.answers[questionId],
-          questions?.find((question) => question.id === questionId),
-        );
+      {entries.map((entry) => {
         return (
-          <div key={questionId} className="space-y-1">
-            {answer.questionTextById?.[questionId] ? (
+          <div key={entry.id} className="space-y-1">
+            {answer.questionTextById?.[entry.id] ? (
               <p
                 className={cn(
                   questionAnswerTextSizeClassName,
                   "whitespace-pre-wrap text-muted-foreground",
                 )}
               >
-                {answer.questionTextById[questionId]}
+                {answer.questionTextById[entry.id]}
               </p>
             ) : null}
-            {answerText ? (
+            {entry.text ? (
               <p
                 className={cn(
                   questionAnswerTextSizeClassName,
                   "ms-3 whitespace-pre-wrap text-muted-foreground",
                 )}
               >
-                {answerText}
+                {entry.text}
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              {(answer.attachmentsByQuestionId[questionId] ?? []).map((attachment) => {
+              {entry.attachments.map((attachment) => {
                 const url = urls[attachments.indexOf(attachment)];
                 return (
                   <a

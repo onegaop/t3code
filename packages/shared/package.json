@@ -208,6 +208,7 @@
       "types": "./src/assistantStreaming.ts",
       "import": "./src/assistantStreaming.ts"
     },
+    "./graphemePrefix": "./src/graphemePrefix.ts",
     "./wireProjection": {
       "types": "./src/wireProjection.ts",
       "import": "./src/wireProjection.ts"
@@ -499,6 +500,10 @@
     "./usageFormat": {
       "types": "./src/usageFormat.ts",
       "import": "./src/usageFormat.ts"
+    },
+    "./usageLimitLedger": {
+      "types": "./src/usageLimitLedger.ts",
+      "import": "./src/usageLimitLedger.ts"
     },
     "./usageLimits": {
       "types": "./src/usageLimits.ts",
@@ -796,6 +801,7 @@
     "remark-math": "6.0.0",
     "remark-parse": "catalog:",
     "remark-rehype": "catalog:",
+    "unicode-segmenter": "0.17.3",
     "unified": "catalog:",
     "yaml": "catalog:"
   },

@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
 
-import { AppBar } from "../../components/ui/AppBar";
+import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
 import type { AppBarAction } from "../../components/ui/AppBar.types";
 import { ScreenHeaderButton } from "../../components/ui/ScreenHeaderButton";
 import { SheetHeader } from "../../components/ui/SheetHeader";
@@ -21,9 +21,14 @@ export type ThreadInspectorPresentation =
   | { readonly onClose: () => void };
 
 export function ThreadInspectorHeader(
-  props: ThreadInspectorPresentation & { readonly title: string; readonly subtitle?: string },
+  props: ThreadInspectorPresentation & {
+    readonly title: string;
+    readonly subtitle?: string;
+    readonly activityMenu?: AppBarMenu | null;
+  },
 ) {
   const gt = useGT();
+  const menus = props.activityMenu ? [props.activityMenu] : [];
   if ("onMaximize" in props) {
     const maximize = {
       accessibilityLabel: gt`Maximize thread`,
@@ -43,6 +48,7 @@ export function ThreadInspectorHeader(
         title={props.title}
         subtitle={props.subtitle}
         onBack={props.onBack}
+        menus={menus}
         actions={[listAction ?? maximize]}
         // Keep all side-chat tools in the bar, including on narrow Android panes.
         trailing={
@@ -69,6 +75,7 @@ export function ThreadInspectorHeader(
       title={props.title}
       subtitle={props.subtitle}
       onClose={props.onClose}
+      menus={menus}
       accessibilityLabel={gt`Close thread`}
     />
   );

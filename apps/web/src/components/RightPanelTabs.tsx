@@ -877,8 +877,10 @@ function RightPanelTab(
                   ) : null}
                   <DeviceTabTooltip surface={surface} environmentId={environmentId} title={title} />
                 </>
-              ) : (
+              ) : sideChatShell === null ? (
                 tooltip
+              ) : (
+                <div dir={textDirection(title)}>{tooltip}</div>
               )
             }
           />

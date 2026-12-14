@@ -26,6 +26,7 @@ import { msg, T, useGT } from "gt-react";
 import { memo, useRef, useState } from "react";
 
 import { m } from "~/i18n/messages";
+import { textDirection } from "~/textDirection";
 import { cn } from "~/lib/utils";
 import { useQuietThreadProjection } from "~/state/entities";
 import { filesystemEnvironment, useFilesystemReadAccess } from "~/state/filesystem";
@@ -156,7 +157,9 @@ const RepositorySection = memo(function RepositorySection(props: {
           <FolderGitIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex min-w-0 items-baseline gap-1.5 leading-4">
-              <span className="min-w-0 flex-1 truncate">{props.name}</span>
+              <span className="min-w-0 flex-1 truncate" dir={textDirection(props.name)}>
+                {props.name}
+              </span>
               {hasDiff && summary ? (
                 <span className="flex shrink-0 items-baseline gap-1.5 font-mono tabular-nums">
                   <span
@@ -267,7 +270,7 @@ function OtherRepositoryItems(props: {
   return repositories.map((repository) => (
     <MenuItem key={repository.repositoryPath} onClick={() => props.onPick(repository)}>
       <FolderGitIcon />
-      <MenuItemLabel>{repository.name}</MenuItemLabel>
+      <MenuItemLabel dir={textDirection(repository.name)}>{repository.name}</MenuItemLabel>
     </MenuItem>
   ));
 }

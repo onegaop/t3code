@@ -96,7 +96,8 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/work-log/scroll-anchor";
-import { type WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
+import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
+import { flushSync } from "react-dom";
 import { observeResize } from "~/lib/observeResize";
 import { preserveReadingPosition } from "~/lib/preserveReadingPosition";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -111,6 +112,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -1045,6 +1047,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
       setExpandedWorkGroupIds((current) => withRunGroupsOpen(current, rows, activeFindRunId));
     }
   }
+  // A shrinking bottom inset is a layout settle: it can reveal an earlier row whose measured
+  // height the animated follow only chases, so the end follows instantly until new rows land.
+  const [insetShrink, setInsetShrink] = useState({
+    inset: contentInsetEndAdjustment,
+    rows: null as ReadonlyArray<MessagesTimelineRow> | null,
+  });
+  if (insetShrink.inset !== contentInsetEndAdjustment) {
+    setInsetShrink({
+      inset: contentInsetEndAdjustment,
+      rows: contentInsetEndAdjustment < insetShrink.inset ? rows : insetShrink.rows,
+    });
+  }
+  const insetSettling = insetShrink.rows === rows;
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
   useEffect(
@@ -1311,7 +1326,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const maintainScrollAtEnd =
     followHeldOff || workingHistoryMoving
       ? false
-      : isWorking && !syncing && !prefersReducedMotion && settlingListIdentity === null
+      : isWorking &&
+          !syncing &&
+          !prefersReducedMotion &&
+          settlingListIdentity === null &&
+          !insetSettling
         ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
         : TIMELINE_MAINTAIN_SCROLL_AT_END;
   const settleWorkingHistoryFollow = useStableCallback(() => {
@@ -1659,6 +1678,61 @@ const ConversationTimeline = memo(function ConversationTimeline({
     }
     handleScroll();
   });
+  // Legend animates every end pin of an animated list and queues resize pins behind a running
+  // smooth scroll, so narrowing the timeline or shrinking its height pushes the live end away.
+  // The scroll observer fires before Legend's item ResizeObserver, so also pin after rewrapped
+  // rows finish measuring in the same frame before paint.
+  const listViewportSizeRef = useRef<{ readonly width: number; readonly height: number } | null>(
+    null,
+  );
+  const laneWidthRef = useRef<number | null>(null);
+  const layoutResizedRef = useRef(false);
+  const layoutResizeResetFrameRef = useRef<number | null>(null);
+  const pendingResizePinRef = useRef(false);
+  const markLayoutResized = () => {
+    layoutResizedRef.current = true;
+    if (layoutResizeResetFrameRef.current !== null) {
+      cancelAnimationFrame(layoutResizeResetFrameRef.current);
+    }
+    layoutResizeResetFrameRef.current = requestAnimationFrame(() => {
+      layoutResizeResetFrameRef.current = null;
+      layoutResizedRef.current = false;
+    });
+  };
+  const pinEndOnResize = useStableCallback((previousHeight?: number) => {
+    if (maintainScrollAtEnd !== TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH) return;
+    const list = listRef.current;
+    if (!list) return;
+    const state = list.getState();
+    // Scroll requests clear isFollowingEnd while settling, so also honor the pre-resize end band.
+    if (
+      !state.isFollowingEnd &&
+      !resolveTimelineIsAtEnd({ ...state, scrollLength: previousHeight ?? state.scrollLength })
+    ) {
+      return;
+    }
+    if (pendingResizePinRef.current) return;
+    pendingResizePinRef.current = true;
+    queueMicrotask(() => {
+      pendingResizePinRef.current = false;
+      if (listRef.current !== list) return;
+      flushSync(() => void list.scrollToEnd({ animated: false }));
+    });
+  });
+  const pinEndOnViewportResize = useStableCallback(
+    (event: { nativeEvent: { layout: { width: number; height: number } } }) => {
+      const { width, height } = event.nativeEvent.layout;
+      const previous = listViewportSizeRef.current;
+      listViewportSizeRef.current = { width, height };
+      if (previous === null || (previous.width === width && previous.height === height)) return;
+      markLayoutResized();
+      pinEndOnResize(previous.height);
+    },
+  );
+  const handleItemSizeChanged = useStableCallback(() => {
+    scheduleMinimapRefresh();
+    if (layoutResizedRef.current) pinEndOnResize();
+  });
   // The content lane only moves or changes width with the viewport, the chat
   // width setting or the canvas insets (which resize its row frame), never with
   // streamed content; measuring per content frame would force a layout on every chunk.
@@ -1667,7 +1741,15 @@ const ConversationTimeline = memo(function ConversationTimeline({
     const frame = lane?.parentElement;
     if (!lane || !frame) return;
     return observeResize([frame, lane], () => {
-      const widths = `${frame.clientWidth}:${lane.clientWidth}`;
+      const laneWidth = lane.clientWidth;
+      if (laneWidth > 0) {
+        const previousLaneWidth = laneWidthRef.current;
+        laneWidthRef.current = laneWidth;
+        if (previousLaneWidth !== null && previousLaneWidth !== laneWidth) {
+          markLayoutResized();
+        }
+      }
+      const widths = `${frame.clientWidth}:${laneWidth}`;
       if (widths === measuredLaneWidthRef.current) return;
       measuredLaneWidthRef.current = widths;
       const viewportElement = lane.closest<HTMLElement>("[data-assistant-citation-viewport]");
@@ -2026,6 +2108,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
         cancelAnimationFrame(minimapRefreshFrameRef.current);
         minimapRefreshFrameRef.current = null;
       }
+      if (layoutResizeResetFrameRef.current !== null) {
+        cancelAnimationFrame(layoutResizeResetFrameRef.current);
+        layoutResizeResetFrameRef.current = null;
+      }
+      listViewportSizeRef.current = null;
+      laneWidthRef.current = null;
+      layoutResizedRef.current = false;
       listRef.current = null;
       registerTimeline?.(null);
     };
@@ -2301,7 +2390,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   }
                   maintainScrollAtEndThreshold={1}
                   onScroll={handleScroll}
-                  onItemSizeChanged={scheduleMinimapRefresh}
+                  onLayout={pinEndOnViewportResize}
+                  onItemSizeChanged={handleItemSizeChanged}
                   onMetricsChange={handleListMetricsChange}
                   // Keyboard scrolling only moves the focused element; F6 and clicks land here.
                   tabIndex={-1}
@@ -2681,6 +2771,10 @@ function WorktreeSetupTimelineRow({
     <WorktreeSetupRows
       environmentId={ctx.activeThreadEnvironmentId}
       snapshot={row.snapshot}
+      projectRoot={ctx.workspaceRoot}
+      embedded={false}
+      onCancel={ctx.onCancelWorktreeSetup}
+      onWorkLocally={row.snapshot.phase === "running" ? ctx.onWorktreeSetupWorkLocally : null}
       onOpenTerminal={openTerminal && terminalId ? () => openTerminal(terminalId) : null}
     />
   );
@@ -2726,7 +2820,9 @@ function ContextCompactionTimelineRow({
           label
         )}
       </span>
-      {row.failure ? <span className="min-w-0 truncate opacity-80">{row.failure}</span> : null}
+      {row.failure ? (
+        <span className="min-w-0 truncate opacity-80 select-text">{row.failure}</span>
+      ) : null}
     </span>
   );
   const rule = cn(
@@ -2745,7 +2841,7 @@ function ContextCompactionTimelineRow({
       <span className={rule} />
       <span
         ref={row.active ? observeVisibleAnimation : undefined}
-        className="relative min-w-0 overflow-hidden"
+        className="relative w-fit max-w-full overflow-hidden"
       >
         {content}
         {row.active ? <ActivityShimmerOverlay>{content}</ActivityShimmerOverlay> : null}
@@ -2880,6 +2976,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
   const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
     ctx.onToggleAttemptFold(row.attemptId),
   );
+  const reasonId = useId();
 
   return (
     <div>
@@ -2890,13 +2987,15 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
           data-superseded-attempt-id={row.attemptId}
           onClick={toggle}
           aria-busy={loading}
+          data-scroll-anchor-ignore
+          aria-describedby={error ? undefined : reasonId}
         >
           <span>
             {row.label}
             {error ? <span className="block text-error-foreground">{error}</span> : null}
           </span>
         </WorkFoldToggle>
-        <span className="text-meta text-muted-foreground">
+        <span id={reasonId} className="text-meta text-muted-foreground">
           <T>Cut off by a steer</T>
         </span>
       </div>

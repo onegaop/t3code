@@ -29,6 +29,7 @@ import * as Result from "effect/Result";
 import { PlusIcon } from "lucide-react";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { type ReactNode, useId, useRef, useState } from "react";
+import { textDirection } from "../../textDirection";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useEnvironment } from "~/state/environments";
@@ -138,7 +139,9 @@ export function LinkedEnvironmentsSettings({
       title={search.title}
       titleAction={
         environmentLabel === null ? null : (
-          <span className="text-meta text-muted-foreground">{environmentLabel}</span>
+          <span className="text-meta text-muted-foreground" dir={textDirection(environmentLabel)}>
+            {environmentLabel}
+          </span>
         )
       }
       headerAction={
@@ -206,7 +209,9 @@ function LinkedEnvironmentRow({
                     : "neutral"
               }
             />
-            <h3 className="text-label text-foreground">{link.label}</h3>
+            <h3 className="text-label text-foreground" dir={textDirection(link.label)}>
+              {link.label}
+            </h3>
           </div>
           <Tooltip>
             <TooltipTrigger render={<p tabIndex={0} className="text-meta text-muted-foreground" />}>

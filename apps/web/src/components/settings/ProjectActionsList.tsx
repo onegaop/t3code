@@ -3,6 +3,7 @@ import { T, useGT } from "gt-react";
 import { EllipsisIcon } from "lucide-react";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { commandForProjectScript } from "../../projectScripts";
+import { textDirection } from "../../textDirection";
 import { ScriptIcon } from "../projectScriptEditor";
 import { Button } from "../ui/button";
 import { Kbd, KbdGroup } from "../ui/kbd";
@@ -63,7 +64,10 @@ export function ProjectActionsList({
         leading={<ScriptIcon icon={script.icon} className="size-4 shrink-0" />}
         title={
           <span className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 truncate">{script.name}</span>
+            <ScriptIcon icon={script.icon} className="size-4 shrink-0 text-muted-foreground" />
+            <span dir={textDirection(script.name)} className="min-w-0 truncate">
+              {script.name}
+            </span>
             {script.runOnWorktreeCreate ? (
               <span className="shrink-0 rounded-badge border border-border/60 px-1.5 py-px text-caption text-muted-foreground">
                 {gt({ context: "badge, action runs when a worktree is created" })`setup`}

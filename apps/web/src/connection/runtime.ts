@@ -52,40 +52,48 @@ type ConnectionLayerSource =
   | typeof BackgroundActivityReporter.layerObserver
   | typeof BackgroundActivityReporter.layer;
 
-const layerProvidedClientConnection = layerSnapshotLoader.pipe(
-  Layer.provideMerge(
-    Connection.layerWithOptions({
-      ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
-      pingInterval: "10 seconds",
-    }),
-  ),
-  Layer.provideMerge(
-    Layer.mergeAll(
-      Runtime.layer,
-      layerProvidedConnectionPlatform,
-      BackgroundActivityReporter.layerObserver,
-    ),
-  ),
-);
+type ConnectionDriver = NonNullable<Parameters<typeof Connection.layerWithOptions>[1]>;
 
-const layerConnection = BackgroundActivityReporter.layer.pipe(
-  Layer.provideMerge(layerProvidedClientConnection),
-);
+function makeConnectionLayer(driver?: ConnectionDriver) {
+  return BackgroundActivityReporter.layer.pipe(
+    Layer.provideMerge(
+      layerSnapshotLoader.pipe(
+        Layer.provideMerge(
+          Connection.layerWithOptions(
+            { ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS, pingInterval: "10 seconds" },
+            driver,
+          ),
+        ),
+        Layer.provideMerge(
+          Layer.mergeAll(
+            Runtime.layer,
+            layerProvidedConnectionPlatform,
+            BackgroundActivityReporter.layerObserver,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+const layerConnection = makeConnectionLayer();
+export const connectionDriverOverride = Atom.make<ConnectionDriver | undefined>(undefined);
 
 /**
  * A guest has no session here. Building the connection would open the page origin's environment
  * with whatever cookie this browser holds, plus every environment saved in it, so on the guest
  * page the runtime fails to build and every atom on it keeps its empty value.
  */
-const layerForPage = Layer.unwrap(
-  Effect.suspend((): Effect.Effect<typeof layerConnection> =>
-    isGuestPage()
-      ? Effect.die(new Error("The guest page has no environment connection."))
-      : Effect.succeed(layerConnection),
-  ),
-);
-
 export const connectionAtomRuntime: Atom.AtomRuntime<
   Layer.Success<ConnectionLayerSource>,
   Layer.Error<ConnectionLayerSource>
-> = Atom.runtime(layerForPage);
+> = Atom.runtime((get) => {
+  const driver = get(connectionDriverOverride);
+  return Layer.unwrap(
+    Effect.suspend(() =>
+      isGuestPage()
+        ? Effect.die(new Error("The guest page has no environment connection."))
+        : Effect.succeed(driver ? makeConnectionLayer(driver) : layerConnection),
+    ),
+  );
+});

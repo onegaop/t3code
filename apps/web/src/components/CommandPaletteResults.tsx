@@ -233,11 +233,11 @@ function ThreadRowContext({
           />
         }
       >
-        {context[0]}
+        {context[0] ? <bdi dir={textDirection(context[0])}>{context[0]}</bdi> : null}
       </TooltipTrigger>
       <TooltipPopup>
         {context.map((part) => (
-          <span className="block" key={part}>
+          <span className="block" key={part} dir={part ? textDirection(part) : undefined}>
             {part}
           </span>
         ))}

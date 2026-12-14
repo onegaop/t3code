@@ -2,9 +2,8 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
-import { InlineButton } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { WorkLogRow, WorkLogTarget, WorkLogVerb } from "./WorkLog";
+import { WorkLogButton, WorkLogRow, WorkLogTarget, WorkLogVerb } from "./WorkLog";
 
 /**
  * `turn` ends a turn (a run interrupted) and reads as one of its work rows. `divider` marks
@@ -25,45 +24,48 @@ export function TimelineSystemDivider(props: {
   const danger = props.tone === "danger";
 
   if (props.placement === "turn") {
+    const icon = Icon ? (
+      <Icon
+        aria-hidden
+        className={cn(
+          "size-3.5 shrink-0 stroke-2",
+          danger ? "text-error-foreground" : "text-dim-foreground",
+        )}
+      />
+    ) : undefined;
+    const label = props.wrapDetail ? (
+      <span className="wrap-anywhere">
+        <WorkLogVerb tone={danger ? "error" : "muted"}>{props.label}</WorkLogVerb>
+        {props.detail ? (
+          <>
+            {" "}
+            <span className="text-body whitespace-pre-wrap text-dim-foreground">
+              {props.detail}
+            </span>
+          </>
+        ) : null}
+      </span>
+    ) : (
+      <span className="flex min-w-0 items-baseline gap-1.25">
+        <WorkLogVerb tone={danger ? "error" : "muted"}>{props.label}</WorkLogVerb>
+        {props.detail ? <WorkLogTarget>{props.detail}</WorkLogTarget> : null}
+      </span>
+    );
+    if (!props.onAction) {
+      return <WorkLogRow icon={icon} label={label} wrapLabel={props.wrapDetail === true} />;
+    }
     return (
-      <WorkLogRow
-        wrapLabel={props.wrapDetail === true}
-        icon={
-          Icon ? (
-            <Icon
-              aria-hidden
-              className={cn(
-                "size-3.5 shrink-0 stroke-2",
-                danger ? "text-error-foreground" : "text-dim-foreground",
-              )}
-            />
-          ) : undefined
+      <SharedTooltipTrigger
+        render={
+          <WorkLogButton
+            aria-label={props.actionLabel}
+            icon={icon}
+            label={label}
+            onClick={props.onAction}
+            wrapLabel={props.wrapDetail === true}
+          />
         }
-        label={
-          props.wrapDetail ? (
-            <span className="wrap-anywhere">
-              <WorkLogVerb tone={danger ? "error" : "muted"}>{props.label}</WorkLogVerb>
-              {props.detail ? (
-                <>
-                  {" "}
-                  <span className="text-body whitespace-pre-wrap text-dim-foreground">
-                    {props.detail}
-                  </span>
-                </>
-              ) : null}
-            </span>
-          ) : (
-            <span className="flex min-w-0 items-baseline gap-1.25">
-              <WorkLogVerb tone={danger ? "error" : "muted"}>{props.label}</WorkLogVerb>
-              {props.detail ? <WorkLogTarget>{props.detail}</WorkLogTarget> : null}
-            </span>
-          )
-        }
-        trailing={
-          props.onAction ? (
-            <InlineButton onClick={props.onAction}>{props.actionLabel}</InlineButton>
-          ) : null
-        }
+        label={props.actionLabel}
       />
     );
   }

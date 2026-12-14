@@ -11,6 +11,7 @@ import {
 import { PullRequestStackPopover } from "./PullRequestStackPopover";
 import { memo, useState, type ReactNode, type RefCallback } from "react";
 
+import { textDirection } from "~/textDirection";
 import { cn } from "~/lib/utils";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 
@@ -434,7 +435,9 @@ function PullRequestRowImpl({
                   {entry.headBranch}
                 </SharedTooltipTrigger>
                 {environmentLabel ? (
-                  <span className="min-w-0 max-w-32 truncate">{environmentLabel}</span>
+                  <span className="min-w-0 max-w-32 truncate" dir={textDirection(environmentLabel)}>
+                    {environmentLabel}
+                  </span>
                 ) : null}
                 {entry.labels.length > 0 ? <PullRequestRowLabels labels={entry.labels} /> : null}
               </>

@@ -291,7 +291,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const runByteAction = useMediaByteAction(actionsSource);
 
   const exitEdit = () => {
-    // Commit saving: false before focusing so the draw button is enabled in the DOM.
+    // Commit the exit before focusing so the hidden header and its draw button show again.
     flushSync(() => {
       setEditing(false);
       setEditStatus({ dirty: false, saving: false });
@@ -325,7 +325,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       event.stopPropagation();
       return;
     }
-    if (preview.images.length <= 1) return;
+    if (imageCount <= 1) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       event.stopPropagation();
@@ -481,6 +481,26 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             >
               <ArrowLeftIcon aria-hidden="true" />
             </SharedTooltipTrigger>
+            {!editTarget && item.edit && !isVideo ? (
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    ref={editButtonRef}
+                    size="icon-sm"
+                    variant={editing ? "secondary" : "ghost"}
+                    aria-label={gt`Draw on image`}
+                    aria-pressed={editing}
+                    disabled={showingAccessibilityDetails || imageFailed || editStatus.saving}
+                    onClick={() => (editing ? cancelEdit() : setEditing(true))}
+                  />
+                }
+                label={gt`Draw on image`}
+                side="bottom"
+              >
+                <PencilIcon aria-hidden="true" />
+              </SharedTooltipTrigger>
+            ) : null}
             {editTarget ? (
               // While drawing, the drawing tools take the place of everything after Back.
               <div ref={setDrawToolbar} className="flex min-w-0 flex-1 items-center gap-1" />
@@ -546,26 +566,6 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                   </SharedTooltipTrigger>
                 ) : item.source ? (
                   <SnapShotContentsButton source={item.source} side="bottom" />
-                ) : null}
-                {item.edit && !isVideo ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <Button
-                        type="button"
-                        ref={editButtonRef}
-                        size="icon-sm"
-                        variant={editing ? "secondary" : "ghost"}
-                        aria-label={gt`Draw on image`}
-                        aria-pressed={editing}
-                        disabled={showingAccessibilityDetails || imageFailed || editStatus.saving}
-                        onClick={() => (editing ? cancelEdit() : setEditing(true))}
-                      />
-                    }
-                    label={gt`Draw on image`}
-                    side="bottom"
-                  >
-                    <PencilIcon aria-hidden="true" />
-                  </SharedTooltipTrigger>
                 ) : null}
                 {item.onCopySnapshot ? (
                   <SnapShotCopyButton onCopy={item.onCopySnapshot} side="bottom" />

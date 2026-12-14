@@ -1,3 +1,4 @@
+import { MiddleTruncate } from "../ui/middle-truncate";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import {
@@ -22,6 +23,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { textDirection } from "~/textDirection";
 import { threadPopoutWindow } from "~/threadPopoutStore";
 import { registerChatOverlay } from "../chat/threadOverlayRetention";
 import { Atom } from "effect/reactivity";
@@ -143,7 +145,12 @@ function LinkPullRequestPreview({
     <div className="flex min-w-0 items-center gap-2.5 rounded-lg border border-border surface-card px-3 py-2.5">
       <state.Icon aria-hidden className={cn("size-4 shrink-0", state.toneClassName)} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="truncate text-foreground text-label">{preview.title}</p>
+        <p className="truncate text-foreground text-label" dir={textDirection(preview.title)}>
+          {preview.title}
+        </p>
+        <p className="flex min-w-0 items-baseline gap-1 text-muted-foreground text-meta">
+          <MiddleTruncate value={`${link.host}/${link.repository}`} />
+        </p>
         <div className="flex min-w-0 items-baseline gap-1.5 text-dim-foreground text-meta">
           <span className="shrink-0">#{preview.number}</span>
           <p className="truncate">

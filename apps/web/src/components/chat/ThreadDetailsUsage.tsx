@@ -85,11 +85,13 @@ export function ThreadDetailsUsage({
   const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
   const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
   const ownNotice =
-    resolved === null
-      ? gt`This provider has not reported usage limits.`
-      : limits
-        ? limitsNotice(limits, m)
-        : null;
+    resolved?.kind === "stale"
+      ? gt`These usage limits are no longer current.`
+      : resolved === null
+        ? gt`This provider has not reported usage limits.`
+        : limits
+          ? limitsNotice(limits, m)
+          : null;
   const pool = resolved?.kind === "pool" ? resolved.windows : undefined;
   const activeProvider = providers.find((provider) => provider.instanceId === providerInstanceId);
   const driver = activeProvider?.driver;

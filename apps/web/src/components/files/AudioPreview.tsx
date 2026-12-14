@@ -6,6 +6,7 @@ import {
   TriangleAlertIcon,
   Volume2Icon,
   VolumeXIcon,
+  XIcon,
 } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -25,6 +26,7 @@ import { cn } from "~/lib/utils";
 import { ContextChip, ContextChipAction, ContextChipLabel } from "../ContextChip";
 import { InlineButton } from "../ui/button";
 import { middleTruncateAttachmentName } from "../composerInlineChip";
+import { waveformBars } from "./voiceWaveform";
 import { Spinner } from "../ui/spinner";
 
 const WAVEFORM_BARS = 60;
@@ -154,6 +156,9 @@ type AudioPreviewProps = {
   readonly revision?: string | null;
   readonly onError?: () => void;
   readonly compact?: boolean;
+  readonly voice?:
+    | { duration: number; peaks: number[] | undefined; remove: (() => void) | undefined }
+    | undefined;
   readonly variant?: "chip" | "bubble";
   readonly failed?: boolean;
   readonly onOpen?: (() => void) | undefined;
@@ -162,7 +167,10 @@ type AudioPreviewProps = {
 
 export function AudioPreview(props: AudioPreviewProps) {
   return props.compact ? (
-    <AudioChip key={`${props.revision ?? props.src}:${!!props.failed}`} {...props} />
+    <AudioChip
+      key={`${props.src.startsWith("blob:") ? props.src : (props.revision ?? props.src)}:${!!props.failed}`}
+      {...props}
+    />
   ) : (
     <StandardAudioPreview {...props} />
   );
@@ -355,6 +363,154 @@ function AudioChip(props: AudioPreviewProps) {
   });
   const loading = !props.failed && !ready;
   const open = props.onOpen ?? (props.failed ? props.onRetry : undefined);
+  const toggle = () => {
+    if (props.failed) {
+      open?.();
+      return;
+    }
+    const element = audio.current;
+    if (!element) return;
+    if (!element.paused) element.pause();
+    else
+      void element.play().catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) props.onError?.();
+      });
+  };
+  const player =
+    props.src && !props.failed ? (
+      <audio
+        ref={audioRef}
+        hidden
+        preload="metadata"
+        src={src}
+        aria-label={props.name}
+        onLoadedMetadata={(event) => {
+          setLoadedSource(src);
+          setReady(true);
+          const value = event.currentTarget.duration;
+          setDuration(Number.isFinite(value) ? value : 0);
+        }}
+        onLoadedData={() => setReady(true)}
+        onCanPlay={() => setReady(true)}
+        onDurationChange={(event) => {
+          const value = event.currentTarget.duration;
+          setDuration(Number.isFinite(value) ? value : 0);
+        }}
+        onTimeUpdate={(event) => setElapsed(event.currentTarget.currentTime)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onError={() => {
+          if (src === props.src) props.onError?.();
+          else {
+            setPlaying(false);
+            setReady(false);
+            setLoadedSource(null);
+          }
+        }}
+      />
+    ) : null;
+  if (props.voice) {
+    const total = duration || props.voice.duration;
+    const position = elapsed >= total && !playing ? 0 : elapsed;
+    const bubble = props.variant === "bubble";
+    const remove = props.voice.remove;
+    const bars = props.voice.peaks;
+    const Control = props.failed ? TriangleAlertIcon : playing ? PauseIcon : PlayIcon;
+    return (
+      <span
+        dir="ltr"
+        onMouseDown={remove ? (event) => event.stopPropagation() : undefined}
+        className={cn(
+          "inline-flex max-w-full items-center gap-2.5 rounded-full align-middle text-label select-none",
+          bubble
+            ? "w-60 bg-message-action py-2 pr-4 pl-2 text-primary-foreground"
+            : remove
+              ? "mx-1 w-60 surface-tint [--surface-tint:var(--info)] py-1 pr-1.5 pl-1 text-info-foreground"
+              : "w-full min-w-48 max-w-72 text-info-foreground",
+        )}
+      >
+        {player}
+        <Button
+          type="button"
+          size="icon-sm"
+          variant={bubble ? "secondary" : "default"}
+          disabled={loading}
+          onClick={toggle}
+          aria-label={
+            props.failed
+              ? gt`Audio unavailable. Open the file or retry playback.`
+              : playing
+                ? gt`Pause recording`
+                : gt`Play recording`
+          }
+        >
+          <Control
+            className={cn(
+              "size-4",
+              !props.failed && "fill-current",
+              !playing && !props.failed && "ml-0.5",
+            )}
+            aria-hidden
+          />
+        </Button>
+        <span className="relative flex h-8 min-w-0 flex-1 items-center justify-between rounded-row has-focus-visible:outline-2">
+          {waveformBars.map((id, i) => (
+            <span
+              key={id}
+              aria-hidden
+              className="w-[2%] max-w-[3px] rounded-full bg-current"
+              style={{
+                height: 3 + (bars?.[i] ?? 0) * 23,
+                opacity: position === 0 || i / waveformBars.length < position / total ? 1 : 0.36,
+              }}
+            />
+          ))}
+          <input
+            type="range"
+            aria-label={gt`Recording playback position`}
+            max={total}
+            step={0.01}
+            value={position}
+            disabled={!ready}
+            className="absolute inset-0 m-0 w-full cursor-pointer opacity-0"
+            onChange={(event) => {
+              if (!audio.current) return;
+              audio.current.currentTime = event.target.valueAsNumber;
+              setElapsed(audio.current.currentTime);
+            }}
+          />
+        </span>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          onClick={() => {
+            audio.current?.pause();
+            open?.();
+          }}
+          disabled={!open}
+          aria-label={gt`Audio preview`}
+          className="shrink-0"
+        >
+          <span className="tabular-nums">
+            {props.failed ? gt`Unavailable` : audioTime(Math.max(1, Math.round(total - position)))}
+          </span>
+        </Button>
+        {remove && (
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label={gt`Discard recording`}
+            onClick={remove}
+          >
+            <XIcon className="size-4" />
+          </Button>
+        )}
+      </span>
+    );
+  }
   const actionLabel = props.failed
     ? props.onOpen
       ? gt`Audio unavailable. Open ${{ name: props.name }}`
@@ -389,20 +545,7 @@ function AudioChip(props: AudioPreviewProps) {
         className="ml-0 [&_svg]:size-[1em]"
         aria-label={actionLabel}
         disabled={loading}
-        onClick={() => {
-          if (props.failed) {
-            open?.();
-            return;
-          }
-          const element = audio.current;
-          if (!element) return;
-          if (!element.paused) element.pause();
-          else
-            void element.play().catch((error: unknown) => {
-              if (!(error instanceof DOMException && error.name === "AbortError"))
-                props.onError?.();
-            });
-        }}
+        onClick={toggle}
       >
         {loading && props.src ? <Spinner aria-hidden /> : <Icon aria-hidden />}
       </ContextChipAction>
@@ -436,39 +579,7 @@ function AudioChip(props: AudioPreviewProps) {
                 : audioTime(duration)
               : audioTime(elapsed)}
       </span>
-      {props.src && !props.failed ? (
-        <audio
-          ref={audioRef}
-          hidden
-          preload="metadata"
-          src={src}
-          aria-label={props.name}
-          onLoadedMetadata={(event) => {
-            setLoadedSource(src);
-            setReady(true);
-            const value = event.currentTarget.duration;
-            setDuration(Number.isFinite(value) ? value : 0);
-          }}
-          onLoadedData={() => setReady(true)}
-          onCanPlay={() => setReady(true)}
-          onDurationChange={(event) => {
-            const value = event.currentTarget.duration;
-            setDuration(Number.isFinite(value) ? value : 0);
-          }}
-          onTimeUpdate={(event) => setElapsed(event.currentTarget.currentTime)}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
-          onError={() => {
-            if (src === props.src) props.onError?.();
-            else {
-              setPlaying(false);
-              setReady(false);
-              setLoadedSource(null);
-            }
-          }}
-        />
-      ) : null}
+      {player}
     </ContextChip>
   );
 }

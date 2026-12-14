@@ -1,3 +1,4 @@
+import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { useAtomValue } from "@effect/atom-react";
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -506,7 +507,7 @@ export function AttachmentFilePreview(props: {
         aria-current="page"
         className="min-w-0 truncate px-0.5 font-medium text-strong-foreground"
       >
-        {props.name}
+        {voiceMessageDuration(props) === null ? props.name : gt`Audio preview`}
       </span>
       {props.sizeBytes > 0 ? (
         <span className="ml-2 shrink-0 text-muted-foreground">

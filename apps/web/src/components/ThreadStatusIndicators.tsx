@@ -8,6 +8,15 @@ import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePull
 import { useStableCallback } from "~/hooks/useStableCallback";
 
 import { pullRequestDetailToVcsStatus } from "@t3tools/client-runtime/state/pull-requests";
+import {
+  findNamedThreadPullRequest,
+  foldSearchQuery,
+  referencesNameLink,
+} from "@t3tools/shared/paletteSearch";
+import {
+  threadSearchPullRequests,
+  visibleThreadPullRequests,
+} from "@t3tools/shared/threadPullRequests";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   resolveEnvironmentMachineKind,
@@ -29,8 +38,8 @@ import {
   isThreadPullRequestDismissed,
   pullRequestListLines,
   type PullRequestListLine,
-  resolveThreadCurrentPullRequestLink,
   resolveThreadPullRequestChains,
+  resolveThreadCurrentPullRequestLink,
   type ThreadPullRequestBadge,
 } from "@t3tools/client-runtime/thread-pull-requests";
 import { useRender } from "@base-ui/react/use-render";
@@ -889,12 +898,12 @@ export function ThreadPullRequestsMiniList({
     pullRequestListLines(resolveThreadPullRequestChains(pullRequests)),
   );
   if (shown.length === 0) return null;
-  const firstUrl = shown[0]!.lines[0]!.link.url;
-  const term = changeRequestTermKind(
-    sourceControlClients.findByChangeRequestUrl(firstUrl)?.changeRequest ??
-      sourceControlClients.get(undefined).changeRequest,
-  );
-  // Interactive rows carry their own hover padding; the header and the note line up with them.
+  // An individual stack supplies its request terminology even when the thread links many hosts.
+  const stackTerm = (group: ReadonlyArray<PullRequestListLine>) =>
+    changeRequestTermKind(
+      sourceControlClients.findByChangeRequestUrl(group[0]!.link.url)?.changeRequest ??
+        sourceControlClients.get(undefined).changeRequest,
+    );
   const inset = onOpenPullRequest ? "px-1" : undefined;
   const row = (line: PullRequestListLine) => (
     <LinkedPullRequestMiniListItem
@@ -930,8 +939,8 @@ export function ThreadPullRequestsMiniList({
                   {gt`${plural(
                     { count: group.length },
                     {
-                      one: part`${{ count: group.length }} ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}`,
-                      other: part`${{ count: group.length }} ${select({ term }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}`,
+                      one: part`${{ count: group.length }} ${select({ term: stackTerm(group) }, { mr: "merge request", cr: "change request", other: "pull request" })}`,
+                      other: part`${{ count: group.length }} ${select({ term: stackTerm(group) }, { mr: "merge requests", cr: "change requests", other: "pull requests" })}`,
                     },
                   )}`}
                 </span>
@@ -1504,7 +1513,11 @@ export function ThreadSearchPullRequestNumber({
   enabled?: boolean;
   settled?: boolean;
 }) {
-  const matched = pullRequestMatchesSearchQuery(thread, query);
+  const match = findNamedThreadPullRequest(
+    foldSearchQuery(query),
+    threadSearchPullRequests(thread),
+  );
+  const matched = match !== undefined || pullRequestMatchesSearchQuery(thread, query);
   const supportsMultiplePullRequests = useSupportsMultiplePullRequests(thread.environmentId);
   const linked = useLinkedThreadPullRequest(
     thread.environmentId,
@@ -1530,43 +1543,68 @@ export function ThreadSearchPullRequestNumber({
     current ??
     [thread.linkedPullRequest, thread.branchPullRequest].find(
       (reference) =>
-        reference != null && pullRequestMatchesSearchQuery({ linkedPullRequest: reference }, query),
+        reference != null &&
+        (match
+          ? referencesNameLink(match.references, reference.url)
+          : pullRequestMatchesSearchQuery({ linkedPullRequest: reference }, query)),
+    );
+  const currentNumber = pr?.number ?? stored?.number;
+  const number = match?.number ?? currentNumber;
+  const url = pr?.url ?? stored?.url;
+  const matchesCurrent =
+    match === undefined || (url !== undefined && referencesNameLink(match.references, url));
+  // A branch PR can match search without belonging to the linked group, even at the same number.
+  const inGroup =
+    matchesCurrent ||
+    visibleThreadPullRequests(thread.pullRequests ?? []).some(
+      (link) => match !== undefined && referencesNameLink(match.references, link.url),
     );
   const presentation = resolveThreadPullRequestBadgePresentation(
     {
-      badge,
-      number: pr?.number ?? stored?.number,
-      url: pr?.url ?? stored?.url,
-      status: prStatusIndicator(pr, linked?.sourceControlProvider, m),
+      badge: inGroup ? badge : null,
+      number,
+      url: matchesCurrent
+        ? url
+        : match?.references.find((reference) => /^https?:\/\//.test(reference)),
+      status: matchesCurrent ? prStatusIndicator(pr, linked?.sourceControlProvider, m) : null,
     },
     m,
   );
   if (presentation === null) return null;
-  const aggregate = badge !== null && (badge.kind === "stack" || badge.others > 0);
-  const state = aggregate
-    ? badge.state
-    : pr === null
-      ? null
-      : pr.state === "open" && pr.isDraft
-        ? "draft"
-        : pr.state;
+  // Only stacks omit the number in their accessible label.
+  const label =
+    number !== undefined && inGroup && badge?.kind === "stack"
+      ? `#${number}, ${presentation.label}`
+      : presentation.label;
+  const state =
+    badge && presentation.more > 0
+      ? badge.state
+      : pr === null || !matchesCurrent
+        ? null
+        : pr.state === "open" && pr.isDraft
+          ? "draft"
+          : pr.state;
   return (
     <span
-      aria-label={presentation.label}
+      role="img"
+      aria-label={label}
       className={cn(
         "inline-flex shrink-0 items-center gap-0.5 text-meta tabular-nums",
         settled
           ? cn("text-secondary-label transition-colors", state && settledPrHoverColorClass(state))
-          : presentation.toneClassName,
+          : state === null
+            ? "text-muted-foreground"
+            : presentation.toneClassName,
       )}
     >
-      {pr?.number !== undefined || stored?.number !== undefined ? (
+      {number !== undefined ? (
         <>
-          <span className="font-mono">#{pr?.number ?? stored?.number}</span>
+          <span className="font-mono">#{number}</span>
           {presentation.more > 0 ? <span className="opacity-60">+{presentation.more}</span> : null}
         </>
       ) : (
         <>
+          {/* text-current opts out of the command palette's muted icon color. */}
           <presentation.Icon aria-hidden className="size-3 shrink-0 text-current" />
           <span>{presentation.text}</span>
         </>

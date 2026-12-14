@@ -1,17 +1,21 @@
+import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
+import { environmentPresentations } from "../../state/presentation";
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { useAtomValue } from "@effect/atom-react";
 import {
   CHATGPT_USAGE_URL,
   collectHttpQuotaSources,
-  collectLimitAccounts,
-  collectLimitPools,
-  displayLimitWindows,
   type LimitAccount,
   type LimitPool,
   type LimitPoolMember,
   type LimitPoolWindow,
+  collectLimitAccounts,
+  collectLimitPools,
+  displayLimitWindows,
   paceRemainingPercent,
+  type ResetCreditChoice,
   remainingPercent,
   usageLimitDisplayPercent,
-  type ResetCreditChoice,
 } from "@t3tools/shared/usageLimits";
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
@@ -43,18 +47,20 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { UsageLimitLedger } from "./UsageLimitLedger";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
   formatDuration,
-  formatResetsIn,
   resetCreditChoices,
+  formatResetsIn,
 } from "@t3tools/shared/usageLimitsCopy";
 
 function accountInitials(email: string): string {
@@ -353,7 +359,7 @@ function RedeemableSegment({
 }: Omit<Parameters<typeof SegmentTriggers>[0], "redeem"> & {
   readonly redeemAt: NonNullable<LimitAccount["redeem"]>;
 }) {
-  const redeem = useResetCredit(redeemAt.environmentId);
+  const redeem = useResetCredit(redeemAt.environmentId, undefined);
   const gt = useGT();
   return (
     <>
@@ -361,6 +367,7 @@ function RedeemableSegment({
       <ResetCreditDialog
         open={redeem.confirming}
         onOpenChange={redeem.setConfirming}
+        accountLabel={undefined}
         choice={redeem.choice}
         onConfirm={() => void redeem.redeem()}
         disabled={!redeem.canManageProviders}
@@ -732,7 +739,6 @@ function ManageUsageButton({ link }: { readonly link: ExternalUsageLink }) {
   );
 }
 
-/** A provider that already has limit bars keeps its external usage note behind an info button. */
 function ExternalUsageInfo({ link }: { readonly link: ExternalUsageLink }) {
   return (
     <Popover>
@@ -767,8 +773,10 @@ function PoolSection({
   pool,
   now,
   links,
+  showMachine,
 }: {
   readonly pool: LimitPool;
+  readonly showMachine: boolean;
   readonly now: number;
   readonly links: readonly ExternalUsageLink[];
 }) {
@@ -815,35 +823,64 @@ function PoolSection({
           );
         })}
       </div>
+      <Collapsible>
+        <CollapsibleTrigger variant="muted">
+          <T>Usage by account</T>
+        </CollapsibleTrigger>
+        <CollapsiblePanel animate={false} className="mt-2">
+          <UsageLimitLedger pool={pool} now={now} showMachine={showMachine} />
+        </CollapsiblePanel>
+      </Collapsible>
     </section>
+  );
+}
+
+export function UsageLimitsSection({
+  now: refreshedAt,
+  accessPrompts,
+}: {
+  readonly now: number;
+  readonly accessPrompts: readonly UsageAccessPrompt[];
+}) {
+  const now = Math.max(refreshedAt, Date.parse(`${useNowMinute()}:00Z`));
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  return (
+    <UsageLimitsPooled presentations={presentations} now={now} accessPrompts={accessPrompts} />
   );
 }
 
 export function UsageLimitsPooled({
   presentations,
   now,
+  accessPrompts = [],
 }: {
   readonly presentations: Parameters<typeof collectLimitAccounts>[0];
   readonly now: number;
+  readonly accessPrompts?: readonly UsageAccessPrompt[];
 }) {
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
-  const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
-  const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
+
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
   const quotaSources = collectHttpQuotaSources(presentations);
-  const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
-  const unplacedLinks = externalLinks.filter(
-    (link) => !pools.some((pool) => pool.driver === link.driver),
-  );
+  const hasBalances =
+    pools.length > 0 ||
+    quotaSources.some((source) =>
+      source.quotaAccounts?.some((account) => account.windows.length > 0),
+    );
+  const prompts = hasBalances ? [] : accessPrompts;
+  const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
+  const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
+  const notices = collectLimitNotices(presentations, m, false, prompts);
   return (
     <div className="flex flex-col gap-7">
       {pools.length === 0 &&
       notices.length === 0 &&
       externalLinks.length === 0 &&
-      quotaSources.length === 0 ? (
+      quotaSources.length === 0 &&
+      prompts.length === 0 ? (
         <Empty size="compact">
           <GaugeIcon aria-hidden className="size-5.5 text-dim-foreground" />
           <EmptyHeader>
@@ -862,6 +899,7 @@ export function UsageLimitsPooled({
             <PoolSection
               pool={pool}
               now={now}
+              showMachine={presentations.size > 1}
               links={externalLinks.filter((link) => link.driver === pool.driver)}
             />
           </Fragment>
@@ -913,7 +951,7 @@ export function UsageLimitsPooled({
           ))}
         </section>
       ))}
-      {unplacedLinks.map((link) => (
+      {externalLinks.map((link) => (
         <section
           key={JSON.stringify([link.driver, link.url])}
           className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-transparent surface-card-settings p-4"
@@ -935,6 +973,7 @@ export function UsageLimitsPooled({
           <ManageUsageButton link={link} />
         </section>
       ))}
+      {prompts.length > 0 ? <UsageAccessQuestion prompts={prompts} /> : null}
       <LimitNotices notices={notices} />
     </div>
   );

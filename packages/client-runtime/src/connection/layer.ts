@@ -194,16 +194,24 @@ export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
     readonly routeOrder?: ConnectionDriver.RouteOrder;
   };
 
-export function layerWithOptions(options: ConnectionLayerOptions) {
-  const layerDriver = ConnectionDriver.layer.pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        ConnectionResolver.layer,
-        RpcSession.layer(options),
-        Layer.succeed(ConnectionDriver.ConnectionRouteOrder, options.routeOrder ?? "responsive"),
-      ),
-    ),
-  );
+export function layerWithOptions(
+  options: ConnectionLayerOptions,
+  driver?: ConnectionDriver.ConnectionDriver["Service"],
+) {
+  const layerDriver = driver
+    ? Layer.succeed(ConnectionDriver.ConnectionDriver, driver)
+    : ConnectionDriver.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            ConnectionResolver.layer,
+            RpcSession.layer(options),
+            Layer.succeed(
+              ConnectionDriver.ConnectionRouteOrder,
+              options.routeOrder ?? "responsive",
+            ),
+          ),
+        ),
+      );
   const layerRegistry = EnvironmentRegistry.layer.pipe(Layer.provide(layerDriver));
   const layerOnboarding = ConnectionOnboarding.layer.pipe(Layer.provide(layerRegistry));
   const layerConnectionServices = Layer.mergeAll(

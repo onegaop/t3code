@@ -118,6 +118,7 @@ function LinkRowImpl({
   onSetWatching,
   onIntent,
   canStartWatch,
+  showRepository,
 }: {
   line: PullRequestListLine;
   threadRef: ScopedThreadRef;
@@ -127,6 +128,8 @@ function LinkRowImpl({
   onSetWatching: ((link: ThreadPullRequestLink, watching: boolean) => void) | null;
   onIntent: (link: ThreadPullRequestLink | null) => void;
   canStartWatch: boolean;
+  /** Only when the links span several repositories; the number's tooltip names it either way. */
+  showRepository: boolean;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -230,7 +233,15 @@ function LinkRowImpl({
           number={
             // The repository lives here, not on the meta line, so the branches get its room.
             <SharedTooltipTrigger
-              render={<span className={PULL_REQUEST_ROW_NUMBER_CLASS} />}
+              // The number and the title beside it share a baseline; the row's glyphs stay centered.
+              render={
+                <span
+                  className={cn(
+                    PULL_REQUEST_ROW_NUMBER_CLASS,
+                    "self-baseline [&+span]:self-baseline",
+                  )}
+                />
+              }
               label={
                 <span className="flex flex-col gap-0.5">
                   <span>{link.repository}</span>
@@ -246,7 +257,8 @@ function LinkRowImpl({
                 </span>
               }
             >
-              #{link.number}
+              {showRepository ? null : <span className="sr-only">{`${link.repository} `}</span>}
+              {`#${link.number}`}
             </SharedTooltipTrigger>
           }
           title={status?.title ?? link.repository}
@@ -325,12 +337,18 @@ function LinkRowImpl({
               ) : null}
               {status !== null ? (
                 <>
-                  <SharedTooltipTrigger
-                    render={<span className="flex min-w-0 max-w-32 font-mono" />}
-                    label={link.repository}
-                  >
-                    <MiddleTruncate value={link.repository} showTitle={false} />
-                  </SharedTooltipTrigger>
+                  {showRepository ? (
+                    <SharedTooltipTrigger
+                      render={<span className="flex min-w-0 max-w-32 font-mono" />}
+                      label={link.repository}
+                    >
+                      <MiddleTruncate
+                        value={link.repository}
+                        showTitle={false}
+                        variant="cap-aligned"
+                      />
+                    </SharedTooltipTrigger>
+                  ) : null}
                   <PullRequestRowBranches head={status.headBranch} base={status.baseBranch} />
                 </>
               ) : (
@@ -476,6 +494,15 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
   const lines = pullRequestListLines(resolveThreadPullRequestChains(rawLinks));
   const lastSynced = latestSyncedAt(links);
   const linkCount = links.length;
+  const showRepository = new Set(links.map((link) => `${link.host}/${link.repository}`)).size > 1;
+  // Rows drop a lone repository, so name it once where keyboard and touch users can read it.
+  const sharedRepository = showRepository ? null : (links[0]?.repository ?? null);
+  const sharedRepositoryLabel =
+    sharedRepository === null ? null : (
+      <span className="flex min-w-0 font-mono ">
+        <MiddleTruncate value={sharedRepository} />
+      </span>
+    );
   const modifiers = useShortcutModifierState(true);
   const speedMode =
     modifiers.shiftKey && !modifiers.metaKey && !modifiers.ctrlKey && !modifiers.altKey;
@@ -624,11 +651,18 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
                   />
                 </section>
                 {linkCount > 0 ? (
-                  <h2 className="mt-2 border-t border-border px-2.5 pt-2 pb-1 text-meta text-muted-foreground">
-                    <T>Pull requests</T>
+                  <h2 className="mt-2 flex min-w-0 items-baseline justify-between gap-3 border-t border-border px-2.5 pt-2 pb-1 text-meta text-muted-foreground">
+                    <span className="shrink-0">
+                      <T>Pull requests</T>
+                    </span>
+                    {sharedRepositoryLabel}
                   </h2>
                 ) : null}
               </>
+            ) : sharedRepositoryLabel !== null ? (
+              <h2 className="flex min-w-0 px-2 pt-0.5 pb-1 text-meta text-muted-foreground">
+                {sharedRepositoryLabel}
+              </h2>
             ) : null
           }
           renderItem={({ item: line }) => (
@@ -641,6 +675,7 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
               onSetWatching={supportsWatch ? handleSetWatching : null}
               onIntent={intendLink}
               canStartWatch={canStartWatch}
+              showRepository={showRepository}
             />
           )}
           estimatedItemSize={44}

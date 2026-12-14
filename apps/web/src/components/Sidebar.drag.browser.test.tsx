@@ -1,6 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -8,34 +7,28 @@ import { AppRoot } from "~/AppRoot";
 // The thread route loads ChatView lazily; its first transform would eat the test's timeout.
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { connectionDriverOverride } from "~/connection/runtime";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useLayoutStore } from "~/layout/layoutStore";
 import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
   installFakeEnvironment,
   threadWithHistory,
-  type FakeDriver,
+  fakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render } from "../../test/render";
 import { makeThreadFixture } from "../test-fixtures";
 import { SidebarSearchResultRow } from "./sidebar/SidebarThreadRow";
 
-// The socket is the only fake layer.
-vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
-  const [actual, { fakeDriver }, Layer] = await Promise.all([
-    importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
-    import("../../test/fakeEnvironment"),
-    import("effect/Layer"),
-  ]);
-  return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
-});
-
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
+function installTestDriver(): Disposable {
+  const previous = appAtomRegistry.get(connectionDriverOverride);
+  appAtomRegistry.set(connectionDriverOverride, fakeDriver);
+  return { [Symbol.dispose]: () => appAtomRegistry.set(connectionDriverOverride, previous) };
+}
 
 it("shows the titled preview inside and outside search results from a collapsed folder", async () => {
+  using _driver = installTestDriver();
   await page.viewport(1400, 900);
   const [first, second] = [threadWithHistory("visible", 1), threadWithHistory("search-target", 1)];
   using _environment = installFakeEnvironment([first, second]);
@@ -103,15 +96,14 @@ it("shows the titled preview inside and outside search results from a collapsed 
       document.querySelector('body > div[aria-hidden="true"].pointer-events-none')?.textContent,
     ).toBe(second.title);
   });
-  await act(() =>
-    document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true })),
-  );
+  await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => {
     expect(document.querySelector('body > div[aria-hidden="true"].pointer-events-none')).toBeNull();
   });
 });
 
 it("keeps focus in the search box when a click picks a search result", async () => {
+  using _driver = installTestDriver();
   const onSelect = vi.fn();
   await using screen = await render(
     <>

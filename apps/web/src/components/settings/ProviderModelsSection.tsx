@@ -351,6 +351,7 @@ export function ProviderModelsSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {showFilter ? (
           <Input
+            dir="auto"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             onKeyDown={(event) => {
@@ -597,7 +598,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
         render={<span tabIndex={0} className="col-span-2 flex min-w-0 flex-col sm:col-span-1" />}
         label={
           <>
-            <div>{model.name}</div>
+            <div dir="auto">{model.name}</div>
             {model.name !== model.slug ? (
               <code className="block font-mono text-caption text-muted-foreground">
                 {model.slug}
@@ -612,7 +613,9 @@ const ProviderModelRow = memo(function ProviderModelRow({
         }
         align="start"
       >
-        <span className={cn(nameClassName, "max-sm:wrap-anywhere sm:truncate")}>{model.name}</span>
+        <span dir="auto" className={cn(nameClassName, "max-sm:wrap-anywhere sm:truncate")}>
+          {model.name}
+        </span>
       </SharedTooltipTrigger>
       <span className="col-start-2 flex shrink-0 items-center justify-end gap-0.5 sm:col-start-auto">
         {!isHidden && !isFiltering ? (

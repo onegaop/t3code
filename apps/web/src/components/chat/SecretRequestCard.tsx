@@ -4,6 +4,7 @@ import {
   secretRequestDisplay,
   secretRequestFailureMessage,
   secretRequestInputs,
+  secretRequestPrivacyLabel,
   secretRequestPrivacyNote,
   secretRequestReasonParts,
   secretRequestReference,
@@ -45,6 +46,7 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button, InlineButton } from "../ui/button";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SecretSourceSelect } from "../settings/SecretSourceInput";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Kbd } from "../ui/kbd";
@@ -139,7 +141,6 @@ function PendingSecretRequestForm(props: {
   readonly item: SecretRequestItem;
 }) {
   const { item } = props;
-  const gt = useGT();
   const messages = useMessages();
   const formId = useId();
   const errorId = useId();
@@ -212,13 +213,14 @@ function PendingSecretRequestForm(props: {
   // moves focus back off the input. A click that ends a text selection
   // leaves it alone so the reason can still be copied.
   const onCardClick = (event: MouseEvent<HTMLFormElement>) => {
-    if (!isElementOfAnyWindow(event.target)) return;
+    if (!isElementOfAnyWindow(event.target) || !event.currentTarget.contains(event.target)) return;
     if (event.target.closest("input, button, a, [data-slot='tooltip-trigger']")) return;
     if (event.currentTarget.ownerDocument.getSelection()?.isCollapsed === false) return;
     const empty = inputs.findIndex((input) => !secretRequestValue(values, input.key).trim());
     event.currentTarget.ownerDocument.getElementById(inputId(Math.max(empty, 0)))?.focus();
   };
   const reason = secretRequestReasonParts(item);
+  const privacyNote = secretRequestPrivacyNote(item, messages);
   const prefix = !multiple && VARIABLE_NAME.test(item.label) ? item.label : null;
   const field = (input: SecretRequestInput, index: number) => (
     <SecretRequestField
@@ -258,26 +260,33 @@ function PendingSecretRequestForm(props: {
             {item.label}
           </label>
         )}
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span
-                tabIndex={0}
-                aria-describedby={privacyId}
-                className="ms-auto flex shrink-0 items-center gap-1 py-0.5 whitespace-nowrap text-meta text-muted-foreground"
-              />
-            }
+        <Popover>
+          <PopoverTrigger
+            type="button"
+            openOnHover
+            aria-describedby={privacyId}
+            className="-mx-1 max-w-3/5"
           >
-            <ShieldCheckIcon className="size-3 shrink-0" aria-hidden />
-            <span className="@max-[30rem]/secret-card:sr-only">
-              {item.delivery === "file" ? gt`Private file, 24 hours` : gt`Hidden from agent`}
+            <span className="flex min-h-6 cursor-pointer items-center gap-1.5 px-1 text-meta text-muted-foreground hover:text-foreground">
+              <ShieldCheckIcon className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{secretRequestPrivacyLabel(item, messages)}</span>
             </span>
-          </TooltipTrigger>
-          <TooltipPopup>{secretRequestPrivacyNote(item, messages)}</TooltipPopup>
-        </Tooltip>
+          </PopoverTrigger>
+          <PopoverPopup
+            aria-label={item.label}
+            side="top"
+            align="end"
+            width="sm"
+            padding="compact"
+            touchBackdrop
+          >
+            <p className="text-body  wrap-anywhere">{item.label}</p>
+            <p className="text-meta text-muted-foreground">{privacyNote}</p>
+          </PopoverPopup>
+        </Popover>
       </div>
       <span id={privacyId} className="sr-only">
-        {secretRequestPrivacyNote(item, messages)}
+        {privacyNote}
       </span>
       {/* Flat paints wells and secondary buttons with the composer fill, so this box takes the tray fill. */}
       <div className="flex min-w-0 flex-col gap-2.5 rounded-lg surface-composer px-2.5 pt-2 pb-2.5 in-data-[surface-style=flat]:[--composer-fill:var(--tray-fill)]">

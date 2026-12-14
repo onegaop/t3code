@@ -73,6 +73,7 @@ const descriptor = {
     repositoryIdentity: true,
     sideChats: true,
     freshContext: true,
+    worktreeLaunchWithoutBaseRef: true,
     fileAttachments: { maxUploadBytes: 10_000_000 },
   },
 };
@@ -633,7 +634,7 @@ export const fakeDriver = {
         refusedRouteIds: [],
       }),
     ),
-  preflight: () => Effect.succeed(true),
+  preflight: () => Effect.succeed("ready" as const),
   checkHost: () => Effect.succeed<RouteCheck>("unchecked"),
 };
 export type FakeDriver = typeof fakeDriver;
@@ -758,7 +759,10 @@ export function answerRpc(method: string, handler: (input: never) => unknown): D
 /** Delivers one domain event, such as a run or turn-item update, to the thread's subscription. */
 export async function emitThreadEvent(
   threadId: ThreadId,
-  event: Pick<Extract<OrchestrationV2ThreadStreamItem, { kind: "event" }>["event"], "type" | "payload">,
+  event: Pick<
+    Extract<OrchestrationV2ThreadStreamItem, { kind: "event" }>["event"],
+    "type" | "payload"
+  >,
 ): Promise<void> {
   const queue = threadSubscribers.get(threadId);
   if (!queue) throw new Error(`No live subscription for ${threadId}`);

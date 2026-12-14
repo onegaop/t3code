@@ -306,6 +306,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       .join(" "),
   );
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
+  const topic = questionTopic(activeQuestion.header);
   const writeOptionKey =
     activeQuestion.options.length < 9 ? activeQuestion.options.length + 1 : null;
   const hint = customAnswerActive
@@ -355,9 +356,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             </span>
           ) : (
             <>
-              {activeQuestion.header ? (
-                <span dir={textDirection(activeQuestion.header)}>{activeQuestion.header}</span>
-              ) : null}
+              {topic ? <span dir={textDirection(activeQuestion.header)}>{topic}</span> : null}
               <span>
                 {providerLabel
                   ? gt`${{ provider: providerLabel }} needs an answer`
@@ -602,4 +601,10 @@ function answerBoxShortcutDigit(event: globalThis.KeyboardEvent): number {
   if (optionDigit && isMac && /^[!-/:-~]$/.test(event.key)) return Number.NaN;
   const match = /^Digit([1-9])$/.exec(event.code);
   return match ? Number(match[1]) : Number.NaN;
+}
+
+// Providers with no topic send "Question" or "Question 2" as the header; that is not a topic.
+function questionTopic(header: string): string {
+  const topic = header.trim();
+  return /^question(\s+\d+)?$/i.test(topic) ? "" : topic;
 }

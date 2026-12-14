@@ -2,6 +2,7 @@ import type { ProviderDriverKind } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { FolderGit2Icon, FolderIcon, GitBranchIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
+import { textDirection } from "~/textDirection";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { cn } from "~/lib/utils";
@@ -58,12 +59,18 @@ export function ThreadCommandSubtitle(props: {
         {props.project ? (
           <ProjectFavicon project={props.project} className="size-3 shrink-0" />
         ) : null}
-        <span className="truncate">{label}</span>
+        <span className="truncate" dir={textDirection(label)}>
+          {label}
+        </span>
       </TooltipTrigger>
       <TooltipPopup>
-        <span className="block">{label}</span>
+        <span className="block" dir={textDirection(label)}>
+          {label}
+        </span>
         {environmentLabel && environmentLabel !== label ? (
-          <span className="block">{environmentLabel}</span>
+          <span className="block" dir={textDirection(environmentLabel)}>
+            {environmentLabel}
+          </span>
         ) : null}
         {branchLabel && branchLabel !== label ? (
           <span className="flex min-w-0 items-center gap-1">

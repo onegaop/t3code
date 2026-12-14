@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { InlineButton } from "~/components/ui/button";
+import { Button, InlineButton } from "~/components/ui/button";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
@@ -64,6 +64,7 @@ function Elapsed({
 }
 
 const STAGE_ICONS = {
+  "check-project": FolderGit2Icon,
   fetch: GitBranchIcon,
   checkout: GitBranchIcon,
   submodules: PackageIcon,
@@ -94,6 +95,8 @@ function stageLabel(
   const branch = snapshot.branch;
   const script = snapshot.setupScript?.name;
   switch (stage.id) {
+    case "check-project":
+      return resolve(msg`Checking project`);
     case "fetch":
       return baseRef
         ? resolve(
@@ -354,6 +357,10 @@ export function WorktreeSetupRows({
   environmentId,
   snapshot,
   startingLabel = null,
+  projectRoot,
+  embedded = false,
+  onCancel,
+  onWorkLocally,
   onOpenTerminal,
 }: {
   /** The thread's environment, whose clock live timers count on. */
@@ -361,6 +368,10 @@ export function WorktreeSetupRows({
   snapshot: WorktreeSetupSnapshot;
   /** The provider still launching after setup, shown as the turn's live row. */
   startingLabel?: string | null;
+  projectRoot?: string | undefined;
+  embedded?: boolean;
+  onCancel?: (() => void) | null;
+  onWorkLocally?: (() => void) | null;
   onOpenTerminal: (() => void) | null;
 }) {
   const gt = useGT();
@@ -382,12 +393,21 @@ export function WorktreeSetupRows({
       onOpenTerminal={onOpenTerminal}
     />
   ));
+  const running = snapshot.phase === "running";
+  const checkingProject = snapshot.stages.some(
+    (stage) => stage.id === "check-project" && stage.status === "running",
+  );
   return (
     <section
       aria-label={gt`Worktree setup`}
       data-worktree-setup-phase={snapshot.phase}
       className="flex min-w-0 flex-col gap-1"
     >
+      {checkingProject && projectRoot ? (
+        <p className="truncate text-meta text-muted-foreground" dir="auto">
+          {projectRoot}
+        </p>
+      ) : null}
       {clean ? (
         <SettledRow
           data-worktree-setup-stage="summary"
@@ -432,6 +452,20 @@ export function WorktreeSetupRows({
         </>
       )}
       {starting ? <LiveStageRow icon={BrainIcon} label={starting} /> : null}
+      {running && !checkingProject && !embedded && (onWorkLocally || onCancel) ? (
+        <div className="flex items-center gap-1">
+          {onWorkLocally ? (
+            <Button type="button" size="xs" variant="ghost-muted" onClick={onWorkLocally}>
+              <T>Work locally</T>
+            </Button>
+          ) : null}
+          {onCancel ? (
+            <Button type="button" size="xs" variant="ghost-muted" onClick={onCancel}>
+              <T>Cancel</T>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

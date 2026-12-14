@@ -12,6 +12,7 @@ import {
   renameTheme,
   themeIdFromName,
   updateCustomTheme,
+  withInstalledThemeId,
   type ThemeDefinition,
 } from "../../themePalette";
 import {
@@ -57,6 +58,11 @@ function describeOversizedThemeFile(bytes: number): string | null {
 
 function isThemeIdTaken(themeId: string): boolean {
   return getCustomThemes().some((existing) => existing.id === themeId);
+}
+
+// A copy's name can belong to a theme installed under the id that name used to derive.
+function isCopyNameTaken(copy: ThemeDefinition): boolean {
+  return isThemeIdTaken(withInstalledThemeId(copy, getCustomThemes()).id);
 }
 
 function escapeJsonHtml(value: string): string {
@@ -212,12 +218,12 @@ function versionedCopy(theme: ThemeDefinition, preferredName?: string | null): T
       !isReservedThemeId(themeIdFromName(name))
     ) {
       const candidate = renameTheme(theme, name);
-      if (!isThemeIdTaken(candidate.id)) return candidate;
+      if (!isCopyNameTaken(candidate)) return candidate;
     }
   }
   for (let copy = 1; copy < 100; copy += 1) {
     const candidate = renameTheme(theme, numberedThemeName(theme.label, ` (${copy})`));
-    if (!isThemeIdTaken(candidate.id)) return candidate;
+    if (!isCopyNameTaken(candidate)) return candidate;
   }
   throw new Error(m(msg`Too many copies of "${{ label: theme.label }}".`));
 }
@@ -462,7 +468,10 @@ function ThemeImportBody({
         }
       }
     }
-    const themes = pairVsCodeThemes(resolveThemeLabelCollisions(entries));
+    const installedThemes = getCustomThemes();
+    const themes = pairVsCodeThemes(resolveThemeLabelCollisions(entries)).map((theme) =>
+      withInstalledThemeId(theme, installedThemes),
+    );
     return {
       themes,
       jsonError,
