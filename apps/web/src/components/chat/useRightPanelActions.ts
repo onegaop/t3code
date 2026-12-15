@@ -1,6 +1,6 @@
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import { AuthTerminalOperateScope } from "@t3tools/contracts";
 import { useEnvironmentScope } from "../../state/session";
@@ -98,6 +98,7 @@ export function needsDeviceSetup(
  * open-beside actions. Surface tabs own their rendering, arrangement, and closing.
  */
 export function useRightPanelActions(input: RightPanelActionsInput) {
+  const m = useMessages();
   const {
     startTerminal,
     activeThreadRef,

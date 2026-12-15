@@ -13,6 +13,7 @@ import {
   loadBalancingSendWarning,
   multipleModelSendBlock,
   referencedThreadContexts,
+  environmentsReadingEveryThread,
 } from "./composerSend.logic";
 
 const local = EnvironmentId.make("local");
@@ -89,6 +90,8 @@ describe("loadBalancingSendWarning", () => {
   it("asks the user to wait while resource checks run", () => {
     expect(
       loadBalancingSendWarning({
+        draftEnvironmentId: local,
+        linkedEnvironments: new Map(),
         pending: true,
         threadContexts: [localThread, remoteThread],
         candidateEnvironmentIds: [],
@@ -99,6 +102,8 @@ describe("loadBalancingSendWarning", () => {
   it("blames the attached threads when no machine can read all of them", () => {
     expect(
       loadBalancingSendWarning({
+        draftEnvironmentId: local,
+        linkedEnvironments: new Map(),
         pending: false,
         threadContexts: [localThread, remoteThread],
         candidateEnvironmentIds: [local, remote],
@@ -109,6 +114,8 @@ describe("loadBalancingSendWarning", () => {
   it("blames resources when one machine can read every attached thread", () => {
     expect(
       loadBalancingSendWarning({
+        draftEnvironmentId: local,
+        linkedEnvironments: new Map(),
         pending: false,
         threadContexts: [localThread],
         candidateEnvironmentIds: [remote, local],
@@ -241,5 +248,31 @@ describe("composerDraftChangedSinceSend", () => {
     expect(
       composerDraftChangedSinceSend({ ...annotated, attachmentIds: ["upload", "annotation"] }),
     ).toBe(false);
+  });
+});
+
+describe("environmentsReadingEveryThread", () => {
+  const remote = EnvironmentId.make("remote");
+  const remoteThread = threadContextRecord(scopeThreadRef(remote, ThreadId.make("b")), "Remote");
+  const readers = (
+    threadContexts: ReadonlyArray<typeof localThread>,
+    draftEnvironmentId: EnvironmentId,
+    linked: ReadonlyArray<EnvironmentId>,
+  ) =>
+    environmentsReadingEveryThread({
+      threadContexts,
+      candidateEnvironmentIds: [local, remote],
+      draftEnvironmentId,
+      linkedEnvironments: new Map(linked.map((id) => [id, id])),
+    });
+
+  it("keeps only a machine holding every thread, even when the draft's machine links to it", () => {
+    expect(readers([remoteThread], local, [remote])).toEqual([remote]);
+  });
+
+  it("counts the draft's machine through its links when the threads are split", () => {
+    expect(readers([localThread, remoteThread], local, [remote])).toEqual([local]);
+    expect(readers([localThread, remoteThread], local, [])).toEqual([]);
+    expect(readers([localThread, remoteThread], remote, [])).toEqual([]);
   });
 });

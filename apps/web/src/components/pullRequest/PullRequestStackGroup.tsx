@@ -1,3 +1,4 @@
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { useGT, plural, part, select } from "gt-react";
 import { ArrowRightIcon, ChevronDownIcon } from "lucide-react";
@@ -143,6 +144,7 @@ export function PullRequestStackGroup({
   rowProps: (entry: EnvironmentPullRequestEntry) => RowProps;
 }) {
   const gt = useGT();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const holdsSelection = entries.some(isSelected);
   const [open, setOpen] = useState(holdsSelection);
   const [wasSelected, setWasSelected] = useState(holdsSelection);
@@ -238,6 +240,7 @@ export function PullRequestStackGroup({
                           repository: entry.repository,
                           number: entry.number,
                         }}
+                        formatCount={formatCount}
                         className="mt-1"
                       />
                     </div>

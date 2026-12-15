@@ -2,7 +2,7 @@ import { ProviderDriverKind } from "@t3tools/contracts";
 import { ManagedControl } from "../ManagedPolicy";
 import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { AuthProvidersManageScope } from "@t3tools/contracts";
@@ -265,6 +265,7 @@ function ManagedCodexSetup({
   readonly onAutoStartConsumed: () => void;
   readonly allowExistingCli?: boolean;
 }) {
+  const resolveMessage = useMessages();
   const gt = useGT();
   const target = { environmentId, input: { instanceId } };
   const authQuery = useEnvironmentQuery(serverEnvironment.providerAuthState(target), useMessages());

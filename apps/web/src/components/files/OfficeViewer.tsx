@@ -6,8 +6,8 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { OfficePreviewKind } from "@t3tools/shared/filePreview";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
-import { m } from "~/i18n/messages";
+import { useEffectEvent, lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
+
 import { useStableCallback } from "~/hooks/useStableCallback";
 
 import VirtualTablePreview from "./VirtualTablePreview";
@@ -61,6 +61,7 @@ export default function OfficeViewer(
 function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficePreviewKind }) {
   const gt = useGT();
   const messages = useMessages();
+  const readMessages = useEffectEvent(() => messages);
   const locale = useFormattingLocale();
   const [epub, setEpub] = useState<Extract<OfficeWorkerResult, { type: "epub" }> | null>(null);
   const [epubPage, setEpubPage] = useState<Extract<
@@ -108,7 +109,10 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
     };
     const startTimeout = () =>
       setTimeout(
-        () => fail(m(msg("This document took too long to preview. Open it in another app."))),
+        () =>
+          fail(
+            readMessages()(msg("This document took too long to preview. Open it in another app.")),
+          ),
         30_000,
       );
     if (!props.allowLargeFile) timerRef.current = startTimeout();
@@ -117,7 +121,7 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
       worker.postMessage({ type: "unlock", password }, []);
     };
     worker.addEventListener("error", () =>
-      fail(m(msg("Could not load the Office viewer. Close the file and try again."))),
+      fail(readMessages()(msg("Could not load the Office viewer. Close the file and try again."))),
     );
     worker.addEventListener("message", (event: MessageEvent<OfficeWorkerResult>) => {
       if (controller.signal.aborted) return;
@@ -125,7 +129,7 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
       if (result.type === "password") {
         if (timerRef.current) clearTimeout(timerRef.current);
         setIncorrectPassword(result.incorrect);
-      } else if (result.type === "error") fail(previewFailureText(result));
+      } else if (result.type === "error") fail(previewFailureText(result, readMessages()));
       else if (result.type === "epub") {
         if (timerRef.current) clearTimeout(timerRef.current);
         setEpub(result);
@@ -172,7 +176,9 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         setDownloadTooLarge(previewDownloadFailure(cause));
-        fail(previewErrorText(cause, m(msg("Could not read this file."))));
+        fail(
+          previewErrorText(cause, readMessages()(msg("Could not read this file.")), readMessages()),
+        );
       });
     return () => {
       submitPassword.current = null;

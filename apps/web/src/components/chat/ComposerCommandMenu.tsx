@@ -25,7 +25,7 @@ import {
   TerminalIcon,
   type LucideIcon,
 } from "lucide-react";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
+import { mSource as resolveMessage, msg, useGT, useMessages, type Msg } from "gt-react";
 import {
   Children,
   memo,
@@ -42,7 +42,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
-import { m as resolveMessage, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { Badge } from "../ui/badge";
 import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } from "../ui/command";
 import { Kbd } from "../ui/kbd";
@@ -249,9 +249,10 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     setDescriptionDismissed(false);
   }
 
+  const { onHighlightedItemChange } = props;
   const onPointerHighlight = (itemId: string) => {
     pointerHighlightedItemIdRef.current = itemId;
-    props.onHighlightedItemChange(itemId);
+    onHighlightedItemChange(itemId);
   };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the highlighted menu item's DOM node into view

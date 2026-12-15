@@ -223,9 +223,9 @@ export function DevicePanel(props: {
       untrack();
       stopWatchingPicker();
     });
-    if (result._tag === "Failure") {
-      settleOperation(formatEnvironmentQueryError(result.cause));
-    } else {
+    if (result._tag === "Failure") settleOperation(formatEnvironmentQueryError(result.cause, m));
+    else {
+      // The server opened the device for the starting thread, so its tab opens there.
       if (!pickerClosed) {
         const target = {
           hostId: result.value.hostId,
@@ -248,8 +248,8 @@ export function DevicePanel(props: {
     setStopError(undefined);
     setStopping((current) => new Set([...current, ...devices.map(stoppingKey)]));
     const results = await Promise.all(
-      devices.map((device) =>
-        shutdown({
+      devices.map(async (device) => {
+        const result = await shutdown({
           environmentId,
           input: { hostId: device.hostId, deviceId: device.id, platform: device.platform },
         }).finally(() =>
@@ -258,11 +258,16 @@ export function DevicePanel(props: {
             next.delete(stoppingKey(device));
             return next;
           }),
-        ),
-      ),
+        );
+        if (result._tag === "Success")
+          useRightPanelStore
+            .getState()
+            .closeStoppedDevice(environmentId, { hostId: device.hostId, deviceId: device.id });
+        return result;
+      }),
     );
     const failure = results.find((result) => result._tag === "Failure");
-    if (failure?._tag === "Failure") setStopError(formatEnvironmentQueryError(failure.cause));
+    if (failure?._tag === "Failure") setStopError(formatEnvironmentQueryError(failure.cause, m));
   };
 
   // Its mini player shows over a chat, so a threadless device has nowhere to float.
@@ -301,7 +306,7 @@ export function DevicePanel(props: {
         shutdown: powerOff,
       },
     }).then((result) => {
-      if (result._tag === "Failure") settleOperation(formatEnvironmentQueryError(result.cause));
+      if (result._tag === "Failure") settleOperation(formatEnvironmentQueryError(result.cause, m));
       else closeSurface();
     });
   };

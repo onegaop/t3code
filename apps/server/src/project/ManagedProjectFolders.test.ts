@@ -24,7 +24,6 @@ import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
-import * as GitManager from "../git/GitManager.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -41,9 +40,8 @@ import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
 import * as ManagedProjectFolders from "./ManagedProjectFolders.ts";
 
 const layerGitWorkflow = (vcsProcess?: Layer.Layer<VcsProcess.VcsProcess>) =>
-  GitWorkflow.layer.pipe(
+  GitWorkflow.layerGitOnly.pipe(
     Layer.provide(VcsDriverRegistry.layer.pipe(Layer.provide(vcsProcess ?? VcsProcess.layer))),
-    Layer.provide(Layer.mock(GitManager.GitManager)({})),
   );
 
 const layerEnrichment = ProjectEnrichmentService.layer.pipe(
@@ -60,12 +58,33 @@ const layerEnrichment = ProjectEnrichmentService.layer.pipe(
   ),
 );
 
-const layerRealGit = GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer));
+type GitService = GitVcsDriver.GitVcsDriver["Service"];
+
+const withScaffoldGit =
+  (execute: GitService["execute"]) =>
+  (git: GitService): GitService => ({
+    ...git,
+    execute: (input) =>
+      input.operation === "ManagedProjectFolders.init" ? execute(input) : git.execute(input),
+  });
+
+const layerGit = (
+  vcsProcess?: Layer.Layer<VcsProcess.VcsProcess>,
+  configure?: HarnessOptions["git"],
+) => {
+  const base = GitVcsDriver.layer.pipe(Layer.provide(vcsProcess ?? VcsProcess.layer));
+  return configure
+    ? Layer.effect(
+        GitVcsDriver.GitVcsDriver,
+        GitVcsDriver.GitVcsDriver.pipe(Effect.map(configure)),
+      ).pipe(Layer.provide(base))
+    : base;
+};
 
 interface HarnessOptions {
   readonly fileSystem?: (real: FileSystem.FileSystem) => FileSystem.FileSystem;
   readonly vcsProcess?: Layer.Layer<VcsProcess.VcsProcess>;
-  readonly git?: typeof layerRealGit;
+  readonly git?: (git: GitService) => GitService;
   readonly projects?: (
     real: ProjectService.ProjectService["Service"],
   ) => ProjectService.ProjectService["Service"];
@@ -93,7 +112,7 @@ const layer = (baseDir: string, options?: HarnessOptions) =>
     Layer.provideMerge(layerEnrichment),
     Layer.provideMerge(WorkspacePaths.layer),
     Layer.provideMerge(layerGitWorkflow(options?.vcsProcess)),
-    Layer.provideMerge(options?.git ?? layerRealGit),
+    Layer.provideMerge(layerGit(options?.vcsProcess, options?.git)),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(ServerSettings.layerTest()),
     Layer.provideMerge(ServerConfig.layerTest(baseDir, baseDir)),
@@ -853,18 +872,21 @@ it.effect.each(["ordinary", "physical", "alias", "different symlink"] as const)(
             assert.equal(yield* fileSystem.readFileString(file), "keep");
           }),
         {
-          git: Layer.mock(GitVcsDriver.GitVcsDriver)({
-            readConfigValue: () => Effect.succeed(null),
-            execute: ({ cwd, operation }) =>
-              Deferred.succeed(scaffolding, undefined).pipe(
-                Effect.andThen(Deferred.await(failScaffold)),
-                Effect.andThen(
-                  Effect.fail(
-                    new GitCommandError({ command: "git", cwd, operation, detail: "init failed" }),
-                  ),
+          git: withScaffoldGit(({ cwd, operation }) =>
+            Deferred.succeed(scaffolding, undefined).pipe(
+              Effect.andThen(Deferred.await(failScaffold)),
+              Effect.andThen(
+                Effect.fail(
+                  new GitCommandError({
+                    command: "git",
+                    cwd,
+                    operation,
+                    detail: "init failed",
+                  }),
                 ),
               ),
-          }),
+            ),
+          ),
         },
       );
     }),
@@ -923,13 +945,16 @@ it.effect.each(["stalls", "fails"] as const)(
               realPath: (target) => (hung.test(target) ? stall(target) : real.realPath(target)),
             };
           },
-          git: Layer.mock(GitVcsDriver.GitVcsDriver)({
-            readConfigValue: () => Effect.succeed(null),
-            execute: ({ cwd, operation }) =>
-              Effect.fail(
-                new GitCommandError({ command: "git", cwd, operation, detail: "init failed" }),
-              ),
-          }),
+          git: withScaffoldGit(({ cwd, operation }) =>
+            Effect.fail(
+              new GitCommandError({
+                command: "git",
+                cwd,
+                operation,
+                detail: "init failed",
+              }),
+            ),
+          ),
         },
       );
     }),
@@ -967,11 +992,9 @@ it.effect.each(["directory", "symlink"] as const)(
             assert.equal(yield* fileSystem.readFileString(valuableFile), "keep");
           }),
         {
-          git: Layer.mock(GitVcsDriver.GitVcsDriver)({
-            readConfigValue: () => Effect.succeed(null),
-            execute: () =>
-              Deferred.succeed(scaffolding, undefined).pipe(Effect.andThen(Effect.never)),
-          }),
+          git: withScaffoldGit(() =>
+            Deferred.succeed(scaffolding, undefined).pipe(Effect.andThen(Effect.never)),
+          ),
         },
       );
     }),
@@ -1034,10 +1057,7 @@ it.effect.each(["claiming", "scaffolding", "registering", "registered"] as const
             }
           : stage === "scaffolding"
             ? {
-                git: Layer.mock(GitVcsDriver.GitVcsDriver)({
-                  readConfigValue: () => Effect.succeed(null),
-                  execute: () => pause,
-                }),
+                git: withScaffoldGit(() => pause),
               }
             : {
                 projects: (real) =>

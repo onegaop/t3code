@@ -1,7 +1,7 @@
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import { useNavigate } from "@tanstack/react-router";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
-import { msg, useGT, useMessages } from "gt-react";
+import { mSource, msg, useGT, useMessages } from "gt-react";
 import { CircleAlertIcon, MicIcon, XIcon } from "lucide-react";
 import {
   createContext,
@@ -25,14 +25,14 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { VoiceInputErrorPill } from "./VoiceInputErrorPill";
 import { VoiceLevelLine } from "./VoiceLevelLine";
 import { VoiceInputPill } from "./VoiceInputPill";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
 import { cn } from "~/lib/utils";
 import { useVoiceTranscriptionDestination } from "~/speech/useEnvironmentSpeechInput";
 import {
   SILENT_LEVEL_HISTORY,
   useRetainedVoiceInputSession,
-  useVoiceInputSessionActivity,
+  useVoiceInputSessionSnapshot,
 } from "~/speech/voiceInputSession";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -46,7 +46,7 @@ const keepFocus = (event: PointerEvent) => event.preventDefault();
 export function resolveSpeechPresentation(
   state: VoiceInputState,
   progress: DownloadProgress,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { status: string | null; active: boolean } {
   switch (state.phase) {
     case "idle":
@@ -561,11 +561,12 @@ export function ComposerDictationLevel(props: {
   size?: "row" | "pill" | "compact";
 }) {
   const { session } = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
-  const { levels } = useVoiceInputSessionActivity(session, props.ownerKey);
+  const { target } = useVoiceInputSessionSnapshot(session);
+  const owns = session !== null && target?.ownerKey === props.ownerKey;
   // After Stop the bars hold their last shape, dimmed, until the transcript takes their place.
   return (
     <VoiceLevelLine
-      revision={levels}
+      subscribe={owns ? session.subscribeLevel : undefined}
       history={session?.getLevelHistory() ?? SILENT_LEVEL_HISTORY}
       fadeEdges
       className={cn(

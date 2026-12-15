@@ -1,7 +1,4 @@
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
-import { environmentPresentations } from "../../state/presentation";
-import { useNowMinute } from "../../hooks/useNowMinute";
-import { useAtomValue } from "@effect/atom-react";
 import {
   CHATGPT_USAGE_URL,
   collectHttpQuotaSources,
@@ -63,7 +60,7 @@ import {
   formatResetsIn,
 } from "@t3tools/shared/usageLimitsCopy";
 
-function accountInitials(email: string): string {
+export function accountInitials(email: string): string {
   const [local = "", domain = ""] = email.split("@");
   return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase() || "?";
 }
@@ -76,7 +73,7 @@ function accountHue(email: string): number {
   return Math.abs(hash) % 360;
 }
 
-function AccountChip({ email }: { readonly email: string }) {
+export function AccountChip({ email }: { readonly email: string }) {
   const hue = accountHue(email);
   const gt = useGT();
   return (
@@ -832,20 +829,6 @@ function PoolSection({
         </CollapsiblePanel>
       </Collapsible>
     </section>
-  );
-}
-
-export function UsageLimitsSection({
-  now: refreshedAt,
-  accessPrompts,
-}: {
-  readonly now: number;
-  readonly accessPrompts: readonly UsageAccessPrompt[];
-}) {
-  const now = Math.max(refreshedAt, Date.parse(`${useNowMinute()}:00Z`));
-  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  return (
-    <UsageLimitsPooled presentations={presentations} now={now} accessPrompts={accessPrompts} />
   );
 }
 

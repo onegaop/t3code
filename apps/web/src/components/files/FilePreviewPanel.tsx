@@ -2,7 +2,6 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import { DownloadIcon, CopyIcon, CheckIcon, QuoteIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { Spinner } from "~/components/ui/spinner";
@@ -444,6 +443,7 @@ function WorkspacePdfSaveAction(props: {
   readonly resource: AssetResource;
   readonly name: string;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [saving, setSaving] = useState(false);
   const refreshAssetUrl = useAssetUrlRefresh(props.environmentId, props.resource);
@@ -520,13 +520,14 @@ function WorkspaceVideoPreview(props: {
     duration: number;
   } | null>(null);
   const sizeBytes = useMediaByteSize(latestUrl);
+  const messages = useMessages();
   const metadata = mediaMetadataParts([
     mediaFormatLabel(props.name),
     videoMetadata && videoMetadata.width > 0
       ? `${videoMetadata.width}×${videoMetadata.height}`
       : null,
     videoMetadata ? formatMediaLength(videoMetadata.duration) : null,
-    formatMediaSize(sizeBytes),
+    formatMediaSize(sizeBytes, messages),
   ]);
 
   return (
@@ -1863,7 +1864,7 @@ function FilePreviewPanelContent({
       toastManager.add({
         type: "error",
         title: gt`Could not copy file`,
-        description: error.message,
+        description: thrownErrorMessage(error, m) ?? error.message,
       }),
   });
   const isCopied = hasCopied && copiedPath === previewPath;
@@ -2580,6 +2581,7 @@ function LargeFileActions(props: {
   name: string;
   copyContents: RefObject<(() => Promise<string>) | null>;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const { copyToClipboard, isCopied: hasCopied } = useCopyToClipboard<string>({
@@ -2589,7 +2591,7 @@ function LargeFileActions(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not copy file`,
-        description: error.message,
+        description: thrownErrorMessage(error, m) ?? error.message,
       }),
   });
   const isCopied = hasCopied && copiedPath === props.absolutePath;
@@ -2670,6 +2672,7 @@ export function WorkspaceLargeTextPreview(props: {
   wordWrap: boolean;
   onQuoteSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
 }) {
+  const m = useMessages();
   const isLocalFile = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
   const resource = largeFileResource(props.threadRef, props.absolutePath, props.draftCwd);
   const gt = useGT();

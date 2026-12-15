@@ -1,6 +1,4 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AnimatedWidth } from "~/components/AnimatedWidth";
-import { m } from "~/i18n/messages";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Badge } from "../ui/badge";
@@ -19,8 +17,11 @@ import {
   RotateCcwIcon,
   Trash2Icon,
 } from "lucide-react";
-import { msg, Select, T, useGT, useMessages } from "gt-react";
+import { useMessages, msg, Select, T, useGT } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
+
+import { AnimatedWidth } from "~/components/AnimatedWidth";
+
 import { cn } from "~/lib/utils";
 import {
   PULL_REQUEST_MERGE_METHOD_LABELS,
@@ -601,6 +602,7 @@ export function PullRequestApproveAction({
   onFinishReview: () => void;
   onApproved: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const inlineConfirm = useInlineActionConfirm(pullRequestKey);
   const approvalNoteId = useId();

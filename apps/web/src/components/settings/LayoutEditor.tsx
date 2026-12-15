@@ -3,7 +3,7 @@
  * Reuse live-layout drop targets and snapping so the template follows the same rules.
  */
 import type { LayoutPaneKind, LayoutTemplate, LayoutWhenNoRoom } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, type Msg } from "gt-react";
 import {
   ArrowDownIcon,
   ArrowRightIcon,
@@ -28,7 +28,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { snapToPreset } from "../../layout/ColumnResizeHandle";
 import { resolveLayoutDropTarget, type LayoutDropTarget } from "../../layout/layoutDrag";
 import {
@@ -223,7 +223,7 @@ function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
 
-function dropLabel(target: LayoutDropTarget, resolve: MessageResolver = m): string {
+function dropLabel(target: LayoutDropTarget, resolve: MessageResolver = mSource): string {
   if (target.kind === "extend") {
     return target.edge === "bottom"
       ? resolve(msg({ context: "where a dragged pane lands" })`Full width`)

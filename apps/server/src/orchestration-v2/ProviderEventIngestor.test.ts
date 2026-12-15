@@ -45,7 +45,10 @@ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
-import { makeCapturingCodexAdapter, type CapturedTurn } from "./testkit/CapturingCodexAdapter.ts";
+import {
+  makeCapturingCodexAdapter,
+  type CapturedTurn,
+} from "../../testkit/CapturingCodexAdapter.ts";
 
 const layerTestDatabase = SqlitePersistence.layerMemory;
 const layerTestStores = Layer.merge(
@@ -96,7 +99,7 @@ const modelSelection = {
   model: "gpt-5.4",
 } satisfies ModelSelection;
 const CODEX_DRIVER = ProviderDriverKind.make("codex");
-const isProviderEvent = Schema.is(ProviderAdapter.ProviderAdapterV2Event);
+const isProviderEvent = Schema.is(ProviderAdapter.ProviderAdapterEvent);
 
 function threadCreatedEvent(
   now: DateTime.Utc,
@@ -501,7 +504,7 @@ it.effect(
         type: "turn_item.updated",
         driver: ProviderDriverKind.make("pi"),
         turnItem: item,
-      } satisfies ProviderAdapter.ProviderAdapterV2Event;
+      } satisfies ProviderAdapter.ProviderAdapterEvent;
       const input = { providerSessionId, providerInstanceId, threadId, event };
 
       assert.isFalse(isProviderEvent(event));

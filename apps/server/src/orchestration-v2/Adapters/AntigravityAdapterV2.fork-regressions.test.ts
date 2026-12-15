@@ -34,19 +34,19 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
-import { makeAcpAdapterV2 } from "@t3tools/provider-acp/server/adapter";
+import { makeAcpAdapter } from "@t3tools/provider-acp/server/adapter";
 import { makeAntigravityAcpRuntime } from "../../provider/acp/AntigravityAcpSupport.ts";
 import { normalizeAntigravitySessionUpdate } from "../../provider/acp/AntigravityProtocol.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { makeTurnInput } from "./AcpAdapterV2.testkit.ts";
+import { makeTurnInput } from "./AcpAdapter.testkit.ts";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import {
-  type AntigravityAdapterV2Options,
-  type AntigravityAdapterV2RuntimeInput,
+  type AntigravityAdapterOptions,
+  type AntigravityAdapterRuntimeInput,
   makeAntigravityAcpAdapterFlavor,
-  makeAntigravityAdapterV2,
-} from "./AntigravityAdapterV2.ts";
+  makeAntigravityAdapter,
+} from "./AntigravityAdapter.ts";
 function permissionRequest(
   toolCallId: string,
   options: ReadonlyArray<EffectAcpSchema.PermissionOption>,
@@ -133,7 +133,7 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
   }> = [];
   const steered = yield* Deferred.make<void>();
   const releaseSteer = yield* Deferred.make<void>();
-  let terminate: AntigravityAdapterV2RuntimeInput["onTermination"];
+  let terminate: AntigravityAdapterRuntimeInput["onTermination"];
   const usage = { sessionUpdate: "usage_update", used: 9000, size: 1048576 } as const;
   const offers: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
   const scheduledFinalizes = yield* Queue.unbounded<Duration.Input>();
@@ -144,7 +144,7 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
   const threadId = ThreadId.make("thread-antigravity-wake");
   const selfInvocation = yield* resolveSelfInvocation();
   const profileDirectory = options?.profileDirectory ?? detachedChildProfile;
-  const adapterOptions: AntigravityAdapterV2Options = {
+  const adapterOptions: AntigravityAdapterOptions = {
     instanceId,
     selfInvocation,
     continuationRequests: { offer: (request) => Effect.sync(() => void offers.push(request)) },
@@ -249,8 +249,8 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
         });
   const adapter =
     baseFlavor === undefined
-      ? yield* makeAntigravityAdapterV2(adapterOptions)
-      : yield* makeAcpAdapterV2({
+      ? yield* makeAntigravityAdapter(adapterOptions)
+      : yield* makeAcpAdapter({
           instanceId,
           flavor: {
             ...baseFlavor,
@@ -293,7 +293,7 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
                             Effect.tap((working) =>
                               Effect.gen(function* () {
                                 if (
-                                  working.length > 0 &&
+                                  working.atWork.length > 0 &&
                                   (yield* Deferred.isDone(trailingTranscriptGate.reached))
                                 ) {
                                   yield* Deferred.succeed(
@@ -319,7 +319,7 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
             onPromptInactivityCheck: (outcome) => Queue.offer(inactivityChecks, outcome),
           },
         });
-  const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+  const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
     runtimeMode: options?.runtimeMode ?? "full-access",
     interactionMode: "default",
     cwd: process.cwd(),
@@ -331,14 +331,14 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
     modelSelection,
     runtimePolicy,
   });
-  const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+  const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
   yield* session.events.pipe(
     Stream.runForEach((event) => Queue.offer(events, event)),
     Effect.forkScoped,
   );
-  const until = (done: (event: ProviderAdapter.ProviderAdapterV2Event) => boolean) =>
+  const until = (done: (event: ProviderAdapter.ProviderAdapterEvent) => boolean) =>
     Effect.gen(function* () {
-      const seen: Array<ProviderAdapter.ProviderAdapterV2Event> = [];
+      const seen: Array<ProviderAdapter.ProviderAdapterEvent> = [];
       while (true) {
         const event = yield* Queue.take(events);
         seen.push(event);
@@ -432,7 +432,7 @@ const openSessionWithRunningCommand = Effect.fn("openSessionWithRunningCommand")
     ),
   };
 });
-describe("AntigravityAdapterV2 work after the prompt ends", () => {
+describe("AntigravityAdapter work after the prompt ends", () => {
   // agy rejects a prompt sent while ask_question waits: "Can't add this prompt to session ...:
   // the running prompt is waiting for a permission or question answer", and the session stays stuck.
   it.effect("declines a steer while the agent waits on a question", () =>
@@ -604,13 +604,13 @@ describe("AntigravityAdapterV2 work after the prompt ends", () => {
     }).pipe(Effect.provide(layerSession)),
   );
   describe("deferred mid-turn prompt steers", () => {
-    const steerEvents = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
+    const steerEvents = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>) =>
       events.flatMap((event) =>
         event.type === "steer.updated"
           ? [[event.messageId, event.status, event.atPromptStart ?? false] as const]
           : [],
       );
-    const finalAssistantTexts = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
+    const finalAssistantTexts = (events: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>) =>
       events.flatMap((event) =>
         event.type === "turn_item.updated" &&
         event.turnItem.type === "assistant_message" &&
@@ -707,7 +707,7 @@ describe("AntigravityAdapterV2 work after the prompt ends", () => {
     );
   });
 });
-describe("AntigravityAdapterV2 mid-turn restart recovery", () => {
+describe("AntigravityAdapter mid-turn restart recovery", () => {
   // regression: #47620 agy auto-resumes interrupted turns during startup before session/resume
   // attaches client MCP servers; cancel that auto-resume before RestartContinuation prompts.
   it.effect.each([
@@ -775,7 +775,7 @@ describe("AntigravityAdapterV2 mid-turn restart recovery", () => {
       type RuntimeService = AcpSessionRuntime.AcpSessionRuntime["Service"];
       const ops: Array<"cancel" | "prompt"> = [];
       const instanceId = ProviderInstanceId.make("antigravity-resume-cancel-test");
-      const adapter = yield* makeAntigravityAdapterV2({
+      const adapter = yield* makeAntigravityAdapter({
         instanceId,
         selfInvocation: yield* resolveSelfInvocation(),
         profileDirectory: profile,
@@ -812,7 +812,7 @@ describe("AntigravityAdapterV2 mid-turn restart recovery", () => {
       });
       const threadId = ThreadId.make("thread-antigravity-resume-cancel");
       const modelSelection = { instanceId, model: "gemini-test-low" } as const;
-      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+      const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "full-access",
         interactionMode: "default",
         cwd: process.cwd(),
@@ -824,7 +824,7 @@ describe("AntigravityAdapterV2 mid-turn restart recovery", () => {
         modelSelection,
         runtimePolicy,
       });
-      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
       yield* session.events.pipe(
         Stream.runForEach((event) => Queue.offer(events, event)),
         Effect.forkScoped,

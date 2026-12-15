@@ -3,9 +3,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
+import * as Fiber from "effect/Fiber";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -17,7 +17,7 @@ import { vi } from "vite-plus/test";
 
 // electron-updater requires Electron natively, outside vi.mock's reach, and builds its
 // autoUpdater singleton as soon as it is imported.
-vi.hoisted(() => {
+const nativeUpdater = vi.hoisted(() => {
   const NodeModule = process.getBuiltinModule("node:module");
   const NodeEvents = process.getBuiltinModule("node:events");
   const require = NodeModule.createRequire(import.meta.url);
@@ -38,6 +38,7 @@ vi.hoisted(() => {
     autoUpdater: new NodeEvents.EventEmitter(),
   };
   require.cache[electronPath] = electronModule;
+  return electronModule.exports.autoUpdater as InstanceType<typeof NodeEvents.EventEmitter>;
 });
 
 import * as ElectronUpdater from "./ElectronUpdater.ts";
@@ -49,6 +50,69 @@ const childProcess = NodeModule.createRequire(import.meta.url)("node:child_proce
     options: NodeChildProcess.SpawnOptions,
   ) => NodeChildProcess.ChildProcess;
 };
+
+describe.skipIf(HostProcess.Platform.defaultValue() !== "darwin")(
+  "ElectronUpdater macOS install",
+  () => {
+    it.effect(
+      "retries a failed macOS install without fetching the staged archive again and refuses a replacement while it is held",
+      () =>
+        Effect.gen(function* () {
+          const updater = yield* ElectronUpdater.ElectronUpdater;
+          autoUpdater.logger = null;
+          yield* updater.setAutoInstallOnAppQuit(false);
+          const checkForUpdates = vi
+            .fn(() => nativeUpdater.emit("update-downloaded"))
+            .mockImplementationOnce(() =>
+              nativeUpdater.emit("error", new Error("Local feed unavailable")),
+            );
+          const quitAndInstall = vi.fn().mockImplementationOnce(() => {
+            nativeUpdater.emit("error", new Error("Installer refused to relaunch"));
+          });
+          Object.assign(nativeUpdater, { checkForUpdates, quitAndInstall });
+          const prepare = () => updater.prepareInstall("1.0.1");
+          const before = nativeUpdater.listenerCount("update-downloaded");
+          const failure = yield* Effect.flip(prepare());
+          assert.equal(failure.reason, "failed");
+          assert.equal(nativeUpdater.listenerCount("update-downloaded"), before + 1);
+          assert.equal(quitAndInstall.mock.calls.length, 0);
+          checkForUpdates.mockClear();
+          checkForUpdates.mockImplementationOnce(() => true);
+          const slow = yield* prepare().pipe(Effect.flip, Effect.forkChild);
+          yield* TestClock.adjust("2 minutes");
+          assert.equal((yield* Fiber.join(slow)).reason, "timeout");
+          const retry = yield* prepare().pipe(Effect.forkChild({ startImmediately: true }));
+          assert.equal(checkForUpdates.mock.calls.length, 1);
+          nativeUpdater.emit("update-downloaded");
+          yield* Fiber.join(retry);
+          assert.equal(nativeUpdater.listenerCount("update-downloaded"), before + 1);
+          assert.equal(quitAndInstall.mock.calls.length, 0);
+          const onError = vi.fn();
+          yield* updater.on("error", onError);
+          const install = updater.quitAndInstall({ isSilent: true, isForceRunAfter: true });
+          yield* install;
+          assert.equal(onError.mock.calls.length, 1);
+
+          yield* prepare();
+          yield* install;
+          assert.equal(checkForUpdates.mock.calls.length, 1);
+          assert.equal(quitAndInstall.mock.calls.length, 2);
+
+          autoUpdater.emit("update-downloaded", {
+            version: "1.0.2",
+            downloadedFile: "/cache/update.zip",
+            files: [],
+            path: "update.zip",
+            sha512: "test",
+            releaseDate: "2026-12-14T00:00:00Z",
+          });
+          const replacement = yield* Effect.flip(updater.prepareInstall("1.0.2"));
+          assert.equal(replacement.reason, "holds-other-version");
+          assert.equal(checkForUpdates.mock.calls.length, 1);
+        }).pipe(Effect.provide(ElectronUpdater.layer)),
+    );
+  },
+);
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
   "ElectronUpdater AppImage install",

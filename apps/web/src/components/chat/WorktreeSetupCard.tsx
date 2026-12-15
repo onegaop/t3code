@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 
+import { MiddleTruncate } from "../ui/middle-truncate";
 import { Button, InlineButton } from "~/components/ui/button";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import type { MessageResolver } from "~/i18n/messages";
@@ -404,9 +405,9 @@ export function WorktreeSetupRows({
       className="flex min-w-0 flex-col gap-1"
     >
       {checkingProject && projectRoot ? (
-        <p className="truncate text-meta text-muted-foreground" dir="auto">
-          {projectRoot}
-        </p>
+        <span className="min-w-0 text-meta text-muted-foreground">
+          <MiddleTruncate value={projectRoot} />
+        </span>
       ) : null}
       {clean ? (
         <SettledRow

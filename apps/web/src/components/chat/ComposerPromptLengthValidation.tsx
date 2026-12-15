@@ -1,8 +1,8 @@
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 import { TypeIcon } from "lucide-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 import { Button } from "../ui/button";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -21,7 +21,7 @@ export function composerPromptLengthBannerItem(
     onStash: () => void;
     onDismiss: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem | null {
   if (!message) return null;
   const inputLength = getComposerPromptInputLength(prompt);

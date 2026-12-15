@@ -31,7 +31,7 @@ import {
   UserRoundIcon,
   UsersRoundIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, plural, part, select, type Msg } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, plural, part, select, type Msg } from "gt-react";
 import { type ElementType, useRef, useState } from "react";
 
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
@@ -68,7 +68,7 @@ import {
   type PullRequestAuthorFacet,
   type PullRequestLabelFacet,
 } from "./pullRequestList.logic";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestActorAvatar } from "./pullRequestPresentation";
 import { PullRequestGlyph } from "./pullRequestIcons";
@@ -816,7 +816,7 @@ export function describePullRequestListFilters(
     serverLabel?: string | undefined;
     projectLabel?: string | undefined;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const labels = (filters.labels ?? []).flat();
   const clauses = [

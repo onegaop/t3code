@@ -10,6 +10,7 @@ import {
   clearComposerDraftHistoryWhere,
   forgetComposerDraftEditorState,
 } from "./components/chat/composerDraftHistoryCache";
+import { base64Bytes } from "./lib/base64";
 import { elementContextToPreviewAnnotation } from "./lib/elementContext";
 import {
   ResponseContextRecord,
@@ -32,6 +33,7 @@ import {
   RuntimeMode,
   ThreadContextRecord,
   ThreadGroup,
+  sameThreadGroup,
   EnvironmentContextRecord,
   type ServerProvider,
   type ScopedProjectRef,
@@ -1912,8 +1914,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.workspaceExplicit === right.workspaceExplicit &&
     checkoutPullRequestsEqual(left.checkoutPullRequest, right.checkoutPullRequest) &&
     worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
-    left.group?.id === right.group?.id &&
-    left.group?.name === right.group?.name &&
+    sameThreadGroup(left.group, right.group) &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
   );
 }
@@ -2801,11 +2802,7 @@ function hydratePersistedComposerImageAttachment(
       rememberComposerImageBytes(textFile, textBytes);
       return textFile;
     }
-    const binary = atob(payload);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) {
-      bytes[index] = binary.charCodeAt(index);
-    }
+    const bytes = base64Bytes(payload);
     const file = new File([bytes], attachment.name, { type: attachment.mimeType });
     rememberComposerImageBytes(file, bytes);
     return file;

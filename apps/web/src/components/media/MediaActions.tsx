@@ -21,7 +21,7 @@ import {
   type ContextMenuSource,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 import { useRef, useState, type ReactElement } from "react";
 
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
@@ -30,7 +30,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { assetEnvironment } from "../../state/assets";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession, readPreparedConnection } from "../../state/session";
-import { m } from "../../i18n/messages";
+
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -64,6 +64,7 @@ function canReadHostMedia(environmentId: EnvironmentId | null): boolean {
 }
 
 export function useMediaActions(source: MediaActionSource) {
+  const m = useMessages();
   const hostEnvironmentId =
     source.asset &&
     (source.asset.resource._tag === "workspace-file" || source.asset.resource._tag === "media-file")
@@ -140,6 +141,7 @@ export type MediaByteAction = "save" | "copy-image";
 
 /** Saves or copies media with the same progress and failure toasts as the media menu. */
 export function useMediaByteAction(source: MediaActionSource) {
+  const m = useMessages();
   const { save, copyImage } = useMediaActions(source);
   return async (action: MediaByteAction) => {
     const isImage = source.kind === "image";
@@ -182,6 +184,7 @@ export function MediaActions({
   children: ReactElement;
   showTooltip?: boolean;
 }) {
+  const m = useMessages();
   const { save, copyImage, canReadMedia, assertCanReadMedia } = useMediaActions(source);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const menuOpen = useRef(false);

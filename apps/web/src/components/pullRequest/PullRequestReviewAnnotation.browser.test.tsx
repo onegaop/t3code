@@ -1,4 +1,3 @@
-import { initializeI18n } from "~/i18n/initializeI18n";
 import { getTranslationsSnapshot, GTProvider } from "gt-react";
 import { EnvironmentId, ProjectId, type PullRequestReviewThread } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
@@ -137,10 +136,7 @@ it("Escape cancels a review reply without closing the right panel sheet", async 
 it("renders the outdated label in the UI language", async () => {
   const translations = await getTranslationsSnapshot("de");
   using _locale = {
-    [Symbol.dispose]() {
-      // GTProvider leaves its locale in a cookie; this sets it back to English.
-      initializeI18n();
-    },
+    [Symbol.dispose]() {},
   };
   await using screen = await render(
     <GTProvider locale="de" translations={translations}>
@@ -162,6 +158,7 @@ it("renders the outdated label in the UI language", async () => {
         onReacted={() => {}}
       />
     </GTProvider>,
+    { locale: false },
   );
 
   await expect.element(screen.getByText("Veraltet", { exact: true })).toBeVisible();

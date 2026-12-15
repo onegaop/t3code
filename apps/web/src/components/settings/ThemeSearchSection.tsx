@@ -39,9 +39,8 @@ import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
-import { msg, T, useGT, useMessages, Var, plural, part, type Msg } from "gt-react";
+import { getMessages, msg, T, useGT, useMessages, Var, plural, part, type Msg } from "gt-react";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
-import { m } from "../../i18n/messages";
 
 const SUGGESTED_SEARCHES = ["Dracula", "Catppuccin", "Nord", "Tokyo Night"];
 const SORT_OPTIONS: ReadonlyArray<{ value: OpenVsxThemeSort; label: string | Msg }> = [
@@ -178,7 +177,8 @@ export function createThemeSearch(
           view.setResults(results);
           shownKey = key;
         },
-        (cause: unknown) => {
+        async (cause: unknown) => {
+          const m = await getMessages();
           if (controller.signal.aborted) return;
           view.setSearchFailure?.({ query: searchQuery, unreachable: isUnreachableError(cause) });
           view.setResults(null);
@@ -336,7 +336,7 @@ export function ThemeSearchSection({
     } catch (cause) {
       setError(
         cause instanceof Error
-          ? (thrownErrorMessage(cause, m) ?? cause.message)
+          ? (thrownErrorMessage(cause, messages) ?? cause.message)
           : gt`Installed themes could not be read.`,
       );
       return;
@@ -358,11 +358,12 @@ export function ThemeSearchSection({
         onInstalled(imported, { updated });
       }
     } catch (cause) {
+      const m = await getMessages();
       if (!installSignal.aborted) {
         setError(
           cause instanceof Error
             ? (thrownErrorMessage(cause, m) ?? cause.message)
-            : gt`That theme could not be added.`,
+            : m(msg("That theme could not be added.")),
         );
       }
     }

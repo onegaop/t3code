@@ -209,7 +209,7 @@ function StandardAudioPreview(props: AudioPreviewProps) {
     mediaFormatLabel(props.name),
     sampleRateLabel(summary?.sampleRate ?? null),
     channelLabel(summary?.channels ?? null, messages),
-    formatMediaSize(summary?.sizeBytes ?? null),
+    formatMediaSize(summary?.sizeBytes ?? null, messages),
   ]);
 
   return (

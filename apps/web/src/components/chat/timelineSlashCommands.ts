@@ -14,9 +14,9 @@ import {
   TerminalIcon,
   type LucideIcon,
 } from "lucide-react";
-import { msg, type Msg } from "gt-react";
+import { mSource, msg, type Msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 /** What the thread's provider answers to under `/`: its listed commands and its skills. */
 export interface SlashCommandCatalog {
@@ -225,7 +225,7 @@ export function presentSlashCommand(
   command: Pick<SlashCommandMessage, "name" | "args" | "skill">,
   state: SlashCommandState,
   result: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { icon: LucideIcon; verb: string; target: string | null } {
   const control =
     !command.skill && command.name === "goal" ? GOAL_CONTROLS.get(command.args) : undefined;

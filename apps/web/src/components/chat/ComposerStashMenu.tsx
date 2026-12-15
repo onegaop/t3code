@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { CornerDownLeftIcon, FileIcon, XIcon } from "lucide-react";
 import { memo, use, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
@@ -6,7 +6,7 @@ import { replaceComposerContextReferences } from "@t3tools/shared/composerContex
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 
 import { RelativeTime } from "../RelativeTime";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { useLayoutPaneFocusedRef } from "../../layout/layoutPaneContext";
@@ -46,7 +46,7 @@ function missingImageCount(entry: PromptStashEntry): number {
   return entry.droppedImageNames.length + (entry.unreadableImageNames?.length ?? 0);
 }
 
-function stashEntrySnippet(entry: PromptStashEntry, resolve: MessageResolver = m): string {
+function stashEntrySnippet(entry: PromptStashEntry, resolve: MessageResolver = mSource): string {
   const trimmed = assistantCitationsToPlainText(
     composerFileLinksToPlainText(
       replaceComposerContextReferences(entry.prompt, (reference) => reference.label),

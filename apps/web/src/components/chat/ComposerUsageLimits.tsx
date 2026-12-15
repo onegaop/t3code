@@ -17,12 +17,12 @@ import {
   tightestSessionLimit,
 } from "@t3tools/shared/usageLimits";
 import { formatResetsIn, formatRunsOutIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { GaugeIcon, InfoIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
@@ -115,7 +115,7 @@ export function usageLimitsBannerItem(
   report: UsageLimitsReport,
   environmentId: EnvironmentId,
   onDismiss: () => void,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   const [first] = report.accounts;
   const single = report.accounts.length === 1 && first ? first : null;
@@ -166,7 +166,7 @@ export function modelFallbackBannerItem(
     readonly onUseDefault: () => void;
     readonly onDismiss: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   return {
     id: "fallback-model",
@@ -602,7 +602,7 @@ export function lowLimitBannerItem({
   onSwitch,
   limits,
   onDismissed,
-  resolve = m,
+  resolve = mSource,
 }: {
   readonly signal: LowLimitSignal;
   readonly switchTarget: ServerProvider | null;

@@ -682,6 +682,7 @@ function useThreadLineage(props: {
           runId: subagent.runId,
           nativeTaskRef: subagent.nativeTaskRef,
           nativeStatus: subagent.status,
+          parked: subagent.status === "idle" && subagent.parked === true,
           driver: subagent.driver,
           providerInstanceId: subagent.providerInstanceId,
           origin: subagent.origin,
@@ -1089,9 +1090,12 @@ export function ThreadRelationshipsPanel(props: {
       ? projectedAgent
       : (reconcileProjectedSubagent(projectedAgent, childThread) ?? undefined);
     const failed = rowStatus === "failed" || rowStatus === "error";
+    // A parked agent is idle but alive; it reads as waiting instead of its finished time.
+    const parked = projectedAgent?.parked === true;
     // A child agent shows its state; parents, forks and transfers are named on the second line.
     const childAgent = isSubagent && !isParent;
-    const running = childAgent && (rowStatus === "running" || rowStatus === "in_progress");
+    const running =
+      childAgent && !parked && (rowStatus === "running" || rowStatus === "in_progress");
     const childFailed = childAgent && failed;
     const canStop =
       agent &&
@@ -1150,7 +1154,7 @@ export function ThreadRelationshipsPanel(props: {
         providers={providers}
         driver={providerDriver}
         elapsed={<AgentElapsed agent={agent} />}
-        status={agent.status}
+        status={parked ? "waiting" : agent.status}
         result={agent.result}
         progress={agent.progress}
         parentThread={currentThread ?? undefined}
@@ -1235,10 +1239,10 @@ export function ThreadRelationshipsPanel(props: {
             {relationshipEffort ? <span className="shrink-0">{relationshipEffort}</span> : null}
             {childAgent && !failed ? (
               <span className={`${THREAD_DETAILS_PANEL_META_CLASS} ${trailingVisibilityClass}`}>
-                {agent && deriveSubagentElapsedMs(agent, 0) !== null ? (
+                {agent && !parked && deriveSubagentElapsedMs(agent, 0) !== null ? (
                   <AgentElapsed agent={agent} compact />
                 ) : running ? null : (
-                  threadRelationshipStatusLabel(rowStatus, m)
+                  threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)
                 )}
               </span>
             ) : null}

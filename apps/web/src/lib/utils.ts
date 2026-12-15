@@ -2,10 +2,10 @@ import { MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { type CxOptions, cx } from "class-variance-authority";
 import * as Hex from "effect/encoding/Hex";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 import { extendTailwindMerge } from "tailwind-merge";
 import { DraftId } from "../composerDraftStore";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 const twMerge = extendTailwindMerge({
   extend: {
@@ -63,7 +63,10 @@ export function normalizeSearchText(value: string): string {
     .trim();
 }
 
-export function getLocalFileManagerName(platform: string, resolve: MessageResolver = m): string {
+export function getLocalFileManagerName(
+  platform: string,
+  resolve: MessageResolver = mSource,
+): string {
   if (isMacPlatform(platform)) {
     return "Finder";
   }

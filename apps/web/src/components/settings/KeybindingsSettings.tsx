@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { useEnvironmentScope } from "../../state/session";
 import { useEnvironmentsWithScope, readEnvironmentScope } from "../../state/session";
 import {
@@ -703,7 +703,7 @@ type KeybindingRowDraftState = {
 function createKeybindingRowDraft(row: KeybindingRow): KeybindingRowDraftState {
   return {
     keyDraft: row.key,
-    whenDraft: row.binding.whenAst,
+    whenDraft: row.binding?.whenAst,
     isRecording: false,
     isWhenDraftValid: true,
   };
@@ -777,7 +777,7 @@ function useKeybindingRowEditor({
       command: row.command,
       key: keyDraft,
       when: whenDraftExpression.trim().length > 0 ? whenDraftExpression : undefined,
-      replace: rowKeybindingTarget(row),
+      ...(row.binding ? { replace: rowKeybindingTarget(row) } : {}),
     });
   };
 
@@ -854,7 +854,7 @@ function KeybindingKeyControl({
     editor;
   const gt = useGT();
   const m = useMessages();
-  const showPill = !isRecording && keyDraft === row.key && row.key.length > 0 && !isDirty;
+  const showPill = !isRecording && !isDirty;
 
   return showPill ? (
     <button
@@ -862,13 +862,14 @@ function KeybindingKeyControl({
       type="button"
       onClick={() => setDraft({ isRecording: true })}
       aria-label={gt`Edit shortcut for ${{ command: commandLabel(row.command, m) }}: ${{
-        shortcut: row.isUnassigned
-          ? gt({ context: "keyboard shortcut with no key assigned" })`Unassigned`
-          : formatShortcutLabel(row.binding.shortcut),
+        shortcut:
+          row.isUnassigned || !row.binding
+            ? gt({ context: "keyboard shortcut with no key assigned" })`Unassigned`
+            : formatShortcutLabel(row.binding.shortcut),
       }}`}
       className="-ml-1.5 inline-flex h-7 max-w-full cursor-pointer items-center rounded-md border border-transparent px-1.5 outline-none transition-colors hover:border-border/70 hover:surface-ghost-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      {row.isUnassigned ? (
+      {row.isUnassigned || !row.binding ? (
         <span className="text-body text-muted-foreground">
           <T context="keyboard shortcut with no key assigned">Unassigned</T>
         </span>
@@ -968,9 +969,10 @@ function KeybindingRowMenu({
   const gt = useGT();
   const m = useMessages();
   const canReset = row.source === "Custom" && row.defaultKey !== null;
-  const canUnassign = row.source === "Default";
+  const canUnassign = row.source === "Default" && row.binding !== null;
   // Reset to default is the way back; removing would drop the default for good.
   const canRemove = row.source !== "Default" && !row.isUnassigned;
+  if (!canReset && !canUnassign && !canRemove) return null;
 
   return (
     <Menu>
@@ -1112,19 +1114,20 @@ function KeybindingSettingsRow(props: KeybindingRowProps & { activate: boolean }
             variant="ghost"
             size="sm"
             aria-label={gt`Edit shortcut for ${{ command: label }}: ${{
-              shortcut: row.isUnassigned
-                ? gt({ context: "keyboard shortcut with no key assigned" })`Unassigned`
-                : formatShortcutLabel(row.binding.shortcut),
+              shortcut:
+                row.isUnassigned || !row.binding
+                  ? gt({ context: "keyboard shortcut with no key assigned" })`Unassigned`
+                  : formatShortcutLabel(row.binding.shortcut),
             }}`}
             onClick={() => setEditing("shortcut")}
           >
-            {row.key && !row.isUnassigned ? (
+            {row.key && row.binding && !row.isUnassigned ? (
               <KeybindingPill shortcut={row.binding.shortcut} />
             ) : (
               unassignedLabel
             )}
           </Button>
-        ) : row.key && !row.isUnassigned ? (
+        ) : row.key && row.binding && !row.isUnassigned ? (
           <KeybindingPill shortcut={row.binding.shortcut} />
         ) : (
           unassignedLabel
@@ -1132,7 +1135,7 @@ function KeybindingSettingsRow(props: KeybindingRowProps & { activate: boolean }
       </span>
       <div role="presentation" className={KEYBINDING_TABLE_TAIL}>
         <span role="cell" className="-ml-1.5 flex min-w-0 flex-1 items-center">
-          {row.isUnassigned ? (
+          {row.isUnassigned || !row.binding ? (
             <span className="text-meta text-muted-foreground">
               <T>No keyboard shortcut assigned. Click Unassigned to set one.</T>
             </span>
@@ -1782,7 +1785,7 @@ export function KeybindingsSettingsPanel() {
         title: gt`Unable to open keybindings file`,
         description:
           error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+            ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`The keybindings file was not opened.`,
         type: "error",
       });
@@ -1828,7 +1831,7 @@ export function KeybindingsSettingsPanel() {
           title: gt`Unable to save keybinding`,
           description:
             error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+              ? (thrownErrorMessage(error, m) ?? error.message)
               : gt`The keybinding was not saved.`,
           type: "error",
         });
@@ -1862,7 +1865,7 @@ export function KeybindingsSettingsPanel() {
           title: gt`Unable to remove keybinding`,
           description:
             error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+              ? (thrownErrorMessage(error, m) ?? error.message)
               : gt`The keybinding was not removed.`,
           type: "error",
         });

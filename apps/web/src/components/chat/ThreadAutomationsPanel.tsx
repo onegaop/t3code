@@ -2,8 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var } from "gt-react";
-import { m as resolveMessage } from "~/i18n/messages";
+import { T, useGT, useMessages, Var, type M } from "gt-react";
 import { CalendarClockIcon, PlayIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
 import { textDirection } from "~/textDirection";
@@ -12,6 +11,7 @@ import {
   type EnvironmentId,
   type ScheduledTask,
   type ThreadId,
+  reportedScheduledRunStatus,
 } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
@@ -33,18 +33,19 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS } from "./threadDetailsPanelStyles";
 import { StatusDot, type StatusDotTone } from "../ui/status-dot";
 
-function reportFailure(title: string, error: unknown) {
+function reportFailure(title: string, error: unknown, resolve: M) {
   toastManager.add(
     stackedThreadToast({
       type: "error",
       title,
-      description: thrownErrorMessage(error, resolveMessage) ?? String(error),
+      description: thrownErrorMessage(error, resolve) ?? String(error),
     }),
   );
 }
 
-const STATUS_DOT_TONE: Record<ScheduledTask["lastRunStatus"], StatusDotTone> = {
+const STATUS_DOT_TONE: Record<ReturnType<typeof reportedScheduledRunStatus>, StatusDotTone> = {
   never: "neutral",
+  queued: "warning",
   running: "info",
   succeeded: "success",
   failed: "danger",
@@ -97,7 +98,7 @@ export function ThreadAutomationsPanel(props: {
     });
     setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not update automation`, squashAtomCommandFailure(result));
+      reportFailure(gt`Could not update automation`, squashAtomCommandFailure(result), m);
     }
   };
 
@@ -114,7 +115,7 @@ export function ThreadAutomationsPanel(props: {
     });
     setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not run automation`, squashAtomCommandFailure(result));
+      reportFailure(gt`Could not run automation`, squashAtomCommandFailure(result), m);
     }
   };
 
@@ -166,7 +167,7 @@ export function ThreadAutomationsPanel(props: {
                 <CalendarClockIcon className="size-4 text-muted-foreground" />
                 {task.enabled ? (
                   <span className="absolute -right-0.5 -top-0.5">
-                    <StatusDot tone={STATUS_DOT_TONE[task.lastRunStatus]} />
+                    <StatusDot tone={STATUS_DOT_TONE[reportedScheduledRunStatus(task)]} />
                   </span>
                 ) : null}
               </span>

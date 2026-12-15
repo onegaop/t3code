@@ -10,11 +10,11 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
+import { mSource, msg, T, useGT } from "gt-react";
 import { BotOffIcon, CircleAlertIcon, KeyRoundIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { useNavigate } from "@tanstack/react-router";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { welcomeGuidesInstance } from "../../onboarding/welcomePage.logic";
 import { formatProviderDriverKindLabel } from "../../providerModels";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -119,7 +119,7 @@ export function welcomeSetupFor(status: ServerProvider): "install" | "signIn" | 
 /** Components pass `useMessages()` so the message follows a language switch. */
 export function getProviderStatusMessage(
   status: ServerProvider,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (
     status.auth.status !== "unauthenticated" &&
@@ -161,7 +161,7 @@ export function providerStatusBannerItem({
   onOpenProviderSetup,
   onOpenTerminal,
   status,
-  resolve = m,
+  resolve = mSource,
 }: {
   environmentId: EnvironmentId;
   onDismiss: () => void;
@@ -268,9 +268,17 @@ function ProviderGuidedSetupButton({
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const open = () => {
     if (canManageProviders && welcomeSetupFor(status) !== null) {
-      const policy = appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId))?.managedPolicy;
-      const providers = appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? [];
-      if (welcomeGuidesInstance(providers.filter((provider) => isManagedDriverAllowed(policy, provider.driver)), status.instanceId)) {
+      const policy = appAtomRegistry.get(
+        serverEnvironment.configValueAtom(environmentId),
+      )?.managedPolicy;
+      const providers =
+        appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? [];
+      if (
+        welcomeGuidesInstance(
+          providers.filter((provider) => isManagedDriverAllowed(policy, provider.driver)),
+          status.instanceId,
+        )
+      ) {
         void navigate({
           to: "/welcome",
           search: { setup: status.instanceId },
@@ -281,7 +289,11 @@ function ProviderGuidedSetupButton({
     }
     onOpenProviderSetup(status.instanceId);
   };
-  return <Button size="xs" variant="ghost-muted" onClick={open}><T>Provider setup</T></Button>;
+  return (
+    <Button size="xs" variant="ghost-muted" onClick={open}>
+      <T>Provider setup</T>
+    </Button>
+  );
 }
 
 function ProviderStatusRefreshButton({

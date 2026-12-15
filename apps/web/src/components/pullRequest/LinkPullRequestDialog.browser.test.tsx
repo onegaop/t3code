@@ -2,7 +2,6 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { retainThreadOverlaysForThread } from "~/components/chat/threadOverlayRetention";
 import { getTranslationsSnapshot, GTProvider } from "gt-react";
-import { initializeI18n } from "~/i18n/initializeI18n";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -22,7 +21,6 @@ vi.mock(import("~/hooks/usePullRequestLinking"), async (original) => ({
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: () => [],
-  useThreadShell: () => null,
 }));
 
 import { RegistryContext } from "@effect/atom-react";
@@ -107,8 +105,6 @@ it.each([{ isComposing: true }, { keyCode: 229 }, { repeat: true }])(
 );
 
 it("shows the number error in the UI language when the thread has no repository", async () => {
-  // GTProvider leaves its locale in a cookie; this sets it back to English.
-  initializeI18n();
   linking.changeLink.mockReset().mockResolvedValue(undefined);
   appAtomRegistry.reset();
   const translations = await getTranslationsSnapshot("de");
@@ -118,6 +114,7 @@ it("shows the number error in the UI language when the thread has no repository"
         <LinkPullRequestDialogHost />
       </GTProvider>
     </RegistryContext.Provider>,
+    { locale: false },
   );
   await act(() =>
     openLinkPullRequestDialog({
@@ -137,7 +134,6 @@ it("shows the number error in the UI language when the thread has no repository"
     )
     .toBeVisible();
   expect(page.getByText(/this thread has no repository/).query()).toBeNull();
-  initializeI18n();
   appAtomRegistry.reset();
 });
 

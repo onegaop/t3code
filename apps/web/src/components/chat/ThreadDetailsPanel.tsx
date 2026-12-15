@@ -252,6 +252,7 @@ export function ThreadDetailsPanel({ ref, ...props }: ThreadDetailsPanelProps) {
       {({ cut, reveal }) => {
         const show = {
           environment: visible.environment,
+          workspace: visible.workspace,
           openIn: visible.openIn && props.showOpenInPicker,
           scripts: visible.scripts && props.activeProjectScripts !== undefined,
           branch: offersGit && folderIsRepo && visible.branch,
@@ -266,10 +267,27 @@ export function ThreadDetailsPanel({ ref, ...props }: ThreadDetailsPanelProps) {
           // Also for a project that tracks nothing: a thread can change a submodule.
           repositories: offersGit && visible.gitActions,
         };
+        const runContextProps = {
+          layout: "panel",
+          availableEnvironments: props.availableEnvironments,
+          ...(props.onEnvironmentChange ? { onEnvironmentChange: props.onEnvironmentChange } : {}),
+          autoEnvironmentLabel: props.autoEnvironmentLabel,
+          onAutoEnvironment: props.onAutoEnvironment,
+          ...branchToolbarProps,
+          // Workspace modes follow the composer's rule, not this folder's own status.
+          showGitControls: props.offersWorkspaceModes,
+        } satisfies ComponentProps<typeof BranchToolbar>;
         const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
           environment: show.environment ? (
             <BranchToolbar
-              layout="panel"
+              {...runContextProps}
+              panelSection="machine"
+              badgeWorkspaceMode={!show.workspace}
+            />
+          ) : null,
+          workspace: show.workspace ? (
+            <BranchToolbar
+              {...runContextProps}
               panelSection="workspace"
               availableEnvironments={props.availableEnvironments}
               {...(props.onEnvironmentChange
@@ -279,6 +297,7 @@ export function ThreadDetailsPanel({ ref, ...props }: ThreadDetailsPanelProps) {
               onAutoEnvironment={props.onAutoEnvironment}
               {...branchToolbarProps}
               showGitControls={props.offersWorkspaceModes}
+              machineRowHidden={!show.environment}
             />
           ) : null,
           openIn: show.openIn ? (

@@ -1,11 +1,13 @@
 export {
   VoiceInputController,
+  resolveVoiceInputState,
   MICROPHONE_PERMISSION_ERROR,
   resolveTranscriptCommit,
   voiceInputBlocksSubmission,
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
   type VoiceInputErrorCode,
+  type VoiceInputFailure,
   type VoiceInputPhase,
   type VoiceInputState,
   type VoiceRecorder,

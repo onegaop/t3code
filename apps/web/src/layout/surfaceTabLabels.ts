@@ -1,8 +1,8 @@
 import type { PreviewSessionSnapshot } from "@t3tools/contracts";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 import { linkedThreadTitle } from "../linkedThreadSurface";
 import type { RightPanelSurface } from "../rightPanelStore";
@@ -11,7 +11,7 @@ import type { RightPanelSurface } from "../rightPanelStore";
 export function terminalTabTitle(
   terminalId: string,
   label: string | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const command = label?.split(" · ").at(-1)?.trim();
   return command && label !== getTerminalLabel(terminalId, resolve)
@@ -24,7 +24,7 @@ export function surfaceTabTitle(
   surface: RightPanelSurface,
   snapshot: PreviewSessionSnapshot | null | undefined,
   terminalLabel?: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (surface.kind) {
     case "diff":

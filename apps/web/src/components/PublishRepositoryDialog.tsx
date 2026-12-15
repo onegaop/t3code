@@ -14,12 +14,12 @@ import type {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { CheckIcon, ChevronDownIcon, GlobeIcon, LockIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { useSourceControlPublishRepositoryAction } from "~/state/sourceControlActions";
 import { cn } from "~/lib/utils";
 import { useEnvironmentQuery } from "~/state/query";
@@ -92,7 +92,7 @@ function getPublishProviderReadiness(
     provider: SourceControlProviderKind;
     sourceControlProviders: ReadonlyArray<SourceControlProviderDiscoveryItem>;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): PublishProviderReadiness {
   const discovered = input.sourceControlProviders.find(
     (provider) => provider.kind === input.provider,
@@ -280,7 +280,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
       if (result._tag === "Failure") {
         if (!isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
-          setPublishError(thrownErrorMessage(error, m) ?? gt`An error occurred.`);
+          setPublishError(thrownErrorMessage(error, messages) ?? gt`An error occurred.`);
         }
         return;
       }

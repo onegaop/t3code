@@ -41,7 +41,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import { type MessageResolver } from "~/i18n/messages";
 
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -814,7 +814,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     const saved = result._tag === "Success";
     setDescriptionDraft((draft) => settleDescriptionSave(draft, key, saved));
     if (!saved) {
-      toastManager.add({ type: "error", title: m(msg`Could not save the description`) });
+      toastManager.add({ type: "error", title: resolve(msg("Could not save the description")) });
     }
     if (descriptionSavesRunning.current === 0) onRefresh();
     return saved;
@@ -830,7 +830,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
 
   const completionScope = pullRequestCompletionScope(detail, environmentId, reference);
   const sendThreadReply = (threadId: string, body: string) =>
-    runThreadCommand(m(msg`Reply could not be posted`), () =>
+    runThreadCommand(resolve(msg`Reply could not be posted`), () =>
       replyToThread({ environmentId, input: { ...reference, threadId, body } }),
     );
   const threadReplyForm = (
@@ -873,7 +873,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
       });
       setCommentSaving(false);
       if (result._tag === "Failure") {
-        toastManager.add({ type: "error", title: m(msg`Could not save the comment`) });
+        toastManager.add({ type: "error", title: resolve(msg("Could not save the comment")) });
         return;
       }
       setCommentScope(null);
@@ -1126,7 +1126,10 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
           input: { ...reference, threadId: thread.id, cursor },
         });
         if (result._tag === "Failure") {
-          toastManager.add({ type: "error", title: m(msg`More comments could not be loaded`) });
+          toastManager.add({
+            type: "error",
+            title: resolve(msg`More comments could not be loaded`),
+          });
           return null;
         }
         return result.value;
@@ -1140,7 +1143,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         })
       }
       onEditComment={(commentId, body) =>
-        runThreadCommand(m(msg`The comment could not be saved`), () =>
+        runThreadCommand(resolve(msg`The comment could not be saved`), () =>
           updateComment({
             environmentId,
             input: { ...reference, commentId, kind: "review-comment", body },
@@ -1148,7 +1151,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         )
       }
       onToggleResolved={() =>
-        void runThreadCommand(m(msg`The conversation could not be updated`), () =>
+        void runThreadCommand(resolve(msg`The conversation could not be updated`), () =>
           setThreadResolution({
             environmentId,
             input: { ...reference, threadId: thread.id, resolved: !thread.isResolved },

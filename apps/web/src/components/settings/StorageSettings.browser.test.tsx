@@ -7,8 +7,6 @@ import { type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { initializeI18n } from "~/i18n/initializeI18n";
-
 import "~/index.css";
 
 const state = vi.hoisted(() => ({
@@ -104,8 +102,6 @@ vi.mock(import("../ui/toast"), async (original) => {
 import { StorageCleanupSections, WorktreeCleanupSection } from "./StorageSettings";
 
 function setup() {
-  // GTProvider leaves its locale in a cookie; this sets it back to English.
-  initializeI18n();
   state.settings = {
     ...DEFAULT_SERVER_SETTINGS,
     storageCleanup: {
@@ -198,6 +194,7 @@ it.each([
       <GTProvider locale={locale} translations={translations}>
         {panel()}
       </GTProvider>,
+      { locale: false },
     );
 
     const ageInput = (age: string) =>

@@ -1,6 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, select, plural, part } from "gt-react";
-import { m } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -77,6 +76,7 @@ import {
 } from "./GitActionsControl.logic";
 import { GitCommitDialog, type GitCommitDialogSubmission } from "./GitCommitDialog";
 import { PublishRepositoryDialog } from "./PublishRepositoryDialog";
+import { toBranchActionErrorMessage } from "./BranchToolbar.logic";
 import { Button } from "~/components/ui/button";
 import { Group, GroupSeparator } from "~/components/ui/group";
 import {
@@ -751,7 +751,7 @@ function CheckoutGitActionsControl({
         stackedThreadToast({
           type: "error",
           title: gt`${{ action: gitStackedActionTitle(action, changeRequestTerminology, messages) }} failed`,
-          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+          description: toBranchActionErrorMessage(error, messages),
           timeout: errorToastTiming.timeout,
           ...(scopedToastData !== undefined ? { data: scopedToastData } : {}),
         }),
@@ -872,7 +872,7 @@ function CheckoutGitActionsControl({
           stackedThreadToast({
             type: "error",
             title: gt`Pull failed`,
-            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+            description: toBranchActionErrorMessage(error, messages),
             timeout: errorToastTiming.timeout,
             ...(threadToastData !== undefined ? { data: threadToastData } : {}),
           }),
@@ -1013,7 +1013,7 @@ function CheckoutGitActionsControl({
         stackedThreadToast({
           type: "error",
           title: gt`Unable to open file`,
-          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+          description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           ...(threadToastData !== undefined ? { data: threadToastData } : {}),
         }),
       );
@@ -1055,7 +1055,7 @@ function CheckoutGitActionsControl({
         stackedThreadToast({
           type: "error",
           title: gt`Git initialization failed`,
-          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+          description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           ...(threadToastData !== undefined ? { data: threadToastData } : {}),
         }),
       );

@@ -27,6 +27,7 @@ import {
   composerFileNeedsReattach,
 } from "../../composerDraftStore";
 import { retryAttachmentUpload, useAttachmentUploadStore } from "../../lib/attachmentUploadQueue";
+import { textDirection } from "../../textDirection";
 import {
   attachmentUploadFailureText,
   type AttachmentUploadState,
@@ -509,6 +510,7 @@ export function ComposerAttachmentFileList({
             <PierreEntryIcon pathValue={file.name} kind="file" theme={resolvedTheme} />
             <InlineButton
               disabled={needsReattach}
+              dir={textDirection(file.name)}
               className="min-w-0 shrink"
               onClick={() => onPreviewFile(file.id)}
             >

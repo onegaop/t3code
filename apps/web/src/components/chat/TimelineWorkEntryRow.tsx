@@ -77,7 +77,7 @@ import { Button, InlineButton } from "../ui/button";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
-import { useThreadShell } from "../../state/entities";
+import { useQuietThreadShell } from "../../state/entities";
 import { RunningFor } from "./RunningFor";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -118,7 +118,7 @@ export function useThreadReadTarget(
     (environment) => environment?.connection.phase ?? null,
   );
   const connected = connectionPhase === "connected";
-  const shell = useThreadShell(canNavigate ? ref : null);
+  const shell = useQuietThreadShell(canNavigate ? ref : null);
   const titles = useEnvironmentQuerySelector(
     canNavigate && ref && shell === null && (!remote || connected)
       ? orchestrationEnvironment.threadTitles({
@@ -571,7 +571,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       workEntrySignalsSevereFailure(workEntry) ||
       !workLogEntryIsToolLike(workEntry));
   const replacesIcon = showWarningIndicator || (showDestructiveRowStyle && !severeFailure);
-  const entryIconName = replacesIcon ? "circle-alert" : workEntryIconName(workEntry);
+  const entryIconName = replacesIcon ? "circle-alert" : workEntryIconName(workEntry, m);
   const entryToolIcon = replacesIcon
     ? undefined
     : (workEntry.toolIcon ?? workEntry.toolSource?.icon ?? serverIcon);
@@ -637,7 +637,13 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     workEntry.projectedItem?.item.type !== "file_search"
       ? plainOutput !== undefined
         ? plainOutput
-        : buildToolCallExpandedBody(workEntry, workspaceRoot, previewText, m)
+        : buildToolCallExpandedBody(
+            workEntry,
+            workspaceRoot,
+            previewText,
+            viewedImagePath ?? null,
+            m,
+          )
       : null;
   const plainBody = expandedBody ? (
     <pre className={WORK_LOG_OUTPUT_CLASS_NAME}>{expandedBody}</pre>

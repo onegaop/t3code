@@ -78,6 +78,7 @@ export function ThreadDetailsUsage({
 }: Omit<ThreadDetailsUsageInput, "contextWindow"> & { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const m = useMessages();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
   // The hub a model routes to pools the accounts it spends, when the instance reads none of its own.
@@ -85,18 +86,16 @@ export function ThreadDetailsUsage({
   const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
   const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
   const ownNotice =
-    resolved?.kind === "stale"
-      ? gt`These usage limits are no longer current.`
-      : resolved === null
-        ? gt`This provider has not reported usage limits.`
-        : limits
-          ? limitsNotice(limits, m)
-          : null;
+    resolved === null
+      ? gt`This provider has not reported usage limits.`
+      : limits
+        ? limitsNotice(limits, m)
+        : null;
   const pool = resolved?.kind === "pool" ? resolved.windows : undefined;
   const activeProvider = providers.find((provider) => provider.instanceId === providerInstanceId);
   const driver = activeProvider?.driver;
   const [folded, setFolded] = useLocalStorage(
-    "thread-details:collapsed:Other limits",
+    `thread-details:collapsed:Other limits:${JSON.stringify([environmentId, providerInstanceId])}`,
     true,
     Schema.Boolean,
   );
@@ -211,7 +210,9 @@ export function ThreadDetailsUsage({
                   ) : null}
                   {groupIndex === 0 ? (
                     <span className="ms-auto shrink-0 text-caption text-muted-foreground">
-                      {gt({ context: "remaining usage" })`Left`}
+                      {showUsed
+                        ? gt({ context: "used usage" })`Used`
+                        : gt({ context: "remaining usage" })`Left`}
                     </span>
                   ) : null}
                 </div>

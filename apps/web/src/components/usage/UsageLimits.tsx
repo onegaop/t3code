@@ -1,3 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { environmentPresentations } from "../../state/presentation";
+import type { UsageAccessPrompt } from "./UsageAccessDialog";
+import { UsageLimitsPooled } from "./UsageLimitsPooled";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
@@ -6,6 +11,7 @@ import {
   ServerProvider,
   ServerProviderResetCredits,
   ServerProviderUsageWindow,
+  type UsageProviderKind,
 } from "@t3tools/contracts";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
@@ -414,4 +420,50 @@ export function ResetCredits({
       />
     </div>
   );
+}
+
+/** Respect environment and provider filters while expiring stale balances. */
+export function UsageLimitsSection({
+  selectedEnvironmentIds,
+  hiddenProviders,
+  now: refreshedAt,
+  accessPrompts,
+}: {
+  readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
+  readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
+  readonly now: number;
+  readonly accessPrompts: readonly UsageAccessPrompt[];
+}) {
+  const now = Math.max(refreshedAt, Date.parse(`${useNowMinute()}:00Z`));
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const hiddenDrivers = new Set<ServerProvider["driver"]>(
+    [...hiddenProviders].map((provider) => PROVIDER_PRESENTATION[provider].driverKind),
+  );
+  const isVisible = (driver: ServerProvider["driver"]) => !hiddenDrivers.has(driver);
+  const selected = new Map(
+    [...presentations].flatMap(([id, presentation]) => {
+      if (selectedEnvironmentIds !== null && !selectedEnvironmentIds.has(id)) return [];
+      const config = presentation.serverConfig;
+      if (hiddenDrivers.size === 0 || config === null) return [[id, presentation] as const];
+      return [
+        [
+          id,
+          {
+            ...presentation,
+            serverConfig: {
+              ...config,
+              providers: config.providers.filter((provider) => isVisible(provider.driver)),
+              usageLimitSources: config.usageLimitSources?.flatMap((source) => {
+                const accounts = source.accounts.filter((account) => isVisible(account.driver));
+                return accounts.length === 0 && source.accounts.length > 0
+                  ? []
+                  : [{ ...source, accounts }];
+              }),
+            },
+          },
+        ] as const,
+      ];
+    }),
+  );
+  return <UsageLimitsPooled presentations={selected} now={now} accessPrompts={accessPrompts} />;
 }

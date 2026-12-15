@@ -36,8 +36,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { ThemeSearchSection } from "./ThemeSearchSection";
-import { msg, part, plural, T, useGT } from "gt-react";
-import { m } from "../../i18n/messages";
+import { type M, msg, part, plural, T, useGT, useMessages } from "gt-react";
 
 /**
  * The guard runs on the size before the bytes are ever read: a large file
@@ -49,7 +48,7 @@ const MAX_THEME_FILE_BYTES = 256 * 1024;
 /** Highlighting rebuilds markup per keystroke; fall back to plain text for oversized pastes. */
 const MAX_HIGHLIGHTED_JSON_LENGTH = 20_000;
 
-function describeOversizedThemeFile(bytes: number): string | null {
+function describeOversizedThemeFile(bytes: number, m: M): string | null {
   if (bytes <= MAX_THEME_FILE_BYTES) return null;
   return m(
     msg`That file is ${{ size: formatBytes(bytes) }}. Theme files are only a few KB, so this one was not read (limit ${{ limit: formatBytes(MAX_THEME_FILE_BYTES) }}).`,
@@ -176,12 +175,12 @@ type StagedThemeFile = Readonly<{
 // accent still read apart in the row.
 const SWATCH_ROLES = ["canvas", "sidebar", "accent", "warning"] as const;
 
-function parseThemeText(text: string): ThemeDefinition {
-  return parseThemeImport(text);
+function parseThemeText(text: string, m: M): ThemeDefinition {
+  return parseThemeImport(text, m);
 }
 
-async function stageThemeFile(file: ImportableThemeFile): Promise<StagedThemeFile> {
-  const oversized = describeOversizedThemeFile(file.size);
+async function stageThemeFile(file: ImportableThemeFile, m: M): Promise<StagedThemeFile> {
+  const oversized = describeOversizedThemeFile(file.size, m);
   if (oversized) return { fileName: file.name, text: null, theme: null, error: oversized };
   let text: string;
   try {
@@ -195,7 +194,7 @@ async function stageThemeFile(file: ImportableThemeFile): Promise<StagedThemeFil
     };
   }
   try {
-    return { fileName: file.name, text, theme: parseThemeText(text), error: null };
+    return { fileName: file.name, text, theme: parseThemeText(text, m), error: null };
   } catch {
     return {
       fileName: file.name,
@@ -208,7 +207,11 @@ async function stageThemeFile(file: ImportableThemeFile): Promise<StagedThemeFil
 
 const isInstalledTheme = (theme: ThemeDefinition) => isThemeIdTaken(theme.id);
 
-function versionedCopy(theme: ThemeDefinition, preferredName?: string | null): ThemeDefinition {
+function versionedCopy(
+  theme: ThemeDefinition,
+  preferredName: string | null,
+  m: M,
+): ThemeDefinition {
   // renameTheme leaves the collection behind: updating a collection replaces every theme in it.
   if (preferredName) {
     const name = truncateThemeName(preferredName).trimEnd();
@@ -360,6 +363,7 @@ function ThemeImportBody({
   session: AbortController;
   onClose: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { signal } = session;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -399,7 +403,7 @@ function ThemeImportBody({
     if (signal.aborted || files.length === 0) return;
     const requestId = ++importRequestRef.current;
     setIsReading(true);
-    await Promise.all(files.map(stageThemeFile))
+    await Promise.all(files.map((file) => stageThemeFile(file, m)))
       .then((read) => {
         if (!isCurrentRequest(requestId)) return;
         const names = new Set(read.map((file) => file.fileName));
@@ -458,13 +462,16 @@ function ThemeImportBody({
     }
     let jsonError: string | null = null;
     if (json.trim()) {
-      const oversized = describeOversizedThemeFile(new TextEncoder().encode(json).byteLength);
+      const oversized = describeOversizedThemeFile(new TextEncoder().encode(json).byteLength, m);
       if (oversized) jsonError = oversized;
       else {
         try {
-          entries.push({ theme: parseThemeText(json), sourceName: jsonSource ?? undefined });
+          entries.push({ theme: parseThemeText(json, m), sourceName: jsonSource ?? undefined });
         } catch (cause) {
-          jsonError = cause instanceof Error ? cause.message : gt`That theme file is invalid.`;
+          jsonError =
+            cause instanceof Error
+              ? (thrownErrorMessage(cause, m) ?? cause.message)
+              : gt`That theme file is invalid.`;
         }
       }
     }
@@ -499,7 +506,7 @@ function ThemeImportBody({
         resolved.push(
           mode === "update"
             ? updateCustomTheme(themeToUpdate)
-            : installCustomTheme(versionedCopy(theme, preferredName)),
+            : installCustomTheme(versionedCopy(theme, preferredName, m)),
         );
       } catch (cause) {
         failures.push(

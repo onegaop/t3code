@@ -1,7 +1,8 @@
 import { Link2Icon, OctagonAlertIcon, UnlinkIcon, XIcon } from "lucide-react";
 import type { AuthSessionState } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { connectPairing } from "../../connection/onboarding";
@@ -25,7 +26,7 @@ import {
   StandalonePageIcon,
 } from "../ui/standalone-page";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export function PairingPendingSurface() {
   const gt = useGT();
@@ -62,7 +63,9 @@ export function PairingRouteSurface({
   const [autoPairToken] = useState(peekPairingTokenFromUrl);
   const [credential, setCredential] = useState(autoPairToken ?? "");
   const [failure, setFailure] = useState<PairingFailure | null>(() =>
-    initialErrorMessage ? { title: m(msg`Could not pair`), message: initialErrorMessage } : null,
+    initialErrorMessage
+      ? { title: messages(msg`Could not pair`), message: initialErrorMessage }
+      : null,
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const autoSubmitAttemptedRef = useRef(false);
@@ -73,7 +76,7 @@ export function PairingRouteSurface({
 
     const submitError = await submitServerAuthCredential(nextCredential).then(
       () => null,
-      (error) => describePairingFailure(error),
+      (error) => describePairingFailure(error, messages),
     );
 
     setIsSubmitting(false);
@@ -179,6 +182,7 @@ export function PairingRouteSurface({
 }
 
 export function HostedPairingRouteSurface() {
+  const m = useMessages();
   const connectPairingEnvironment = useAtomCommand(connectPairing, {
     reportFailure: false,
   });
@@ -255,7 +259,7 @@ export function HostedPairingRouteSurface() {
     setErrorTitle(gt`Could not pair`);
     setCanRetry(true);
     setMessage(
-      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result)) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
+      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result), m) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
     );
   };
 
@@ -356,7 +360,7 @@ interface PairingFailure {
 }
 
 /** Names the failure the user can act on; the server reports expired and used tokens alike. */
-function describePairingFailure(error: unknown): PairingFailure {
+function describePairingFailure(error: unknown, m: M): PairingFailure {
   const tag =
     typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : null;
   switch (tag) {
@@ -394,14 +398,13 @@ function describePairingFailure(error: unknown): PairingFailure {
             ),
           };
     default:
-      return { title: m(msg`Could not pair`), message: errorMessageFromUnknown(error) };
+      return { title: m(msg`Could not pair`), message: errorMessageFromUnknown(error, m) };
   }
 }
 
-function errorMessageFromUnknown(error: unknown): string {
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
-  }
+function errorMessageFromUnknown(error: unknown, m: M): string {
+  const detail = errorDisplayMessage(error, m);
+  if (detail !== null) return detail;
 
   if (typeof error === "string" && error.trim().length > 0) {
     return error;

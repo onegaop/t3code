@@ -5,6 +5,7 @@ import { EventId } from "@t3tools/contracts";
 import {
   type AssetCreateUrlResult,
   AuthStandardClientScopes,
+  type AuthEnvironmentScope,
   EnvironmentId,
   ExecutionEnvironmentDescriptor,
   MessageId,
@@ -594,6 +595,7 @@ const handlers: Record<string, (input: never) => unknown> = {
 };
 
 // Unanswered calls stay pending, like a server that has not replied yet.
+const environmentHandlers = new Map<EnvironmentId, Record<string, (input: never) => unknown>>();
 const client = new Proxy(handlers, {
   get: (target, method: string) =>
     target[method] ??
@@ -623,14 +625,32 @@ export const fakeDriver = {
     session.ready.pipe(
       Effect.as({
         prepared: {
-          environmentId: ENVIRONMENT_ID,
+          environmentId: entry.target.environmentId,
           label: descriptor.label,
           httpBaseUrl: window.location.origin,
           socketUrl: window.location.origin.replace(/^http/, "ws"),
           httpAuthorization: null,
           target: entry.target,
         },
-        session,
+        session:
+          entry.target.environmentId === ENVIRONMENT_ID
+            ? session
+            : {
+                ...session,
+                client: new Proxy(session.client, {
+                  get: (target, method: string) =>
+                    environmentHandlers.get(entry.target.environmentId)?.[method] ??
+                    (target as unknown as Record<string, unknown>)[method],
+                }),
+                initialConfig: Effect.sync(() => ({
+                  ...serverConfig(),
+                  environment: {
+                    ...serverConfig().environment,
+                    environmentId: entry.target.environmentId,
+                    label: entry.target.label,
+                  },
+                })),
+              },
         refusedRouteIds: [],
       }),
     ),
@@ -665,6 +685,11 @@ export function installFakeEnvironment(
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    readonly peerLinks?: boolean;
+    readonly authSession?: () => {
+      readonly scopes: readonly AuthEnvironmentScope[];
+      readonly sessionId?: string;
+    };
   },
 ): Disposable {
   threads = fixtures;
@@ -677,6 +702,15 @@ export function installFakeEnvironment(
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
   };
+  if (options?.peerLinks) {
+    baseServerConfig = {
+      ...baseServerConfig,
+      environment: {
+        ...baseServerConfig.environment,
+        capabilities: { ...baseServerConfig.environment.capabilities, peerLinks: true },
+      },
+    };
+  }
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;
   projects = [
@@ -698,6 +732,7 @@ export function installFakeEnvironment(
         authenticated: true,
         auth,
         scopes: AuthStandardClientScopes,
+        ...options?.authSession?.(),
         sessionMethod: "browser-session-cookie",
         expiresAt: "2099-01-01T00:00:00.000Z",
       });
@@ -745,13 +780,23 @@ export function dispatchedCommands(): ReadonlyArray<OrchestrationV2Command> {
 }
 
 /** Answers one RPC method with `handler` until disposed. */
-export function answerRpc(method: string, handler: (input: never) => unknown): Disposable {
-  const previous = handlers[method];
-  handlers[method] = handler;
+export function answerRpc(
+  method: string,
+  handler: (input: never) => unknown,
+  environmentId: EnvironmentId = ENVIRONMENT_ID,
+): Disposable {
+  let environment = environmentHandlers.get(environmentId);
+  if (environment === undefined) {
+    environment = {};
+    environmentHandlers.set(environmentId, environment);
+  }
+  const target = environmentId === ENVIRONMENT_ID ? handlers : environment;
+  const previous = target[method];
+  target[method] = handler;
   return {
     [Symbol.dispose]: () => {
-      if (previous) handlers[method] = previous;
-      else delete handlers[method];
+      if (previous) target[method] = previous;
+      else delete target[method];
     },
   };
 }

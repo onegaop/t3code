@@ -1,9 +1,17 @@
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
-import { msg } from "gt-react";
+import { getMessages, msg, type Msg } from "gt-react";
 
 import { toastManager } from "~/components/ui/toast";
 import type { ComposerHandleRef } from "~/composerHandleContext";
-import { m } from "~/i18n/messages";
+
+async function showAddFileError(detail: Msg | string) {
+  const m = await getMessages();
+  toastManager.add({
+    type: "error",
+    title: m(msg`Unable to add to chat`),
+    description: typeof detail === "string" ? detail : m(detail),
+  });
+}
 
 /**
  * Appends a file mention to the open chat composer, the "Add to chat" action
@@ -15,21 +23,13 @@ export function addFileMentionToChat(
 ): void {
   const composer = composerRef?.current;
   if (!composer) {
-    toastManager.add({
-      type: "error",
-      title: m(msg`Unable to add to chat`),
-      description: m(msg`Open a chat for this project and try again.`),
-    });
+    void showAddFileError(msg`Open a chat for this project and try again.`);
     return;
   }
   const inserted = composer.insertTextAtEnd(`${serializeComposerFileLink(relativePath)} `, {
     ensureLeadingBoundary: true,
   });
   if (!inserted) {
-    toastManager.add({
-      type: "error",
-      title: m(msg`Unable to add to chat`),
-      description: m(msg`The chat isn't ready to accept input right now.`),
-    });
+    void showAddFileError(msg`The chat isn't ready to accept input right now.`);
   }
 }

@@ -1,5 +1,5 @@
 import { getFormattingLocale } from "~/i18n/runtime";
-import { m } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useEffect, useState } from "react";
 
@@ -39,7 +39,7 @@ export function mediaMetadataParts(parts: ReadonlyArray<string | null | undefine
   return parts.filter((part): part is string => typeof part === "string" && part !== "");
 }
 
-export function formatMediaSize(sizeBytes: number | null): string | null {
+export function formatMediaSize(sizeBytes: number | null, m: MessageResolver): string | null {
   return sizeBytes === null ? null : formatAttachmentSize(sizeBytes, m, getFormattingLocale());
 }
 

@@ -1,5 +1,5 @@
 import type { LayoutKeybindingCommand } from "@t3tools/contracts";
-import { msg, type Msg } from "gt-react";
+import { mSource, msg, type Msg } from "gt-react";
 import {
   ArrowDownIcon,
   ArrowDownToLineIcon,
@@ -30,7 +30,7 @@ import {
 } from "../components/CommandPalette.logic";
 import { SURFACE_LAUNCHER_ENTRIES } from "../components/SurfaceLauncher";
 import { Kbd } from "../components/ui/kbd";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import {
   openLayoutBeside,
   openLayoutNewTab,
@@ -47,7 +47,7 @@ import { toggleLayoutShortcutSheet } from "./layoutOverlayStore";
  * Null when the focused chat offers none of them.
  */
 export function buildOpenBesidePaletteItem(
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): CommandPaletteSubmenuItem | null {
   const available = readLayoutOpenBesideKinds();
   const items = SURFACE_LAUNCHER_ENTRIES.filter((entry) => available.has(entry.kind)).map(
@@ -221,7 +221,7 @@ function runLayoutPaletteCommand(command: LayoutKeybindingCommand): void {
  */
 export function buildLayoutPaletteItems(
   scrollingWorkspaces: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): Array<CommandPaletteSubmenuItem | CommandPaletteActionItem> {
   const items = LAYOUT_ENTRIES.filter(
     (entry) => scrollingWorkspaces || !isScrollingWorkspaceCommand(entry.command),

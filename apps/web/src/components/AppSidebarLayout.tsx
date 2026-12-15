@@ -54,6 +54,7 @@ import {
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
+import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import ThreadSidebar from "./Sidebar";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
 import { resolveThreadRouteTarget } from "../threadRoutes";
@@ -771,6 +772,7 @@ export function AppSidebarLayout({
           ) : null}
           <WorkspacePlane>{children}</WorkspacePlane>
           <BackgroundThreadAnnouncer />
+          <RecentThreadSwitcher />
           {isElectron ? (
             // The chrome strip above the inset pane moves the window like the
             // header rows on either side of it.

@@ -32,8 +32,8 @@ import {
 import { Collapsible, CollapsibleContent } from "../ui/collapsible";
 import { Skeleton } from "../ui/skeleton";
 import { Switch } from "../ui/switch";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { mSource, msg, T, useGT, useMessages, Var } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
 
 import { GitIcon, JujutsuIcon, type Icon } from "../Icons";
 import { IssueTrackerSettings } from "./IssueTrackerSettings";
@@ -86,7 +86,7 @@ function isVcsNotReady(item: VcsDiscoveryItem | SourceControlProviderDiscoveryIt
 /** The status chip at the end of a provider row. */
 function itemChip(
   item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): {
   readonly label: string;
   readonly variant: "success" | "warning" | "secondary" | "unavailable";

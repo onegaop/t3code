@@ -221,7 +221,7 @@ export function PullRequestDetailCrumbs({
               scopeUrl: repositoryUrl,
               keyLabel: `#${detail.number}`,
               keyAriaLabel: gt`Open ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} #${{ number: detail.number }} on host`,
-              openLabel: openOnHostLabel(sourceControlClients.get(detail.provider)),
+              openLabel: openOnHostLabel(sourceControlClients.get(detail.provider), messages),
             }
           : null
       }

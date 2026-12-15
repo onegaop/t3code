@@ -22,9 +22,9 @@ import { useDebouncedValue } from "../../state/queries";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 import { Input } from "../ui/input";
 import { InputGroup, InputGroupInput, InputGroupUnit } from "../ui/input-group";
@@ -117,7 +117,7 @@ const MAX_RETENTION_DAYS = 3650;
 // Opening a custom draft must not enable cleanup before its first save.
 const DEFAULT_RETENTION_DAYS = 8;
 
-function formatRetentionDays(days: number, resolve: MessageResolver = m): string {
+function formatRetentionDays(days: number, resolve: MessageResolver = mSource): string {
   return resolve(
     msg`${plural({ days }, { one: part`After ${{ days }} day`, other: part`After ${{ days }} days` })}`,
   );
@@ -295,7 +295,7 @@ const KEEP_WHEN_LABELS = {
 function lastRunSummary(
   entries: readonly { readonly label: string; readonly counts: string }[],
   machineCount: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const first = entries[0];
   if (!first) return "";

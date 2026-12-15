@@ -11,7 +11,7 @@ import {
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { projectScriptCwd } from "@t3tools/shared/projectScripts";
-import { msg, useGT, useMessages } from "gt-react";
+import { getMessages, mSource, msg, useGT, useMessages } from "gt-react";
 import { create } from "zustand";
 import { useAtomValue } from "@effect/atom-react";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
@@ -73,7 +73,7 @@ import {
 import { contextMenuShortcutFields, shortcutLabelForCommand } from "../keybindings";
 import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import { readLocalApi } from "../localApi";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { isElectron } from "../env";
 import { textDirection } from "../textDirection";
 import { buildThreadRouteParams } from "../threadRoutes";
@@ -1362,6 +1362,7 @@ export function buildLayoutTabMenuItems(
   layout: LayoutState,
   tabId: string,
   keybindings: ResolvedKeybindingsConfig = [],
+  m: MessageResolver = mSource,
 ): ContextMenuItem<LayoutTabMenuId>[] {
   const keys = (command: KeybindingCommand) => contextMenuShortcutFields(keybindings, command);
   const location = findLayoutTab(layout, (tab) => tab.id === tabId);
@@ -1458,7 +1459,11 @@ function threadLinkFor(tab: LayoutTab): string | null {
     : `${window.location.origin}${path}`;
 }
 
-export function runLayoutTabMenuAction(action: LayoutTabMenuId, tabId: string): void {
+export function runLayoutTabMenuAction(
+  action: LayoutTabMenuId,
+  tabId: string,
+  m: MessageResolver = mSource,
+): void {
   const store = useLayoutStore.getState();
   const location = findLayoutTab(store.layout, (tab) => tab.id === tabId);
   if (!location) return;
@@ -1525,7 +1530,7 @@ export function tabMuteMenuItem(
     overlay: DesktopPreviewOverlay | null;
     canResolveRuntimeTabId: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { label: string; disabled: boolean } {
   const muted = input.overlay?.audioMuted ?? false;
   return {
@@ -1554,7 +1559,10 @@ export function copyLayoutFilePath(threadRef: ScopedThreadRef, relativePath: str
   );
 }
 
-function surfaceTabMenu(tab: LayoutTab | undefined): {
+function surfaceTabMenu(
+  tab: LayoutTab | undefined,
+  m: MessageResolver,
+): {
   items: ContextMenuItem<SurfaceTabMenuId>[];
   run: (action: Exclude<SurfaceTabMenuId, "rename">) => void;
 } {
@@ -1614,9 +1622,10 @@ export async function showLayoutTabMenu(
   const api = readLocalApi();
   if (!api) return;
   const { layout } = useLayoutStore.getState();
-  const layoutItems = buildLayoutTabMenuItems(layout, tabId, keybindings);
+  const m = await getMessages();
+  const layoutItems = buildLayoutTabMenuItems(layout, tabId, keybindings, m);
   if (layoutItems.length === 0) return;
-  const own = surfaceTabMenu(findLayoutTab(layout, (tab) => tab.id === tabId)?.tab);
+  const own = surfaceTabMenu(findLayoutTab(layout, (tab) => tab.id === tabId)?.tab, m);
   const action = await api.contextMenu.show<SurfaceTabMenuId | LayoutTabMenuId>(
     [
       ...own.items,
@@ -1628,7 +1637,7 @@ export async function showLayoutTabMenu(
     source,
   );
   if (action === null) return;
-  if (isLayoutTabMenuId(action)) runLayoutTabMenuAction(action, tabId);
+  if (isLayoutTabMenuId(action)) runLayoutTabMenuAction(action, tabId, m);
   else if (action === "rename") onRename();
   else own.run(action);
 }
@@ -1800,6 +1809,7 @@ function ThreadLayoutPaneTab({
   parentLink: boolean;
 }) {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const m = useMessages();
   const canShareWithGuest = useAtomValue(canShareWithGuestAtom(threadRef.environmentId));
   const thread = useQuietThreadShell(threadRef);
   const project = useProject(
@@ -1811,9 +1821,9 @@ function ThreadLayoutPaneTab({
     onStartRename: () => renameLayoutTab(tab.id),
     canShareWithGuest,
     leadingItems: () =>
-      buildLayoutTabMenuItems(useLayoutStore.getState().layout, tab.id, keybindings),
+      buildLayoutTabMenuItems(useLayoutStore.getState().layout, tab.id, keybindings, m),
     onLeadingAction: (id) => {
-      if (isLayoutTabMenuId(id)) runLayoutTabMenuAction(id, tab.id);
+      if (isLayoutTabMenuId(id)) runLayoutTabMenuAction(id, tab.id, m);
     },
   });
   return <LayoutPaneTabButton tab={tab} parentLink={parentLink} onOpenMenu={openMenu} />;
@@ -2126,7 +2136,7 @@ export function useLayoutTabLabel(tab: LayoutTab): {
 export function ghostTabTooltip(
   title: string,
   parentTitle: string | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return [
     title,

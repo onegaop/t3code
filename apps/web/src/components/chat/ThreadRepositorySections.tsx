@@ -22,10 +22,9 @@ import type {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { FolderGitIcon, PinOffIcon, PlusIcon } from "lucide-react";
-import { msg, T, useGT } from "gt-react";
+import { useMessages, msg, T, useGT } from "gt-react";
 import { memo, useRef, useState } from "react";
 
-import { m } from "~/i18n/messages";
 import { textDirection } from "~/textDirection";
 import { cn } from "~/lib/utils";
 import { useQuietThreadProjection } from "~/state/entities";
@@ -280,6 +279,7 @@ function OtherRepositoryItems(props: {
  * the worktrees in its task folder. Folded sections are not rendered, so they hold no subscription.
  */
 export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
+  const m = useMessages();
   const threadRef: ScopedThreadRef = {
     environmentId: props.environmentId,
     threadId: props.threadId,

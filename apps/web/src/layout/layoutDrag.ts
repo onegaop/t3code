@@ -5,7 +5,7 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ContextMenuItem, RunId, ScopedThreadRef } from "@t3tools/contracts";
 import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
 import {
   dropThreadContext,
@@ -33,7 +33,7 @@ import { registerCommands } from "../shortcuts/dispatcher";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { notePaneDrop } from "../motion/paneDrop";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import {
   rightPanelHostRef,
   selectThreadRightPanelState,
@@ -320,7 +320,7 @@ export function isLayoutDropUseful(
 export function layoutDropLabel(
   target: LayoutDropTarget,
   reorder: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (target.kind === "into") {
     return reorder ? resolve(msg`Move here`) : resolve(msg`Add as tab`);
@@ -618,6 +618,7 @@ function canOpenThreadToTheSide(threadRef: ScopedThreadRef): boolean {
 export function withOpenThreadToTheSideItem<T extends string>(
   threadRef: ScopedThreadRef,
   items: readonly ContextMenuItem<T>[],
+  m: MessageResolver = mSource,
 ): ContextMenuItem<T | typeof OPEN_THREAD_TO_THE_SIDE_MENU_ID>[] {
   if (!canOpenThreadToTheSide(threadRef)) return [...items];
   return [

@@ -13,6 +13,7 @@ import { WorkLogButton, WorkLogRow, WorkLogTarget, WorkLogVerb } from "./WorkLog
 export function TimelineSystemDivider(props: {
   readonly label: string;
   readonly detail?: ReactNode | null;
+  readonly centerDetail?: boolean;
   readonly tone?: "neutral" | "danger";
   readonly icon?: LucideIcon;
   readonly wrapDetail?: boolean;
@@ -46,7 +47,12 @@ export function TimelineSystemDivider(props: {
         ) : null}
       </span>
     ) : (
-      <span className="flex min-w-0 items-baseline gap-1.25">
+      <span
+        className={cn(
+          "flex min-w-0 gap-1.25",
+          props.centerDetail ? "items-center" : "items-baseline",
+        )}
+      >
         <WorkLogVerb tone={danger ? "error" : "muted"}>{props.label}</WorkLogVerb>
         {props.detail ? <WorkLogTarget>{props.detail}</WorkLogTarget> : null}
       </span>
@@ -85,6 +91,7 @@ export function TimelineSystemDivider(props: {
         <span
           className={cn(
             "min-w-0 text-dim-foreground",
+            props.centerDetail && "self-center",
             props.wrapDetail ? "wrap-anywhere whitespace-pre-wrap" : "inline-flex items-center",
             !props.wrapDetail && typeof props.detail === "string" && "max-w-80 truncate",
           )}

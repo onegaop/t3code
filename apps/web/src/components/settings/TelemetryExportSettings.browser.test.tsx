@@ -1,5 +1,6 @@
 import { render } from "../../../test/render";
 import { DEFAULT_SERVER_SETTINGS, type ServerObservability } from "@t3tools/contracts";
+import { setLocale } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -67,9 +68,12 @@ it("names diagnostics stat details buttons in the selected language", async () =
     { locale: "de" },
   );
 
-  await expect
-    .element(page.getByRole("button", { name: /Arbeitsspeicher/ }))
-    .toHaveAccessibleName("Details zu Arbeitsspeicher");
+  const details = page.getByRole("button", { name: /Arbeitsspeicher/ });
+  await expect.element(details).toHaveAccessibleName("Details zu Arbeitsspeicher");
+  const button = details.element();
+  await setLocale("en");
+  await expect.element(details).toHaveAccessibleName("Arbeitsspeicher details");
+  expect(details.element()).toBe(button);
 });
 
 import { TelemetryExportSettings } from "./TelemetryExportSettings";

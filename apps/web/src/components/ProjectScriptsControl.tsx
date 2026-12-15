@@ -32,7 +32,6 @@ import {
 } from "lucide-react";
 import React, { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { m } from "../i18n/messages";
 import { useThreadDiscoveredPorts } from "../portDiscoveryState";
 import { useEnvironment } from "../state/environments";
 import { previewEnvironment } from "../state/preview";
@@ -231,7 +230,7 @@ export default function ProjectScriptsControl({
     const result = await onAddScript(payload);
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
 
-    const message = thrownErrorMessage(squashAtomCommandFailure(result), m);
+    const message = thrownErrorMessage(squashAtomCommandFailure(result), messages);
     if (requestId !== editorRequestIdRef.current) {
       toastManager.add(
         stackedThreadToast({

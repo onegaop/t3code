@@ -4,9 +4,9 @@ import {
   CHATGPT_WORKSPACE_ADMIN_REQUEST,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
 } from "@t3tools/shared/usageLimits";
-import { msg } from "gt-react";
+import { getMessages, mSource, msg } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
@@ -20,13 +20,19 @@ export function copyAdminRequest() {
     unavailableMessage: msg`Clipboard API is unavailable while copying admin request.`,
     failureMessage: msg`Failed to copy admin request to the clipboard.`,
   }).then(
-    () =>
+    async () => {
+      const m = await getMessages();
       toastManager.add({
         type: "success",
-        title: m(msg`Request copied`),
-        description: m(msg`Send it to your workspace admin.`),
+        title: m(msg("Request copied")),
+        description: m(msg("Send it to your workspace admin.")),
+      });
+    },
+    async () =>
+      toastManager.add({
+        type: "error",
+        title: (await getMessages())(msg("Could not copy the request")),
       }),
-    () => toastManager.add({ type: "error", title: m(msg`Could not copy the request`) }),
   );
 }
 
@@ -100,7 +106,7 @@ export function threadErrorBannerItem(
     onRetry?: (() => void) | null;
     retrying?: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem | null {
   if (!error) return null;
   const message = getThreadErrorBannerMessage(error);

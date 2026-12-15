@@ -1,5 +1,5 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
-import { msg, T, Var } from "gt-react";
+import { type M, getMessages, msg, T, Var } from "gt-react";
 import { ArrowRightIcon, DownloadIcon } from "lucide-react";
 
 import { ensureLocalApi } from "../localApi";
@@ -11,7 +11,6 @@ import {
   installDesktopUpdate as runDesktopUpdateInstall,
   shouldToastDesktopUpdateActionResult,
 } from "./desktopUpdate.logic";
-import { m } from "../i18n/messages";
 import { toastManager } from "./ui/toast";
 import { stackedThreadToast } from "./ui/toastHelpers";
 
@@ -25,7 +24,10 @@ export async function openDesktopUpdateReleaseNotes(
   try {
     if (shell && (await shell.openExternal(releaseUrl))) return;
   } catch {}
-  toastManager.add({ type: "error", title: m(msg`Unable to open release notes`) });
+  toastManager.add({
+    type: "error",
+    title: (await getMessages())(msg("Unable to open release notes")),
+  });
 }
 
 /**
@@ -37,10 +39,11 @@ export async function installDesktopUpdate(
     Partial<Pick<DesktopBridge, "onUpdateState">>,
   state: Pick<DesktopUpdateState, "availableVersion" | "downloadedVersion">,
 ): Promise<void> {
+  const m = await getMessages();
   let confirmed = false;
   try {
     confirmed = await ensureLocalApi().dialogs.confirm(
-      getDesktopUpdateInstallConfirmationMessage(state),
+      getDesktopUpdateInstallConfirmationMessage(state, m),
       { initialFocus: "confirm" },
     );
   } catch (error) {
@@ -67,7 +70,7 @@ export async function installDesktopUpdate(
         )
       : await bridge.installUpdate(expectedVersion);
     if (!result.accepted) {
-      showDesktopUpdateDownloadedToast(bridge, result.state);
+      showDesktopUpdateDownloadedToast(bridge, result.state, m);
       return;
     }
     if (!shouldToastDesktopUpdateActionResult(result)) return;
@@ -119,6 +122,7 @@ function ReleaseNotesLink({
 export function showDesktopUpdateDownloadedToast(
   shell: DesktopUpdateShell,
   state: DesktopUpdateState,
+  m: M,
 ): void {
   const version = getDesktopUpdateDownloadedVersion(state);
   const releaseUrl = getDesktopUpdateReleaseUrl(version);
