@@ -1,4 +1,5 @@
 import type { PullRequestListEntry, PullRequestSummary, ScopedThreadRef } from "@t3tools/contracts";
+import { textDirection } from "~/textDirection";
 import {
   ArrowLeftIcon,
   ChevronRightIcon,
@@ -14,8 +15,8 @@ import {
   type ChangeRequestTerminology,
 } from "@t3tools/client-runtime/source-control-clients";
 
-import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useOpenLink } from "~/browser/useOpenLink";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { RelativeTime } from "~/components/RelativeTime";
 
@@ -124,8 +125,8 @@ export function PullRequestDetailGhost({
   threadRef?: ScopedThreadRef | null | undefined;
 }) {
   const gt = useGT();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const resolve = useMessages();
-  const locale = useFormattingLocale();
   const openLink = useOpenLink(threadRef);
   const tabs = requestedTabs ?? resolveFilterOptions(DEFAULT_DETAIL_TABS, resolve);
   const seed = summary
@@ -204,7 +205,12 @@ export function PullRequestDetailGhost({
                   <span className={statePresentation?.toneClassName}>#{seed.number}</span>
                   <ExternalLinkIcon aria-hidden className="size-2.5" />
                 </InlineButton>
-                <span className="min-w-0 truncate text-label text-foreground">{seed.title}</span>
+                <span
+                  className="min-w-0 truncate text-label text-foreground"
+                  dir={textDirection(seed.title)}
+                >
+                  {seed.title}
+                </span>
               </>
             ) : (
               <>
@@ -302,13 +308,13 @@ export function PullRequestDetailGhost({
                   <GhostBar className="h-3 w-4" />
                 ) : (
                   <>
-                    <span aria-hidden>{changedFiles.toLocaleString(locale)}</span>
+                    <span aria-hidden>{formatCount(changedFiles)}</span>
                     <span className="sr-only">
                       {gt`${plural(
                         { count: changedFiles },
                         {
-                          one: part`${{ formatted: changedFiles.toLocaleString(locale) }} file`,
-                          other: part`${{ formatted: changedFiles.toLocaleString(locale) }} files`,
+                          one: part`${{ formatted: formatCount(changedFiles) }} file`,
+                          other: part`${{ formatted: formatCount(changedFiles) }} files`,
                         },
                       )}`}
                     </span>
@@ -317,6 +323,7 @@ export function PullRequestDetailGhost({
               </span>
               {seed ? (
                 <PullRequestDiffStat
+                  formatCount={formatCount}
                   additions={seed.additions ?? 0}
                   deletions={seed.deletions ?? 0}
                   className="shrink-0 font-mono text-caption"

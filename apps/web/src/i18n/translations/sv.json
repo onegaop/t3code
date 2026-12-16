@@ -3459,6 +3459,8 @@
     " igen."
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
+  "806f44c2bf6a1aa6": "T3 Code-verktyg",
+  "4794fd5ae2302a97": ["Alltid tillåtna: ", ["count"]],
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
@@ -3647,6 +3649,7 @@
     ]
   ],
   "a413c99814db28ad": "Godkännande av push-hooks",
+  "c28f422543af48ca": "Tillåt alltid i det här projektet",
   "a27e1df3756e7612": "Köra det här repositoryts push-hooks?",
   "cd0fd292769f4198": "Hook-fil",
   "86fd5e56fce46f08": "Konfigurerad hook",
@@ -9927,6 +9930,9 @@
     " token"
   ],
   "5e304d3afa0b58f1": "Avbröts av en omstyrning",
+  "4e3942af3dfcf2dc": "Synkronisera minikartan med systemljudet",
+  "73b77a70fe8f8de2": "När minikartan visas följer den automatiskt allt ljud på enheten, inklusive samtal och aviseringar. Skärmåtkomst krävs för att starta. Videon stoppas omedelbart. Ljudet stannar på enheten och sparas aldrig.",
+  "823d3d690f50920d": "Det gick inte att starta synkroniseringen med systemljudet. Kontrollera behörigheterna för skärmen och systemljudet.",
   "a060187e70ab99ff": "Ny modell",
   "9c02cb24883723b8": "Ny",
   "6be60e9733a1cef6": "Ta bort från favoriter",
@@ -10195,8 +10201,6 @@
   "e9d48e7c2bae2f68": "Tvångsstoppar...",
   "b9a547b1936fb658": "Tvångsstoppa",
   "b1ce6149856a7fd3": "Väntar på dig",
-  "ee2e4562ff3c6874": "Waiting",
-  "622a159ad0eabdcb": "Running",
   "58ac05b9fbce58ce": "Stoppar...",
   "4bf9327818b58241": "Stoppa",
   "b39e709c216e32ce": [
@@ -13727,8 +13731,6 @@
     ["repository"],
     ". Lokala grenar och worktrees ändras inte."
   ],
-  "c5880f81799029e9": "Clipboard API is unavailable while copying the checkout command.",
-  "0ed646abf588b76f": "Failed to copy the checkout command to the clipboard.",
   "becf3e34a74397c7": "Kunde inte kontrollera medlemskap i stacken",
   "6b9d2b7e175ebfa0": "Kontrollerar medlemskap i stacken…",
   "d3e7281c3d7f33f1": "Automatisk merge",
@@ -14772,6 +14774,7 @@
   "7b11edc242a29002": "Granskar",
   "5fdab46eb9ca236f": "Skapade av mig",
   "bfe64d19a9ab2aa8": "Redo för merge",
+  "414c9ade40857df8": "Nummer",
   "b6edb2d330721604": "Väntar på mig",
   "331f9006b4859f9c": "Nyaste visas",
   "982b7558f3bba684": "Äldsta visas",
@@ -16604,6 +16607,7 @@
   "2b3e2ac45686413a": "Inmatningsfält: växla värd",
   "1d680532b84734ad": "Inmatningsfält: öka ansträngning",
   "30a5cf136d6077d4": "Inmatningsfält: minska ansträngning",
+  "30d79ff11cedf981": "Tråd: Växla mellan läst och oläst",
   "8298dd9ebe225f36": "Tråd: generera om titel",
   "1e7d2b8d44b85e9a": "Sök kortkommandon",
   "780aba71ed14255d": ["Okänt villkor: ", ["condition"]],
@@ -19461,7 +19465,10 @@
   "c8d5543577ecec87": "Återställ instruktioner för trådtitlar till standard",
   "4a1a459e284d0d3e": "Håll titlarna till några ord. Börja med huvudämnet.",
   "66029954dc3532cb": "MCP-servrar",
-  "c5f83d20a9dc96d6": "MCP-servrar gäller hela miljön. Välj Alla projekt för att ändra dem.",
+  "1ed037385c0ab77b": "Det här projektets servrar",
+  "c05d6d0dace18dc4": "Bara agenter som arbetar i det här projektet får dem.",
+  "a9a28873cfcc18bd": "De här servrarna gäller hela miljön. Välj Alla projekt för att ändra dem.",
+  "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],
   "f0636125267e255b": ["Kunde inte logga ut från ", ["server"]],
   "7f29049c25857579": ["Utloggad från ", ["server"]],
   "50c4ca8304c74866": ["Det gick inte att ta bort ", ["server"]],
@@ -19495,8 +19502,10 @@
   "56f2dbd498ad43c7": "Kunde inte nå den för att kontrollera inloggning.",
   "6e26e63dc5feafca": "Använder rubriker",
   "f32721eb9465ffc3": "Använder rubrikerna som anges här. Alla agenter får den.",
+  "2c61b7165fa9c4bb": "Använder rubrikerna som anges här. Alla agenter i det här projektet får den.",
   "599789f783e8fee1": "Ingen inloggning",
   "9eac33b5dfe37339": "Behöver ingen inloggning. Alla agenter får den.",
+  "c81395b5770debd2": "Behöver ingen inloggning. Alla agenter i det här projektet får den.",
   "df44fd2648fe2216": "Körs på den här datorn; agenter startar den själva.",
   "9707bea3eb79cb1a": "Okrypterad HTTP till en annan dator; T3 Code skickar ingen inloggning dit.",
   "87f474254f5564fe": "Avstängd i inställningarna.",
@@ -22131,20 +22140,6 @@
   "7fb7ec3e37bcad13": "Det gick inte att spara. Försök igen.",
   "a1cf50ddc345b7f3": "Sök arkiverade trådar",
   "7396d44bd1e6a2d7": "Rensa sökning",
-  "7208ae202ae2dbcb": [
-    "Archived ",
-    {
-      "t": "RelativeTime",
-      "i": 1
-    }
-  ],
-  "b538d956ddedfd5e": [
-    "Created ",
-    {
-      "t": "RelativeTime",
-      "i": 1
-    }
-  ],
   "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
   "c38ec1ad5100c82e": "Manuell uppdatering krävs",
   "bfd4ecb7c3b3287e": "Öppna nedladdningssidan",
@@ -22237,6 +22232,105 @@
         "stopped": "Slutade söka bland T3-verktyg"
       }
     ]
+  ],
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ställde in en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Ställde in hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ställa in en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Försökte ställa in hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listade hemskärmswidgetar ", ["count"], " gång"],
+        "other": ["Listade hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte lista hemskärmswidgetar ", ["count"], " gång"],
+        "other": ["Försökte lista hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tog bort en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Tog bort hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ta bort en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Försökte ta bort hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "Hemskärmswidget",
+  "f50e3d0a2b067ba7": "Hemskärmswidgetar stöds inte på den här plattformen. Nästa version av T3 Code-appen för telefonen kan lägga till den här widgeten.",
+  "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
+  "6bfbb7478e35f0f6": "ordlistan",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "ee2e4562ff3c6874": "Waiting",
+  "622a159ad0eabdcb": "Running",
+  "c5880f81799029e9": "Clipboard API is unavailable while copying the checkout command.",
+  "0ed646abf588b76f": "Failed to copy the checkout command to the clipboard.",
+  "7208ae202ae2dbcb": [
+    "Archived ",
+    {
+      "t": "RelativeTime",
+      "i": 1
+    }
+  ],
+  "b538d956ddedfd5e": [
+    "Created ",
+    {
+      "t": "RelativeTime",
+      "i": 1
+    }
   ],
   "81f9f7be71072e3d": ["Länk till ", ["shortLabel"], " kopierad"],
   "709c90f2c68e6d78": ["Det gick inte att kopiera länken till ", ["shortLabel"]],
@@ -23209,7 +23303,6 @@
   "af8cf253663d2106": "Systemprompt",
   "d4d1dccfcf1729bb": "Systemverktyg",
   "efe68a5abe55a3c9": "MCP-verktyg",
-  "806f44c2bf6a1aa6": "T3 Code-verktyg",
   "7b1be7423c10f2eb": "Minnesfiler",
   "756d835d9b447145": "Anpassade agenter",
   "ff0f3d78998377b3": "Meddelanden",

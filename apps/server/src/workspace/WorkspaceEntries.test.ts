@@ -12,13 +12,29 @@ import { ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Exercises the Node filesystem boundary and injects races in its operations.
 import * as NodeFSP from "node:fs/promises";
-import { vi } from "vite-plus/test";
+import * as NodeModule from "node:module";
+import { afterEach, vi } from "vite-plus/test";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import * as WorkspaceSearchIndex from "./WorkspaceSearchIndex.ts";
+
+// Spy on the mutable Node module object and synchronize named ESM imports used by production.
+function spyOnFilesystem<
+  K extends "realpath" | "stat" | "lstat" | "mkdir" | "readFile" | "readdir" | "opendir",
+>(key: K) {
+  const mutableFs = (NodeFSP as typeof NodeFSP & { readonly default: typeof NodeFSP }).default;
+  const spy = vi.spyOn(mutableFs, key);
+  NodeModule.syncBuiltinESMExports();
+  return spy;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  NodeModule.syncBuiltinESMExports();
+});
 
 const layerTest = WorkspaceEntries.layer.pipe(
   Layer.provideMerge(WorkspacePaths.layer),
@@ -742,6 +758,99 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         });
       }),
     );
+
+    it.effect(
+      "retires inactive search variants on passive refresh while keeping active ones live",
+      () =>
+        Effect.gen(function* () {
+          const cwd = yield* makeTempDir({ prefix: "t3code-workspace-passive-retire-" });
+          yield* writeTextFile(cwd, "src/notes.ts", "const needle = 1;\n");
+          const rescans = { paths: 0, content: 0 };
+          const destroyed = { paths: 0, content: 0 };
+          const workspaceEntriesLayer = Layer.effect(
+            WorkspaceEntries.WorkspaceEntries,
+            WorkspaceEntries.make,
+          ).pipe(
+            Layer.provide(Layer.fresh(WorkspaceSearchIndex.WorkspaceSearchIndexMap.layer)),
+            Layer.provide(
+              Layer.succeed(WorkspaceSearchIndex.FileFinderCreate, (options) => {
+                const created = FileFinder.create(options);
+                if (!created.ok) return created;
+                const variant = options.disableContentIndexing ? "paths" : "content";
+                const finder = created.value;
+                const scanFilesAsync = finder.scanFilesAsync.bind(finder);
+                finder.scanFilesAsync = () => {
+                  rescans[variant] += 1;
+                  return scanFilesAsync();
+                };
+                const destroy = finder.destroy.bind(finder);
+                finder.destroy = () => {
+                  destroyed[variant] += 1;
+                  destroy();
+                };
+                return created;
+              }),
+            ),
+          );
+
+          const observed = yield* Effect.gen(function* () {
+            const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+            yield* TestClock.adjust("1 hour");
+            yield* workspaceEntries.search({ cwd, query: "notes", limit: 10 });
+            yield* workspaceEntries.searchContents({
+              cwd,
+              query: "needle",
+              limit: 10,
+              caseSensitive: true,
+              wholeWord: false,
+              useRegex: false,
+            });
+
+            // Both variants stay live inside the active window.
+            yield* TestClock.adjust("65 seconds");
+            yield* workspaceEntries.refresh(cwd, "passive");
+
+            // Keep `paths` active while `content` goes past the 2-minute passive window.
+            yield* workspaceEntries.search({ cwd, query: "notes", limit: 10 });
+            yield* TestClock.adjust("65 seconds");
+            yield* workspaceEntries.refresh(cwd, "passive");
+
+            // Explicit refresh still refreshes a live index past the 2-minute passive window.
+            yield* TestClock.adjust("3 minutes");
+            yield* workspaceEntries.refresh(cwd);
+
+            // A subsequent passive refresh retires `paths` once inactive, and later passive refreshes no-op.
+            yield* workspaceEntries.refresh(cwd, "passive");
+            yield* TestClock.adjust("65 seconds");
+            yield* workspaceEntries.refresh(cwd, "passive");
+            const beforeRebuild = {
+              rescans: { ...rescans },
+              destroyed: { ...destroyed },
+            };
+
+            // A retired variant rebuilds cleanly on the next search.
+            yield* writeTextFile(cwd, "src/later.ts", "const needle = 2;\n");
+            const rebuilt = yield* workspaceEntries.searchContents({
+              cwd,
+              query: "needle",
+              limit: 10,
+              caseSensitive: true,
+              wholeWord: false,
+              useRegex: false,
+            });
+            return {
+              ...beforeRebuild,
+              afterRebuild: rebuilt.matches.map((match) => match.path).toSorted(),
+            };
+          }).pipe(Effect.provide(Layer.provideMerge(workspaceEntriesLayer, TestClock.layer())));
+
+          expect(observed).toEqual({
+            rescans: { paths: 3, content: 1 },
+            destroyed: { paths: 1, content: 1 },
+            afterRebuild: ["src/later.ts", "src/notes.ts"],
+          });
+        }),
+    );
   });
 
   describe("createDirectory", () => {
@@ -832,7 +941,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const entries = yield* WorkspaceEntries.WorkspaceEntries;
         const fileSystem = yield* FileSystem.FileSystem;
         const parentPath = yield* makeTempDir();
-        vi.spyOn(NodeFSP, "realpath").mockResolvedValue("//server/share");
+        spyOnFilesystem("realpath").mockResolvedValue("//server/share");
 
         const error = yield* entries.createDirectory({ parentPath, name: "new" }).pipe(Effect.flip);
 
@@ -851,8 +960,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const link = path.join(root, "link");
         yield* fileSystem.symlink("network", link);
         yield* fileSystem.symlink(String.raw`\\server\share`, path.join(root, "network"));
-        const stat = vi.spyOn(NodeFSP, "stat");
-        const realpath = vi.spyOn(NodeFSP, "realpath");
+        const stat = spyOnFilesystem("stat");
+        const realpath = spyOnFilesystem("realpath");
         const parentPath = path.join(link, "child");
 
         const error = yield* entries.createDirectory({ parentPath, name: "new" }).pipe(Effect.flip);
@@ -877,7 +986,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         yield* fileSystem.makeDirectory(other);
         yield* fileSystem.symlink(target, parentPath);
         const canonicalParent = yield* fileSystem.realPath(parentPath);
-        vi.spyOn(NodeFSP, "realpath").mockImplementationOnce(async () => {
+        spyOnFilesystem("realpath").mockImplementationOnce(async () => {
           await NodeFSP.unlink(parentPath);
           await NodeFSP.symlink(other, parentPath);
           return canonicalParent;
@@ -931,13 +1040,13 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           const hang = makeHang(undefined);
           if (method === "lstat") {
             const stat = yield* Effect.promise(() => NodeFSP.lstat(parentPath));
-            vi.spyOn(NodeFSP, "lstat").mockImplementationOnce(() => hang.hang().then(() => stat));
+            spyOnFilesystem("lstat").mockImplementationOnce(() => hang.hang().then(() => stat));
           } else if (method === "realpath") {
-            vi.spyOn(NodeFSP, "realpath").mockImplementationOnce(() =>
+            spyOnFilesystem("realpath").mockImplementationOnce(() =>
               hang.hang().then(() => parentPath),
             );
           } else {
-            vi.spyOn(NodeFSP, "mkdir").mockImplementationOnce(hang.hang);
+            spyOnFilesystem("mkdir").mockImplementationOnce(hang.hang);
           }
 
           yield* Effect.gen(function* () {
@@ -1070,7 +1179,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const cwd = yield* makeTempDir({ prefix: "t3code-workspace-browse-hung-" });
         const partialPath = yield* appendSeparator(cwd);
         const read = makeHang<Awaited<ReturnType<typeof NodeFSP.readdir>>>([]);
-        const readdir = vi.mocked(NodeFSP.readdir);
+        const readdir = spyOnFilesystem("readdir");
         readdir.mockClear();
         readdir.mockImplementationOnce(read.hang as unknown as typeof NodeFSP.readdir);
 
@@ -1106,11 +1215,11 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const first = makeHang(stats);
         const second = makeHang(stats);
         const third = makeHang(stats);
-        vi.spyOn(NodeFSP, "stat")
+        spyOnFilesystem("stat")
           .mockImplementationOnce(first.hang)
           .mockImplementationOnce(second.hang)
           .mockImplementationOnce(third.hang);
-        const readdir = vi.mocked(NodeFSP.readdir);
+        const readdir = spyOnFilesystem("readdir");
         readdir.mockClear();
         const places = workspaceEntries.places.pipe(
           Effect.provideService(HostProcess.HomeDirectory, cwd),
@@ -1166,7 +1275,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const availablePath = yield* appendSeparator(yield* makeTempDir());
         const first = makeHang<Awaited<ReturnType<typeof NodeFSP.readdir>>>([]);
         const second = makeHang<Awaited<ReturnType<typeof NodeFSP.readdir>>>([]);
-        const readdir = vi.mocked(NodeFSP.readdir);
+        const readdir = spyOnFilesystem("readdir");
         readdir.mockClear();
         readdir
           .mockImplementationOnce(first.hang as unknown as typeof NodeFSP.readdir)
@@ -1228,12 +1337,13 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const stats = yield* Effect.promise(() => NodeFSP.stat(target));
         const linkStat = makeHang(stats);
         const actualStat = NodeFSP.stat;
-        const stat = vi
-          .spyOn(NodeFSP, "stat")
-          .mockImplementation(((statPath: string, options?: unknown) =>
-            linked.some((folder) => statPath.startsWith(folder))
-              ? linkStat.hang()
-              : actualStat(statPath, options as never)) as typeof NodeFSP.stat);
+        const stat = spyOnFilesystem("stat").mockImplementation(((
+          statPath: string,
+          options?: unknown,
+        ) =>
+          linked.some((folder) => statPath.startsWith(folder))
+            ? linkStat.hang()
+            : actualStat(statPath, options as never)) as typeof NodeFSP.stat);
         const browse = (folder: string) =>
           appendSeparator(folder).pipe(
             Effect.flatMap((partialPath) => workspaceEntries.browse({ partialPath })),
@@ -1272,13 +1382,14 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const realpathHang = makeHang(parentPath);
         const linkStat = makeHang(stats);
         const actualStat = NodeFSP.stat;
-        const stat = vi
-          .spyOn(NodeFSP, "stat")
-          .mockImplementation(((statPath: string, options?: unknown) =>
-            statPath.startsWith(linked)
-              ? linkStat.hang()
-              : actualStat(statPath, options as never)) as typeof NodeFSP.stat);
-        vi.spyOn(NodeFSP, "mkdir").mockImplementationOnce(
+        const stat = spyOnFilesystem("stat").mockImplementation(((
+          statPath: string,
+          options?: unknown,
+        ) =>
+          statPath.startsWith(linked)
+            ? linkStat.hang()
+            : actualStat(statPath, options as never)) as typeof NodeFSP.stat);
+        spyOnFilesystem("mkdir").mockImplementationOnce(
           mkdirHang.hang as unknown as typeof NodeFSP.mkdir,
         );
 
@@ -1287,7 +1398,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
             workspaceEntries.createDirectory({ parentPath, name: "first" }).pipe(Effect.exit),
           );
           yield* Effect.promise(() => mkdirHang.called);
-          vi.spyOn(NodeFSP, "realpath").mockImplementationOnce(realpathHang.hang);
+          spyOnFilesystem("realpath").mockImplementationOnce(realpathHang.hang);
           const secondCreate = yield* Effect.forkChild(
             workspaceEntries.createDirectory({ parentPath, name: "second" }).pipe(Effect.exit),
           );
@@ -1339,14 +1450,14 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       const read = makeHang<Awaited<ReturnType<typeof NodeFSP.readdir>>>([]);
       const actualMkdir = NodeFSP.mkdir;
       let lateCreation = Promise.resolve(undefined);
-      vi.spyOn(NodeFSP, "mkdir").mockImplementationOnce(() => {
+      spyOnFilesystem("mkdir").mockImplementationOnce(() => {
         lateCreation = mkdir
           .hang()
           .then(() => actualMkdir(target))
           .then(() => undefined);
         return lateCreation;
       });
-      const readdir = vi.mocked(NodeFSP.readdir);
+      const readdir = spyOnFilesystem("readdir");
       readdir.mockClear();
       readdir.mockImplementationOnce(read.hang as unknown as typeof NodeFSP.readdir);
 
@@ -1355,7 +1466,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           entries.createDirectory({ parentPath, name: "first" }).pipe(Effect.flip),
         );
         yield* Effect.promise(() => mkdir.called);
-        vi.spyOn(NodeFSP, "realpath").mockImplementationOnce(realpath.hang);
+        spyOnFilesystem("realpath").mockImplementationOnce(realpath.hang);
         yield* Effect.forkChild(entries.createDirectory({ parentPath, name: "second" }));
         yield* Effect.promise(() => realpath.called);
         yield* Effect.forkChild(entries.browse({ partialPath: hungPath }));
@@ -1510,7 +1621,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           "48 22 0:47 / /mnt/archive rw - autofs systemd-1 rw",
           "",
         ].join("\n");
-        vi.spyOn(NodeFSP, "readFile").mockImplementation(((target, options) =>
+        spyOnFilesystem("readFile").mockImplementation(((target, options) =>
           target === "/proc/self/mountinfo"
             ? Promise.resolve(mountInfo)
             : actualReadFile(target, options)) as typeof NodeFSP.readFile);
@@ -1546,19 +1657,14 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           NodeFSP.readdir(home, { withFileTypes: true }),
         );
         const actualReadFile = NodeFSP.readFile;
-        const readFile = vi
-          .spyOn(NodeFSP, "readFile")
-          .mockImplementation(((target, options) =>
-            target === "/proc/self/mountinfo"
-              ? Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }))
-              : actualReadFile(target, options)) as typeof NodeFSP.readFile);
-        const readdir = vi.mocked<
-          (target: string, options: { withFileTypes: true }) => Promise<typeof mountEntries>
-        >(NodeFSP.readdir);
-        readdir.mockClear();
-        readdir.mockImplementation((target) =>
-          Promise.resolve(target === "/mnt" ? mountEntries : []),
-        );
+        const readFile = spyOnFilesystem("readFile").mockImplementation(((target, options) =>
+          target === "/proc/self/mountinfo"
+            ? Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }))
+            : actualReadFile(target, options)) as typeof NodeFSP.readFile);
+        const readdir = spyOnFilesystem("readdir").mockImplementation(((target: string) =>
+          Promise.resolve(
+            target === "/mnt" ? mountEntries : [],
+          )) as unknown as typeof NodeFSP.readdir);
 
         const result = yield* entries.places.pipe(
           Effect.provideService(HostProcess.HomeDirectory, home),
@@ -1768,7 +1874,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       Effect.gen(function* () {
         const { root, canonicalRoot } = yield* makeTree(["app"]);
         const actualOpendir = NodeFSP.opendir;
-        vi.spyOn(NodeFSP, "opendir").mockImplementation(((target, options) =>
+        spyOnFilesystem("opendir").mockImplementation(((target, options) =>
           target === canonicalRoot
             ? permissionDenied()
             : actualOpendir(target, options)) as typeof NodeFSP.opendir);
@@ -1788,7 +1894,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const path = yield* Path.Path;
         const { root, canonicalRoot } = yield* makeTree(["locked/inner", "open"]);
         const actualOpendir = NodeFSP.opendir;
-        vi.spyOn(NodeFSP, "opendir").mockImplementation(((target, options) =>
+        spyOnFilesystem("opendir").mockImplementation(((target, options) =>
           target === path.join(canonicalRoot, "locked")
             ? permissionDenied()
             : actualOpendir(target, options)) as typeof NodeFSP.opendir);
@@ -1814,12 +1920,10 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
             },
             close,
           };
-          const opendir = vi
-            .spyOn(NodeFSP, "opendir")
-            .mockImplementation(((target, options) =>
-              target === canonicalRoot
-                ? Promise.resolve(endless)
-                : actualOpendir(target, options)) as typeof NodeFSP.opendir);
+          const opendir = spyOnFilesystem("opendir").mockImplementation(((target, options) =>
+            target === canonicalRoot
+              ? Promise.resolve(endless)
+              : actualOpendir(target, options)) as typeof NodeFSP.opendir);
           const startedAt = yield* Clock.currentTimeMillis;
 
           const result = yield* searchDirectories({ rootPath: root, query: "dir", limit: 3 });
@@ -1840,7 +1944,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const actualOpendir = NodeFSP.opendir;
         const pendingRead = makeHang(null);
         const { close, closed } = makeClose();
-        vi.spyOn(NodeFSP, "opendir").mockImplementation(((target, options) =>
+        spyOnFilesystem("opendir").mockImplementation(((target, options) =>
           target === canonicalRoot
             ? Promise.resolve({ read: pendingRead.hang, close })
             : actualOpendir(target, options)) as typeof NodeFSP.opendir);
@@ -1863,7 +1967,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const { close } = makeClose();
         const read = vi.fn(() => Promise.resolve(null));
         const opening = makeHang({ read, close });
-        vi.spyOn(NodeFSP, "opendir").mockImplementation(((target, options) =>
+        spyOnFilesystem("opendir").mockImplementation(((target, options) =>
           target === canonicalRoot
             ? opening.hang()
             : actualOpendir(target, options)) as typeof NodeFSP.opendir);
@@ -1884,7 +1988,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       Effect.gen(function* () {
         const { root, canonicalRoot } = yield* makeTree(["app"]);
         const realpath = makeHang(canonicalRoot);
-        vi.spyOn(NodeFSP, "realpath").mockImplementationOnce(
+        spyOnFilesystem("realpath").mockImplementationOnce(
           realpath.hang as unknown as typeof NodeFSP.realpath,
         );
 

@@ -7,6 +7,7 @@
       "types": "./src/appIcons.ts",
       "import": "./src/appIcons.ts"
     },
+    "./directoryEntries": "./src/directoryEntries.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
@@ -183,6 +184,10 @@
     "./schemaJson": {
       "types": "./src/schemaJson.ts",
       "import": "./src/schemaJson.ts"
+    },
+    "./clientSettingsFile": {
+      "types": "./src/clientSettingsFile.ts",
+      "import": "./src/clientSettingsFile.ts"
     },
     "./schemaYaml": {
       "types": "./src/schemaYaml.ts",
@@ -816,6 +821,7 @@
     "@types/mdast": "^4.0.4",
     "@types/node": "catalog:",
     "hast-util-to-html": "^9.0.5",
+    "koffi": "3.3.6",
     "micromark-util-types": "catalog:",
     "vite-plus": "catalog:"
   }

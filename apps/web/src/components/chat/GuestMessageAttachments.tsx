@@ -8,6 +8,7 @@ import { InlineButton } from "../ui/button";
 import { type ChatFileAttachment, isFileAttachment, isImageAttachment } from "../../types";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { PierreEntryIcon } from "./PierreEntryIcon";
+import { textDirection } from "../../textDirection";
 
 const IMAGE_FRAME =
   "aspect-[4/3] overflow-hidden rounded-lg border border-border/80 bg-background/70";
@@ -72,7 +73,9 @@ export function GuestMessageAttachments(props: {
         const identity = (
           <span className="flex min-w-0 items-center gap-2">
             <PierreEntryIcon pathValue={file.name} kind="file" theme={resolvedTheme} />
-            <span className="min-w-0 truncate">{file.name}</span>
+            <span className="min-w-0 truncate" dir={textDirection(file.name)}>
+              {file.name}
+            </span>
             <span className="shrink-0 text-meta text-muted-foreground">
               {formatAttachmentSize(file.sizeBytes, messages, locale)}
             </span>

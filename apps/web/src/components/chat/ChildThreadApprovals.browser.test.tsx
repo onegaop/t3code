@@ -8,7 +8,10 @@ import { render } from "../../../test/render";
 
 const state = vi.hoisted(() => ({ respond: vi.fn() }));
 
-vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
+vi.mock("../../state/session", async (original) => ({
+  ...(await original<typeof import("../../state/session")>()),
+  useEnvironmentScope: () => true,
+}));
 vi.mock("../../state/queries", () => ({
   useTurnItemDetail: () => ({ data: undefined, isPending: false, error: null }),
 }));

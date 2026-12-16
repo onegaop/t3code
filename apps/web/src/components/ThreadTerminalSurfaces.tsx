@@ -12,6 +12,8 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { environmentThreadShells } from "../state/threads";
 import { useGT, useMessages } from "gt-react";
 import {
   resolveTerminalActivityStatus,
@@ -38,7 +40,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { useKnownTerminalSessions, useTerminalDrawerSessions } from "../state/terminalSessions";
 import { useEnvironmentScope, useEnvironmentSessionLoaded } from "~/state/session";
 import { terminalEnvironment } from "../state/terminal";
-import { useProject, useQuietThreadShell } from "../state/entities";
+import { useProject, useThreadWorkspace } from "../state/entities";
 import { threadlessSurfacesProjectRef, useThreadlessHome } from "../threadlessSurfaces";
 import { readEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -111,10 +113,14 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   const openTerminal = useAtomCommand(terminalEnvironment.open, "terminal open");
   const writeTerminal = useAtomCommand(terminalEnvironment.write, "terminal write");
   const closeTerminalMutation = useAtomCommand(terminalEnvironment.close, "terminal close");
-  const serverThread = useQuietThreadShell(threadRef);
+  const serverWorkspace = useThreadWorkspace(threadRef);
+  const serverTitle = useAtomValue(
+    environmentThreadShells.quietThreadShellAtom(threadRef),
+    (shell) => shell?.title ?? null,
+  );
   const draftThread = useComposerDraftStore((store) => store.getDraftThreadByRef(threadRef));
-  const projectRef = serverThread
-    ? scopeProjectRef(serverThread.environmentId, serverThread.projectId)
+  const projectRef = serverWorkspace
+    ? scopeProjectRef(threadRef.environmentId, serverWorkspace.projectId)
     : draftThread
       ? scopeProjectRef(draftThread.environmentId, draftThread.projectId)
       : threadlessSurfacesProjectRef(threadRef);
@@ -207,7 +213,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
     if (snapshotId === undefined) return;
     reconcileTerminalIds(threadRef, serverOrderedTerminalIds, snapshotId);
   }, [reconcileTerminalIds, serverOrderedTerminalIds, snapshotId, threadRef]);
-  const worktreePath = serverThread?.worktreePath ?? draftThread?.worktreePath ?? null;
+  const worktreePath = serverWorkspace?.worktreePath ?? draftThread?.worktreePath ?? null;
   const effectiveWorktreePath = launchContext !== null ? launchContext.worktreePath : worktreePath;
   const cwd =
     launchContext?.cwd ??
@@ -335,7 +341,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
       mode={paneMode ? "pane" : "drawer"}
       threadRef={threadRef}
       threadId={threadId}
-      threadTitle={serverThread?.title ?? (draftThread ? gt`New thread` : null)}
+      threadTitle={serverTitle ?? (draftThread ? gt`New thread` : null)}
       cwd={cwd}
       worktreePath={effectiveWorktreePath}
       runtimeEnv={runtimeEnv}
@@ -413,10 +419,14 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
 }: PersistentThreadTerminalPanelProps) {
   const gt = useGT();
   const messages = useMessages();
-  const serverThread = useQuietThreadShell(threadRef);
+  const serverWorkspace = useThreadWorkspace(threadRef);
+  const serverTitle = useAtomValue(
+    environmentThreadShells.quietThreadShellAtom(threadRef),
+    (shell) => shell?.title ?? null,
+  );
   const draftThread = useComposerDraftStore((store) => store.getDraftThreadByRef(threadRef));
-  const projectRef = serverThread
-    ? scopeProjectRef(serverThread.environmentId, serverThread.projectId)
+  const projectRef = serverWorkspace
+    ? scopeProjectRef(threadRef.environmentId, serverWorkspace.projectId)
     : draftThread
       ? scopeProjectRef(draftThread.environmentId, draftThread.projectId)
       : threadlessSurfacesProjectRef(threadRef);
@@ -428,7 +438,7 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
     environmentId: threadRef.environmentId,
     threadId: threadRef.threadId,
   });
-  const threadWorktreePath = serverThread?.worktreePath ?? draftThread?.worktreePath ?? null;
+  const threadWorktreePath = serverWorkspace?.worktreePath ?? draftThread?.worktreePath ?? null;
   const activeSummary =
     knownTerminalSessions?.find((session) => session.target.terminalId === surface.activeTerminalId)
       ?.state.summary ?? null;
@@ -488,7 +498,7 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
       visible={visible}
       threadRef={threadRef}
       threadId={threadRef.threadId}
-      threadTitle={serverThread?.title ?? (draftThread ? gt`New thread` : null)}
+      threadTitle={serverTitle ?? (draftThread ? gt`New thread` : null)}
       cwd={cwd}
       worktreePath={worktreePath}
       runtimeEnv={runtimeEnv}

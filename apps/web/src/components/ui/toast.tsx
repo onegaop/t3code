@@ -808,97 +808,101 @@ function AnchoredToasts() {
   const routeThreadRef = useActiveThreadRefFromRoute();
   const activeThreadRef = workingPopout?.threadRef ?? routeThreadRef;
   const gt = useGT();
+  const targetDocument = workingPopout?.window.document ?? document;
+  const visibleToasts = toasts.filter(
+    (toast) =>
+      shouldRenderThreadScopedToast(toast.data, activeThreadRef) &&
+      toast.positionerProps?.anchor?.ownerDocument === targetDocument,
+  );
 
   return (
-    <ToastWindowPortal data-slot="toast-portal-anchored" container={workingPopout?.popups}>
+    // Chromium exposes clickable or focusable empty divs, which NVDA browse mode reads as blank lines.
+    // React marks portal containers and onClick elements clickable; onClickCapture is delegated only.
+    <ToastWindowPortal
+      data-slot="toast-portal-anchored"
+      container={workingPopout?.popups}
+      role="none"
+    >
       <Toast.Viewport
         aria-label={undefined}
         className="outline-none"
         data-slot="toast-viewport-anchored"
+        render={({ onClick, ...props }) => <div {...props} onClickCapture={onClick} />}
         role={undefined}
+        tabIndex={visibleToasts.length > 0 ? -1 : undefined}
       >
-        {toasts
-          .filter((toast) => shouldRenderThreadScopedToast(toast.data, activeThreadRef))
-          .map((toast) => {
-            const tooltipStyle = toast.data?.tooltipStyle ?? false;
-            const positionerProps = toast.positionerProps;
-            const bodyDescriptor = deriveToastBodyDescriptor(toast);
+        {visibleToasts.map((toast) => {
+          const tooltipStyle = toast.data?.tooltipStyle ?? false;
+          const bodyDescriptor = deriveToastBodyDescriptor(toast);
 
-            if (
-              positionerProps?.anchor?.ownerDocument !==
-              (workingPopout?.window.document ?? document)
-            ) {
-              return null;
-            }
-
-            return (
-              <Toast.Positioner
-                className="z-100 max-w-[min(--spacing(64),var(--available-width))]"
-                data-slot="toast-positioner"
-                key={toast.id}
-                sideOffset={positionerProps.sideOffset ?? 4}
+          return (
+            <Toast.Positioner
+              className="z-100 max-w-[min(--spacing(64),var(--available-width))]"
+              data-slot="toast-positioner"
+              key={toast.id}
+              sideOffset={toast.positionerProps?.sideOffset ?? 4}
+              toast={toast}
+            >
+              <Toast.Root
+                className={cn(
+                  "relative overflow-visible text-balance text-popover-foreground text-meta transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
+                  tooltipStyle
+                    ? "surface-tooltip kbd-in-popover rounded-item"
+                    : "surface-popover kbd-in-popover rounded-card",
+                  toast.data?.variant === "notification" && "rounded-pane",
+                )}
+                data-slot="toast-popup"
+                onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
                 toast={toast}
               >
-                <Toast.Root
-                  className={cn(
-                    "relative overflow-visible text-balance text-popover-foreground text-meta transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
-                    tooltipStyle
-                      ? "surface-tooltip kbd-in-popover rounded-item"
-                      : "surface-popover kbd-in-popover rounded-card",
-                    toast.data?.variant === "notification" && "rounded-pane",
-                  )}
-                  data-slot="toast-popup"
-                  onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
-                  toast={toast}
-                >
-                  {tooltipStyle ? (
-                    <Toast.Content className="pointer-events-auto px-2 py-1">
-                      <Toast.Title data-slot="toast-title" />
-                    </Toast.Content>
-                  ) : (
-                    <>
-                      <div
+                {tooltipStyle ? (
+                  <Toast.Content className="pointer-events-auto px-2 py-1">
+                    <Toast.Title data-slot="toast-title" />
+                  </Toast.Content>
+                ) : (
+                  <>
+                    <div
+                      className={
+                        toast.data?.variant === "notification"
+                          ? noticeDismissPositionClass
+                          : toastDismissPositionClass
+                      }
+                    >
+                      <button
+                        aria-label={gt`Dismiss notification`}
                         className={
                           toast.data?.variant === "notification"
-                            ? noticeDismissPositionClass
-                            : toastDismissPositionClass
+                            ? noticeDismissButtonClass
+                            : toastDismissButtonClass
                         }
+                        data-slot="toast-close"
+                        onClick={() =>
+                          handleToastDismissClick(
+                            anchoredToastManager,
+                            toast.id,
+                            toast.data?.onClose,
+                          )
+                        }
+                        type="button"
                       >
-                        <button
-                          aria-label={gt`Dismiss notification`}
-                          className={
-                            toast.data?.variant === "notification"
-                              ? noticeDismissButtonClass
-                              : toastDismissButtonClass
-                          }
-                          data-slot="toast-close"
-                          onClick={() =>
-                            handleToastDismissClick(
-                              anchoredToastManager,
-                              toast.id,
-                              toast.data?.onClose,
-                            )
-                          }
-                          type="button"
-                        >
-                          <XIcon className="size-3" strokeWidth={2} />
-                        </button>
-                      </div>
-                      <Toast.Content className={toastContentClassName(toast.data?.variant)}>
-                        <ToastBodyContent
-                          {...bodyDescriptor}
-                          actionProps={toast.actionProps}
-                          toastData={toast.data}
-                          toastDescription={toast.description}
-                          toastType={toast.type}
-                        />
-                      </Toast.Content>
-                    </>
-                  )}
-                </Toast.Root>
-              </Toast.Positioner>
-            );
-          })}
+                        <XIcon className="size-3" strokeWidth={2} />
+                      </button>
+                    </div>
+                    <Toast.Content className={toastContentClassName(toast.data?.variant)}>
+                      <ToastBodyContent
+                        {...bodyDescriptor}
+                        actionProps={toast.actionProps}
+                        toastData={toast.data}
+                        toastDescription={toast.description}
+                        toastType={toast.type}
+                      />
+                    </Toast.Content>
+                  </>
+                )}
+              </Toast.Root>
+            </Toast.Positioner>
+          );
+        })}
       </Toast.Viewport>
     </ToastWindowPortal>
   );

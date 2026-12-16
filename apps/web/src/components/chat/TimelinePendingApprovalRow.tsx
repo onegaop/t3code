@@ -4,7 +4,9 @@ import {
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
+import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import type {
+  EnvironmentId,
   OrchestrationV2TurnItem,
   ProviderApprovalDecision,
   ProviderApprovalOption,
@@ -34,6 +36,7 @@ import { useLayoutPaneFocusedRef } from "../../layout/layoutPaneContext";
 import { cn } from "../../lib/utils";
 import { type PendingApproval } from "../../session-logic";
 import { useTurnItemDetail } from "../../state/queries";
+import { useEnvironmentScope } from "../../state/session";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -151,6 +154,7 @@ function ApprovalDiffLines({ diff }: { diff: string }) {
 
 export function TimelineApprovalCard({
   approval,
+  environmentId,
   title,
   ariaLabel,
   headerTrailing,
@@ -164,6 +168,7 @@ export function TimelineApprovalCard({
   onAnswered,
 }: {
   approval: PendingApproval;
+  environmentId: EnvironmentId;
   title?: string | undefined;
   ariaLabel?: string | undefined;
   headerTrailing?: ReactNode;
@@ -195,9 +200,11 @@ export function TimelineApprovalCard({
   const canRespond = approval.responseCapability === "live";
   const canUseShortcuts =
     enableShortcuts && !disabled && !isResponding && canRespond && !backgroundThread && !!onRespond;
-  const options: ReadonlyArray<ProviderApprovalOption> =
+  const canRememberApproval = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const options: ReadonlyArray<ProviderApprovalOption> = (
     approval.options ??
-    DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
+    DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }))
+  ).filter((option) => !("scope" in option) || option.scope !== "project" || canRememberApproval);
   const primary = resolveApprovalPrimaryDecision(options, alwaysAllow);
   const decline = options.find((option) => option.decision === "decline");
   const files = approval.requestKind === "file-change" ? (approval.files ?? []) : [];
@@ -419,6 +426,7 @@ export function TimelineApprovalCard({
             </Button>
           ) : null}
           <ComposerPendingApprovalActions
+            environmentId={environmentId}
             designLabels
             showShortcutHints={showShortcutHints && canUseShortcuts}
             requestId={approval.requestId}
@@ -454,6 +462,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   return (
     <TimelineApprovalCard
       approval={approval}
+      environmentId={rowCtx.activeThreadEnvironmentId}
       workspaceRoot={rowCtx?.workspaceRoot}
       disabled={!approvalCtx.canOperateThread}
       isResponding={approvalCtx.respondingRequestIds.includes(approval.requestId)}

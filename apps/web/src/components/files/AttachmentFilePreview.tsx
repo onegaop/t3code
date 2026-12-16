@@ -32,6 +32,7 @@ import { createPortal } from "react-dom";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
+import { textDirection } from "~/textDirection";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { Button } from "~/components/ui/button";
@@ -505,6 +506,7 @@ export function AttachmentFilePreview(props: {
     />
   );
 
+  const title = voiceMessageDuration(props) === null ? props.name : gt`Audio preview`;
   const breadcrumb = (
     <div className="flex min-w-0 flex-1 items-center text-xs">
       <span className="shrink-0 px-0.5 text-muted-foreground">
@@ -513,9 +515,10 @@ export function AttachmentFilePreview(props: {
       <ChevronRightIcon className="mx-1 size-3.5 shrink-0 text-dim-foreground" />
       <span
         aria-current="page"
+        dir={textDirection(title)}
         className="min-w-0 truncate px-0.5 font-medium text-strong-foreground"
       >
-        {voiceMessageDuration(props) === null ? props.name : gt`Audio preview`}
+        {title}
       </span>
       {props.sizeBytes > 0 ? (
         <span className="ml-2 shrink-0 text-muted-foreground">

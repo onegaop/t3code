@@ -1,8 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { preloadRightPanelSurface } from "./chat/rightPanelSurfacePreload";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
-import { useQuietThreadShell } from "~/state/entities";
 import { useLayoutPane, useLayoutPaneFocusedRef } from "../layout/layoutPaneContext";
 import { closeLayoutTabOrSelectionByUser } from "../layout/layoutActions";
 import { beginLayoutTabDrag } from "../layout/layoutDrag";
@@ -26,6 +26,9 @@ import {
   useLayoutTabRenameRequested,
 } from "../layout/PaneTabs";
 import { findLayoutTab, type LayoutTab } from "../layout/layoutModel";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { Atom } from "effect/reactivity";
+import { environmentThreadShells } from "~/state/threads";
 import type {
   ContextMenuItem,
   EnvironmentId,
@@ -519,6 +522,16 @@ const SIDE_CHAT_STATE_LABELS = {
   running: msg({ context: "side chat status" })`running`,
 } as const;
 
+const NO_THREAD_SHELL = Atom.make<EnvironmentThreadShell | null>(null);
+
+const selectSideChatTabTitle = (shell: EnvironmentThreadShell | null) =>
+  shell === null
+    ? null
+    : shell.lineage.sideChat === true
+      ? shell.title
+      : formatSubagentDisplayTitle(shell.title);
+
+// Static dots: a side chat or subagent tab can stay open for a whole run.
 function tabSortingStrategy(selectionStart: number, selectionLength: number): SortingStrategy {
   if (selectionLength < 2) return horizontalListSortingStrategy;
   const selectionEnd = selectionStart + selectionLength - 1;
@@ -681,23 +694,20 @@ function RightPanelTab(
       strip.style.removeProperty("--selected-tab-drag-transform");
     };
   }, [groupTranslation, tabListRef]);
-  const sideChatShell = useQuietThreadShell(
+  const sideChatShellAtom =
     surface.kind === "thread" && props.environmentId !== null
-      ? scopeThreadRef(props.environmentId, surface.threadId)
-      : null,
-  );
+      ? environmentThreadShells.quietThreadShellAtom(
+          scopeThreadRef(props.environmentId, surface.threadId),
+        )
+      : NO_THREAD_SHELL;
+  const sideChatTitle = useAtomValue(sideChatShellAtom, selectSideChatTabTitle);
   const layoutTab = useLayoutStore((state) =>
     layoutTabId === null
       ? null
       : (findLayoutTab(state.layout, (tab) => tab.id === layoutTabId)?.tab ?? null),
   );
   const layoutLabel = useLayoutTabLabel(layoutTab ?? NO_LAYOUT_TAB);
-  const shellTitle =
-    sideChatShell === null
-      ? props.title
-      : sideChatShell.lineage.sideChat === true
-        ? sideChatShell.title
-        : formatSubagentDisplayTitle(sideChatShell.title);
+  const shellTitle = sideChatTitle ?? props.title;
   const title = layoutTab ? layoutLabel.title : shellTitle;
   const tooltip = layoutTab
     ? layoutLabel.tooltip
@@ -706,7 +716,7 @@ function RightPanelTab(
         .join("\n");
   const subagentsState = surface.kind === "subagents" ? (props.subagentsStatus ?? null) : null;
   const sideChatState =
-    sideChatTabState(sideChatShell) ??
+    useAtomValue(sideChatShellAtom, sideChatTabState) ??
     (subagentsState === "approval"
       ? "needs approval"
       : subagentsState === "user_input"
@@ -739,6 +749,8 @@ function RightPanelTab(
         props.selected &&
           !isDragging &&
           "in-data-dragging-selection:relative in-data-dragging-selection:z-10 in-data-dragging-selection:transform-(--selected-tab-drag-transform)! in-data-dragging-selection:transition-none!",
+        (props.active || props.selected) &&
+          "forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
         isDragging && "relative z-10",
         // In the notch a tab is the chat's 28px notch tab (pen JiaZk).
         notched
@@ -859,7 +871,7 @@ function RightPanelTab(
                       : cn("truncate", active && "max-w-60"),
                     isPreviewFileSurface(surface) && "italic",
                   )}
-                  dir={sideChatShell === null ? undefined : textDirection(title)}
+                  dir={sideChatTitle === null ? undefined : textDirection(title)}
                 >
                   {title}
                 </span>
@@ -877,7 +889,7 @@ function RightPanelTab(
                   ) : null}
                   <DeviceTabTooltip surface={surface} environmentId={environmentId} title={title} />
                 </>
-              ) : sideChatShell === null ? (
+              ) : sideChatTitle === null ? (
                 tooltip
               ) : (
                 <div dir={textDirection(title)}>{tooltip}</div>

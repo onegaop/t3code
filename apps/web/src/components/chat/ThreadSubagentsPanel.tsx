@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { textDirection } from "~/textDirection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   sideThreadComposer,
@@ -242,7 +243,12 @@ function SubagentRowLayout(props: {
       {props.avatar}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-label  text-foreground">{props.title}</span>
+          <span
+            className="min-w-0 truncate text-label text-foreground"
+            dir={textDirection(props.title)}
+          >
+            {props.title}
+          </span>
           {props.titleBadge}
           {props.trailing ? (
             <span

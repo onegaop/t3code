@@ -1,3 +1,4 @@
+import { cn } from "~/lib/utils";
 import { useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -14,8 +15,10 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   label,
   triggerIcon,
   triggerLabel,
-  iconOnly = false,
   outlined = false,
+  small = false,
+  className,
+  iconOnly = false,
   value,
   options,
   onChange,
@@ -23,8 +26,10 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   label: string;
   triggerIcon?: ReactNode;
   triggerLabel?: string;
-  iconOnly?: boolean;
   outlined?: boolean;
+  small?: boolean;
+  className?: string;
+  iconOnly?: boolean;
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
   onChange: (value: Value) => void;
@@ -40,9 +45,12 @@ export function PullRequestCompactFilterMenu<Value extends string>({
         }
         title={iconOnly ? gt`${{ label }}: ${{ value: current.label }}` : undefined}
         render={
-          <Button variant={outlined ? "ghost" : "secondary"} size={iconOnly ? "icon" : "default"} />
+          <Button
+            variant={outlined ? "ghost" : "secondary"}
+            size={iconOnly ? "icon" : small ? "xs" : "default"}
+          />
         }
-        className="min-w-0"
+        className={cn("min-w-0", className)}
       >
         {iconOnly ? (
           <current.Icon aria-hidden className="size-4" />

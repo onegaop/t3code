@@ -276,6 +276,10 @@ const readDirents = (directory: string) => NodeFSP.readdir(directory, { withFile
 const lstatType = (stats: { isDirectory(): boolean; isSymbolicLink(): boolean }) =>
   stats.isDirectory() ? "Directory" : stats.isSymbolicLink() ? "SymbolicLink" : "File";
 
+// Passive post-turn refreshes rescan live indexes; retire variants not searched recently
+// instead of rebuilding them after every turn for the full idle TTL.
+const PASSIVE_REFRESH_ACTIVE_WINDOW = Duration.minutes(2);
+
 /** @public */
 export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
@@ -308,6 +312,7 @@ export const make = Effect.gen(function* () {
   // from the last search, not the last refresh.
   const lastSearchedAt = new Map<string, number>();
   const indexIdleMillis = Duration.toMillis(WorkspaceSearchIndex.WORKSPACE_INDEX_IDLE_TTL);
+  const passiveRefreshActiveMillis = Duration.toMillis(PASSIVE_REFRESH_ACTIVE_WINDOW);
   const markSearched = (indexKey: string, now: number) => {
     // A record older than the timeout counts the same as none, so it can go.
     for (const [key, searchedAt] of lastSearchedAt) {
@@ -326,8 +331,12 @@ export const make = Effect.gen(function* () {
         if (!(yield* RcMap.has(workspaceSearchIndexes.rcMap, indexKey))) {
           continue;
         }
-        const searchedAt = lastSearchedAt.get(indexKey) ?? 0;
-        if ((yield* Clock.currentTimeMillis) - searchedAt >= indexIdleMillis) {
+        const searchedAt = lastSearchedAt.get(indexKey);
+        const idleLimitMillis = mode === "passive" ? passiveRefreshActiveMillis : indexIdleMillis;
+        if (
+          searchedAt === undefined ||
+          (yield* Clock.currentTimeMillis) - searchedAt >= idleLimitMillis
+        ) {
           lastSearchedAt.delete(indexKey);
           yield* workspaceSearchIndexes.invalidate(indexKey);
           continue;

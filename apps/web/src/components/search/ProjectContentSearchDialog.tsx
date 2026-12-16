@@ -2,10 +2,11 @@ import { Badge } from "~/components/ui/badge";
 import { Spinner } from "~/components/ui/spinner";
 import { AuthFilesystemReadScope, type ProjectContentMatch } from "@t3tools/contracts";
 
-import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import { CaseSensitiveIcon, RegexIcon, WholeWordIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
 import { useRenderedAppearance, useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
@@ -113,8 +114,8 @@ function OpenContentSearchDialog(props: {
 }) {
   const { target } = props;
   const gt = useGT();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const messages = useMessages();
-  const locale = useLocale();
   const { resolvedTheme } = useTheme();
   const renderedAppearance = useRenderedAppearance();
   const [query, setQuery] = useState("");
@@ -182,24 +183,24 @@ function OpenContentSearchDialog(props: {
   const resultCount =
     search.canReadFiles && search.hasQuery && !showSearchStatus
       ? search.truncated
-        ? gt`${{ results: matches.length.toLocaleString(locale) }}+ results in ${plural(
+        ? gt`${{ results: formatCount(matches.length) }}+ results in ${plural(
             { fileCount },
             {
-              one: part`${{ files: fileCount.toLocaleString(locale) }} file`,
-              other: part`${{ files: fileCount.toLocaleString(locale) }} files`,
+              one: part`${{ files: formatCount(fileCount) }} file`,
+              other: part`${{ files: formatCount(fileCount) }} files`,
             },
           )}`
         : gt`${plural(
             { resultCount: matches.length },
             {
-              one: part`${{ results: matches.length.toLocaleString(locale) }} result`,
-              other: part`${{ results: matches.length.toLocaleString(locale) }} results`,
+              one: part`${{ results: formatCount(matches.length) }} result`,
+              other: part`${{ results: formatCount(matches.length) }} results`,
             },
           )} in ${plural(
             { fileCount },
             {
-              one: part`${{ files: fileCount.toLocaleString(locale) }} file`,
-              other: part`${{ files: fileCount.toLocaleString(locale) }} files`,
+              one: part`${{ files: formatCount(fileCount) }} file`,
+              other: part`${{ files: formatCount(fileCount) }} files`,
             },
           )}`
       : null;

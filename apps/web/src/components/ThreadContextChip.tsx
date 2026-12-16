@@ -1,4 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ThreadContextRecord, ProjectId } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
@@ -9,15 +11,21 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
 import { textDirection } from "~/textDirection";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { useProject, useQuietThreadShell } from "~/state/entities";
+import { readThreadShell, useProject } from "~/state/entities";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
 import { beginLayoutContentDrag } from "~/layout/layoutDrag";
+import { environmentThreadShells } from "~/state/threads";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { ThreadChipHoverCard } from "./ThreadChipHoverCard";
 import { ThreadHoverCardPopup } from "./ThreadHoverCard";
 import { Tooltip, TooltipTrigger } from "./ui/tooltip";
+
+const selectShellTitle = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.title.trim();
+const selectShellProjectId = (shell: EnvironmentThreadShell | null) =>
+  shell === null ? null : shell.projectId;
 
 export function ThreadContextChip(props: {
   record: Pick<ThreadContextRecord, "environmentId" | "threadId" | "title">;
@@ -29,9 +37,12 @@ export function ThreadContextChip(props: {
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
-  const shell = useQuietThreadShell({ environmentId, threadId });
+  const threadRef = { environmentId, threadId };
+  const shellAtom = environmentThreadShells.quietThreadShellAtom(threadRef);
+  const shellTitle = useAtomValue(shellAtom, selectShellTitle);
+  const shellProjectId = useAtomValue(shellAtom, selectShellProjectId);
   const lookup = useEnvironmentQuery(
-    shell === null && props.projectId === undefined
+    shellTitle === null && props.projectId === undefined
       ? orchestrationEnvironment.threadLinkMetadata({
           environmentId,
           input: { threadIds: [threadId] },
@@ -39,9 +50,9 @@ export function ThreadContextChip(props: {
       : null,
   );
   const metadata = lookup.data?.[threadId];
-  const projectId = shell?.projectId ?? props.projectId ?? metadata?.projectId;
+  const projectId = shellProjectId ?? props.projectId ?? metadata?.projectId;
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
-  const title = shell?.title?.trim() || metadata?.title.trim() || props.record.title;
+  const title = shellTitle || metadata?.title.trim() || props.record.title;
   const icon = project ? (
     <ProjectFavicon project={project} className="size-[1em] self-center" />
   ) : (
@@ -63,6 +74,7 @@ export function ThreadContextChip(props: {
                 onClick={(event) => {
                   props.onClick?.(event);
                   if (event.defaultPrevented) return;
+                  const shell = readThreadShell(threadRef);
                   if (shell?.lineage.sideChat !== true || event.button !== 0) return;
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                   // A side chat opens as a tab beside its parent, not as its own page.
@@ -70,7 +82,7 @@ export function ThreadContextChip(props: {
                   void navigate({
                     to: "/$environmentId/$threadId",
                     params: buildThreadRouteParams(
-                      resolveThreadOpenRoute({ environmentId, threadId }, shell, view !== window),
+                      resolveThreadOpenRoute(threadRef, shell, view !== window),
                     ),
                   });
                 }}
@@ -95,9 +107,9 @@ export function ThreadContextChip(props: {
       />
       <ThreadHoverCardPopup side="top">
         <ThreadChipHoverCard
+          threadRef={threadRef}
           title={title}
           project={project}
-          shell={shell}
           unreadable={props.unreadable === true}
         />
       </ThreadHoverCardPopup>

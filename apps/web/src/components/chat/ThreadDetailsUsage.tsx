@@ -21,7 +21,7 @@ import { Link } from "@tanstack/react-router";
 import { msg, part, plural, T, useGT, useLocale, useMessages, Var, type Msg } from "gt-react";
 import { GaugeIcon, Minimize2Icon, TimerIcon, TrendingUpIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -630,15 +630,13 @@ function StatusRow({
   readonly icon: ReactNode;
   readonly value: string;
   readonly ariaValue?: string;
-  /** Tooltip details a screen reader announces after the row's name. */
+  /** Tooltip details a screen reader reads after the value, as part of the row's name. */
   readonly description?: readonly string[];
   readonly tooltip: ReactNode;
   readonly opensUsage?: boolean;
 }) {
   const gt = useGT();
-  const descriptionId = useId();
-  const ariaLabel = gt`${{ label }}: ${{ value: ariaValue }}`;
-  const describedBy = description.length > 0 ? descriptionId : undefined;
+  const ariaLabel = [gt`${{ label }}: ${{ value: ariaValue }}`, ...description].join(". ");
   return (
     <Tooltip>
       <TooltipTrigger
@@ -654,10 +652,9 @@ function StatusRow({
                     saveUsagePagePreferences({ ...readUsagePagePreferences(), metric: "limits" })
                   }
                   aria-label={ariaLabel}
-                  aria-describedby={describedBy}
                 />
               ) : (
-                <span tabIndex={0} aria-label={ariaLabel} aria-describedby={describedBy} />
+                <span tabIndex={0} aria-label={ariaLabel} />
               )
             }
           />
@@ -666,11 +663,6 @@ function StatusRow({
         {icon}
         <span className="min-w-0 truncate">{label}</span>
         <span className="ms-auto shrink-0 text-muted-foreground tabular-nums">{value}</span>
-        {description.length > 0 ? (
-          <span id={descriptionId} hidden>
-            {description.join(". ")}
-          </span>
-        ) : null}
       </TooltipTrigger>
       <TooltipPopup side="left" sideOffset={12}>
         <div className="flex flex-col gap-0.5 text-muted-foreground">

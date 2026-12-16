@@ -138,7 +138,7 @@ import { THREAD_DETAILS_PANEL_LABEL_CLASS } from "./chat/threadDetailsPanelStyle
 import { getSourceControlPresentation } from "~/sourceControlPresentation";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { PullRequestGlyph } from "./pullRequest/pullRequestIcons";
-import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
 
 /** The folder a Git actions control acts on: a thread's own folder or a tracked repository. */
@@ -439,6 +439,7 @@ function CheckoutGitActionsControl({
   workspaceMutationId = null,
 }: GitActionsControlProps) {
   const gt = useGT();
+  const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const messages = useMessages();
   const progressLabelId = useId();
   const isPanel = presentation === undefined;
@@ -1460,6 +1461,7 @@ function CheckoutGitActionsControl({
             label={
               changesBreakdown && (changesTotals.insertions > 0 || changesTotals.deletions > 0) ? (
                 <ChangeBreakdownGrid
+                  formatCount={formatDiffCount}
                   breakdown={changesBreakdown}
                   total={{
                     additions: changesTotals.insertions,

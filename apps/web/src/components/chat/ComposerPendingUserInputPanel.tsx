@@ -6,10 +6,12 @@ import {
   use,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { flushSync } from "react-dom";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { type PendingUserInput } from "../../session-logic";
@@ -150,6 +152,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const canRespond = prompt.responseCapability !== "not_resumable";
   const responseDisabled = disabled || isResponding || !canRespond;
   const autoAdvanceTimerRef = useRef<number | null>(null);
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const questionTextId = useId();
   const advance = useStableCallback(onAdvance);
   const [optimisticSingleSelect, setOptimisticSingleSelect] = useState<{
     questionId: string;
@@ -199,6 +203,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     return clearAutoAdvance;
   }, [activeQuestion?.id, disabled]);
 
+  // The panel's own window: a thread pop-out has its own keys and focus.
+  const ownerDocument = useOwnerWindow().document;
+
   const handleOptionSelection = (questionId: string, optionValue: string) => {
     if (disabled || isResponding) return;
     if (activeQuestion?.multiSelect) {
@@ -212,7 +219,15 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     }
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
-      advance();
+      const hadFocus = optionsRef.current?.contains(ownerDocument.activeElement) ?? false;
+      flushSync(advance);
+      // The next question's options replace the focused one, so focus would fall to <body>.
+      const options = optionsRef.current;
+      if (!hadFocus || !options || options.contains(ownerDocument.activeElement)) return;
+      (
+        options.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+        options.querySelector<HTMLElement>("button")
+      )?.focus();
     }, 200);
   };
 
@@ -235,8 +250,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
       ? Math.min(activeQuestion.options.length, 9)
       : 0;
-  // The panel's own window: a thread pop-out has its own keys and focus.
-  const ownerDocument = useOwnerWindow().document;
   const answerBoxFocused = useSyncExternalStore(
     (onChange) => subscribeToDocumentFocus(ownerDocument, onChange),
     () => isComposerEditorElement(ownerDocument.activeElement),
@@ -398,63 +411,72 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         <ComposerBanner.Scroll>
           <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
             <ComposerRequestCard.Body>
-              <ChatMarkdown
-                text={activeQuestion.question}
-                cwd={cwd}
-                threadRef={threadRef}
-                lineBreaks
-                className={cn("text-foreground", questionTextAlign)}
-              />
+              <div id={questionTextId}>
+                <ChatMarkdown
+                  text={activeQuestion.question}
+                  cwd={cwd}
+                  threadRef={threadRef}
+                  lineBreaks
+                  className={cn("text-foreground", questionTextAlign)}
+                />
+              </div>
             </ComposerRequestCard.Body>
             <ComposerRequestCard.Well density="options">
-              {activeQuestion.options.map((option, index) => {
-                const optionValue = option.value ?? option.label;
-                const isOptimisticallySelected =
-                  optimisticSingleSelect?.questionId === activeQuestion.id &&
-                  optimisticSingleSelect.optionValue === optionValue;
-                const isSelected =
-                  isOptimisticallySelected || draftSelectedOptions?.[index] === true;
-                return (
-                  // The preview sits outside the row: it can hold links, and a click on a single-select option advances.
-                  <div key={`${activeQuestion.id}:${optionValue}`}>
-                    <QuestionOptionRow
-                      textAlign={questionTextAlign}
-                      label={option.label}
-                      description={
-                        option.description && option.description !== option.label
-                          ? option.description
-                          : null
-                      }
-                      multiSelect={activeQuestion.multiSelect === true}
-                      selected={isSelected}
-                      shortcutKey={index < 9 ? `${shortcutBadgePrefix}${index + 1}` : null}
-                      disabled={disabled || isResponding}
-                      onSelect={() => handleOptionSelection(activeQuestion.id, optionValue)}
-                    />
-                    {option.preview ? (
-                      <ChatMarkdown
-                        text={option.preview}
-                        cwd={cwd}
-                        threadRef={threadRef}
-                        lineBreaks
-                        className="ps-8.5 pe-2 pb-1.5 text-meta text-foreground/70"
+              <div
+                key={activeQuestion.id}
+                ref={optionsRef}
+                role="group"
+                aria-labelledby={questionTextId}
+              >
+                {activeQuestion.options.map((option, index) => {
+                  const optionValue = option.value ?? option.label;
+                  const isOptimisticallySelected =
+                    optimisticSingleSelect?.questionId === activeQuestion.id &&
+                    optimisticSingleSelect.optionValue === optionValue;
+                  const isSelected =
+                    isOptimisticallySelected || draftSelectedOptions?.[index] === true;
+                  return (
+                    // The preview sits outside the row: it can hold links, and a click on a single-select option advances.
+                    <div key={`${activeQuestion.id}:${optionValue}`}>
+                      <QuestionOptionRow
+                        textAlign={questionTextAlign}
+                        label={option.label}
+                        description={
+                          option.description && option.description !== option.label
+                            ? option.description
+                            : null
+                        }
+                        multiSelect={activeQuestion.multiSelect === true}
+                        selected={isSelected}
+                        shortcutKey={index < 9 ? `${shortcutBadgePrefix}${index + 1}` : null}
+                        disabled={disabled || isResponding}
+                        onSelect={() => handleOptionSelection(activeQuestion.id, optionValue)}
                       />
-                    ) : null}
-                  </div>
-                );
-              })}
-              {canWriteAnswer ? (
-                <QuestionOptionRow
-                  textAlign={questionTextAlign}
-                  label={gt`Let me write an answer`}
-                  description={customAnswerActive ? progress.customAnswer.trim() : null}
-                  multiSelect={activeQuestion.multiSelect === true}
-                  selected={customAnswerActive}
-                  shortcutKey={writeOptionKey}
-                  disabled={responseDisabled}
-                  onSelect={handleWriteAnswer}
-                />
-              ) : null}
+                      {option.preview ? (
+                        <ChatMarkdown
+                          text={option.preview}
+                          cwd={cwd}
+                          threadRef={threadRef}
+                          lineBreaks
+                          className="ps-8.5 pe-2 pb-1.5 text-meta text-foreground/70"
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })}
+                {canWriteAnswer ? (
+                  <QuestionOptionRow
+                    textAlign={questionTextAlign}
+                    label={gt`Let me write an answer`}
+                    description={customAnswerActive ? progress.customAnswer.trim() : null}
+                    multiSelect={activeQuestion.multiSelect === true}
+                    selected={customAnswerActive}
+                    shortcutKey={writeOptionKey}
+                    disabled={responseDisabled}
+                    onSelect={handleWriteAnswer}
+                  />
+                ) : null}
+              </div>
             </ComposerRequestCard.Well>
           </div>
         </ComposerBanner.Scroll>

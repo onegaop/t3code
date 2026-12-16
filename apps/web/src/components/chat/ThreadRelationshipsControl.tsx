@@ -427,7 +427,10 @@ function RemoteSubagentRow(props: {
           />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="min-w-0 flex-1 truncate text-left text-label leading-4">
+              <span
+                className="min-w-0 flex-1 truncate text-left text-label leading-4"
+                dir={textDirection(title)}
+              >
                 {title}
               </span>
               {failed || running ? (
@@ -549,7 +552,10 @@ function DelegatedFromRow(props: {
             status={null}
           />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-left text-label text-strong-foreground">
+            <span
+              className="block truncate text-left text-label text-strong-foreground"
+              dir={textDirection(title)}
+            >
               {title}
             </span>
           </span>

@@ -1,7 +1,10 @@
 import { heldPullRequestListEntriesAtom } from "@t3tools/client-runtime/state/pull-requests";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { cn } from "~/lib/utils";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import {
+  pullRequestAuthenticationSettingsProvider,
+  sourceControlClients,
+} from "@t3tools/client-runtime/source-control-clients";
 import {
   applyPullRequestFilterChange,
   pullRequestMenuFilters,
@@ -25,7 +28,7 @@ import type {
   PullRequestSummary,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowDownUpIcon,
   CircleAlertIcon,
@@ -1555,6 +1558,9 @@ export function PullRequestsPage() {
               other: part`${{ count: listErrors.length }} repositories could not be read.`,
             },
           )} ${{ project: firstListError.projectTitle }}: ${{ message: firstListError.message }}`;
+  const settingsEnvironmentId = pullRequestAuthenticationSettingsProvider(listQuery.error?.failure)
+    ? listQuery.error?.environmentId
+    : undefined;
   const carriedToNothing =
     shownCount === 0 &&
     typedQuery.length === 0 &&
@@ -1571,21 +1577,12 @@ export function PullRequestsPage() {
       ) : firstLoad ? (
         <PullRequestListGhost rows={7} caption={gt`Loading pull requests…`} />
       ) : listError && shownCount === 0 ? (
-        <PullRequestListNotice
-          icon={CircleAlertIcon}
-          title={gt`Could not load pull requests`}
-          description={listError}
-        >
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={listQuery.isPending}
-            onClick={listQuery.retry}
-          >
-            <RefreshIcon size="sm" refreshing={listQuery.isPending} />
-            <T>Retry</T>
-          </Button>
-        </PullRequestListNotice>
+        <PullRequestsUnavailableState
+          error={listError}
+          {...(settingsEnvironmentId === undefined ? {} : { settingsEnvironmentId })}
+          refreshing={listQuery.isPending}
+          onRetry={listQuery.retry}
+        />
       ) : carriedToNothing ? (
         <PullRequestListGhost rows={7} />
       ) : shownCount === 0 &&
@@ -1648,9 +1645,22 @@ export function PullRequestsPage() {
       {listError && shownCount > 0 ? (
         <div className="flex items-center justify-between gap-3 rounded-control border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
           <span>{gt`${{ error: listError }} Showing the last pull requests loaded.`}</span>
-          <Button size="xs" variant="secondary" onClick={listQuery.retry}>
-            <T>Retry</T>
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            {settingsEnvironmentId ? (
+              <Button
+                size="xs"
+                variant="secondary"
+                render={
+                  <Link to="/settings/source-control" search={{ machine: settingsEnvironmentId }} />
+                }
+              >
+                {gt`Open settings`}
+              </Button>
+            ) : null}
+            <Button size="xs" variant="secondary" onClick={listQuery.retry}>
+              <T>Retry</T>
+            </Button>
+          </div>
         </div>
       ) : null}
       {listData?.truncated && entries.length > 0 ? (

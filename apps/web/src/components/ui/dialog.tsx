@@ -34,6 +34,12 @@ import { createPartPresence } from "~/components/ui/part-presence";
 const { PartPresenceContext, useParts, usePart } = createPartPresence<"header">();
 
 const ControlledOpenContext = createContext<boolean | undefined>(undefined);
+const DialogOpenerContext = createContext<HTMLElement | null>(null);
+
+function captureDialogOpener(doc: Document | undefined): HTMLElement | null {
+  const active = doc?.activeElement;
+  return active instanceof HTMLElement && active !== doc?.body ? active : null;
+}
 
 function RetainedWhileClosed({ open, children }: { open: boolean; children: ReactNode }) {
   const controlledOpen = use(ControlledOpenContext);
@@ -54,9 +60,26 @@ function renderRetainedPopup(props: ComponentProps<"div">, state: { open: boolea
 }
 
 function Dialog<Payload>(props: DialogPrimitive.Root.Props<Payload>) {
+  const portalContainer = usePortalContainer();
+  const ownerDoc =
+    portalContainer?.ownerDocument ?? (typeof document !== "undefined" ? document : undefined);
+  const isOpen = props.open === true;
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+  // Capture before commit so child autoFocus doesn't overwrite Base UI's return-focus target.
+  const [opener, setOpener] = useState<HTMLElement | null>(() =>
+    isOpen ? captureDialogOpener(ownerDoc) : null,
+  );
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen);
+    if (isOpen) {
+      setOpener(captureDialogOpener(ownerDoc));
+    }
+  }
   return (
     <ControlledOpenContext value={props.open}>
-      <DialogPrimitive.Root {...props} />
+      <DialogOpenerContext value={opener}>
+        <DialogPrimitive.Root {...props} />
+      </DialogOpenerContext>
     </ControlledOpenContext>
   );
 }
@@ -156,7 +179,19 @@ function DialogPopup({
   const [parts, registerPart] = useParts();
   const defaultId = useId();
   const popupId = props.id ?? defaultId;
+  const opener = use(DialogOpenerContext);
   const { popupRef, initialFocus } = useDialogActionInitialFocus();
+  const fallbackFinalFocus: DialogPrimitive.Popup.Props["finalFocus"] = () => {
+    const popup = popupRef.current;
+    const ownerDoc = popup?.ownerDocument ?? document;
+    const active = ownerDoc.activeElement;
+    // A function makes finalFocus explicit, which drops Base UI's check that focus has not
+    // already moved elsewhere; preserve that check for the default fallback.
+    if (active && active !== ownerDoc.body && !popup?.contains(active)) {
+      return false;
+    }
+    return opener?.isConnected && !popup?.contains(opener) ? opener : null;
+  };
   const popup = useRender({
     ref: popupRef,
     render: (
@@ -185,7 +220,9 @@ function DialogPopup({
         render={renderRetainedPopup}
         {...props}
         id={popupId}
-        finalFocus={tooltipSafeFinalFocus(props.finalFocus, popupId)}
+        finalFocus={(closeType) =>
+          tooltipSafeFinalFocus(props.finalFocus ?? fallbackFinalFocus, popupId)(closeType)
+        }
       >
         <PartPresenceContext value={registerPart}>{children}</PartPresenceContext>
         {showCloseButton && (

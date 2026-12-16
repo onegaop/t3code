@@ -839,7 +839,6 @@ export function IssueDetailPanel({
 
         <div className="px-4">
           <WorkflowRunsAbout
-            environmentId={environmentId}
             item={{
               subject: detail.url,
               issue: { ...reference, host: reference.host ?? detail.host },

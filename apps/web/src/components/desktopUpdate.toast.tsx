@@ -9,7 +9,6 @@ import {
   getDesktopUpdateInstallConfirmationMessage,
   getDesktopUpdateReleaseUrl,
   installDesktopUpdate as runDesktopUpdateInstall,
-  shouldToastDesktopUpdateActionResult,
 } from "./desktopUpdate.logic";
 import { toastManager } from "./ui/toast";
 import { stackedThreadToast } from "./ui/toastHelpers";
@@ -73,7 +72,6 @@ export async function installDesktopUpdate(
       showDesktopUpdateDownloadedToast(bridge, result.state, m);
       return;
     }
-    if (!shouldToastDesktopUpdateActionResult(result)) return;
     const actionError = getDesktopUpdateActionError(result);
     if (!actionError) return;
     toastManager.add(

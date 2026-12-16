@@ -22,6 +22,7 @@ import {
 } from "~/components/media/mediaFileInfo";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import type { MessageResolver } from "~/i18n/messages";
+import { setMediaAudible } from "~/lib/documentActivity";
 import { cn } from "~/lib/utils";
 import { ContextChip, ContextChipAction, ContextChipLabel } from "../ContextChip";
 import { InlineButton } from "../ui/button";
@@ -176,6 +177,26 @@ export function AudioPreview(props: AudioPreviewProps) {
   );
 }
 
+// Electron does not support the :playing media selector.
+function reflectPlayback({ currentTarget: audio }: { currentTarget: HTMLAudioElement }) {
+  const { paused, ended, error, muted, volume, readyState } = audio;
+  setMediaAudible(
+    audio,
+    !paused && !ended && !error && !muted && volume > 0 && readyState >= audio.HAVE_FUTURE_DATA,
+  );
+}
+
+const playbackEvents = {
+  onPlaying: reflectPlayback,
+  onVolumeChange: reflectPlayback,
+  onWaiting: reflectPlayback,
+  onStalled: reflectPlayback,
+  onEmptied: reflectPlayback,
+  onPauseCapture: reflectPlayback,
+  onEndedCapture: reflectPlayback,
+  onErrorCapture: reflectPlayback,
+};
+
 function StandardAudioPreview(props: AudioPreviewProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -215,6 +236,7 @@ function StandardAudioPreview(props: AudioPreviewProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 py-10">
       <audio
+        {...playbackEvents}
         ref={audioRef}
         preload="metadata"
         src={src}
@@ -332,6 +354,7 @@ function StandardAudioPreview(props: AudioPreviewProps) {
 function cancelDetachedAudio(audio: HTMLAudioElement) {
   queueMicrotask(() => {
     if (audio.isConnected) return;
+    setMediaAudible(audio, false);
     audio.removeAttribute("src");
     audio.load();
   });
@@ -379,6 +402,7 @@ function AudioChip(props: AudioPreviewProps) {
   const player =
     props.src && !props.failed ? (
       <audio
+        {...playbackEvents}
         ref={audioRef}
         hidden
         preload="metadata"

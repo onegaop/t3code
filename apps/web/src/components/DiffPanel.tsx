@@ -86,7 +86,7 @@ import { LIVE_REFRESH_MIN_INTERVAL_MS, useLiveRefresh } from "../hooks/useLiveRe
 import {
   useProject,
   useThreadCheckpointSummaries,
-  useQuietThreadShell,
+  useThreadWorkspace,
   useQuietThreadVisibleTurnItems,
   useQuietThreadProjection,
 } from "../state/entities";
@@ -358,7 +358,7 @@ export default function DiffPanel({
   const dismissReviewBatch = () => setReviewBatch(null);
 
   const activeThreadId = threadRef?.threadId ?? null;
-  const threadShell = useQuietThreadShell(threadRef);
+  const serverThreadWorkspace = useThreadWorkspace(threadRef);
   // A new thread has no server thread yet; its draft names the checkout to diff.
   const draftThread = useComposerDraftStore((store) =>
     threadRef === null && typeof composerDraftTarget === "string"
@@ -375,7 +375,14 @@ export default function DiffPanel({
       : folder && folderEnvironmentId !== null
         ? { environmentId: folderEnvironmentId, projectId: null, worktreePath: folder }
         : null;
-  const activeThread = threadShell ?? draftThread ?? projectCheckout;
+  const activeThread =
+    threadRef !== null && serverThreadWorkspace !== null
+      ? {
+          environmentId: threadRef.environmentId,
+          projectId: serverThreadWorkspace.projectId,
+          worktreePath: serverThreadWorkspace.worktreePath,
+        }
+      : (draftThread ?? projectCheckout);
   const panelThreadRef =
     threadRef ??
     (draftThread ? scopeThreadRef(draftThread.environmentId, draftThread.threadId) : null);

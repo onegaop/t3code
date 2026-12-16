@@ -33,6 +33,7 @@ vi.mock(import("../../hooks/useThreadActions"), () => ({
   useAcknowledgeThreadWoke: (() => () => undefined) as never,
   canTurnThreadIntoProject: () => false,
   navigateAfterThreadDeletion: async () => undefined,
+  useMarkThreadVisited: (() => () => undefined) as never,
 }));
 
 vi.mock(import("../../state/entities"), async (importOriginal) => ({
