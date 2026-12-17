@@ -529,15 +529,19 @@ const make = Effect.gen(function* () {
       }
       const persistedConfig = runtimeConfig.keybindings;
       // A retired default left in the file would shadow its replacement.
-      const customConfig = persistedConfig.filter(
-        (entry) =>
-          !RETIRED_DEFAULT_KEYBINDINGS.some(
-            (retired) =>
-              entry.command === retired.command &&
-              entry.key === retired.key &&
-              entry.when === retired.when,
-          ),
-      );
+      // Keep each rule paired with its raw entry before dropping retired defaults.
+      const customEntries = persistedConfig
+        .map((rule, index) => ({ rule, raw: runtimeConfig.entries[index] }))
+        .filter(
+          ({ rule }) =>
+            !RETIRED_DEFAULT_KEYBINDINGS.some(
+              (retired) =>
+                rule.command === retired.command &&
+                rule.key === retired.key &&
+                rule.when === retired.when,
+            ),
+        );
+      const customConfig = customEntries.map(({ rule }) => rule);
       const retiredRemoved = customConfig.length !== persistedConfig.length;
       const existingCommands = new Set(customConfig.map((entry) => entry.command));
       const missingDefaults: KeybindingRule[] = [];
@@ -617,11 +621,10 @@ const make = Effect.gen(function* () {
         const appendedReplacements = pendingLateDefaults.filter(
           (late) => late.replaceAlongsideWith && defaultsToAppend.includes(late.rule),
         );
-        // With no issues every entry decoded, so the written-back raw entries line up by index.
-        const updatedConfig = customConfig.map(
-          (entry, index) =>
-            appendedReplacements.find((late) => isSameKeybindingRule(entry, late.alongside))
-              ?.replaceAlongsideWith ?? runtimeConfig.entries[index],
+        const updatedConfig = customEntries.map(
+          ({ rule, raw }) =>
+            appendedReplacements.find((late) => isSameKeybindingRule(rule, late.alongside))
+              ?.replaceAlongsideWith ?? raw,
         );
         yield* writeConfigAtomically([...defaultsToAppend, ...updatedConfig]);
       }

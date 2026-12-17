@@ -105,6 +105,7 @@ function DiffCommentDraftComposer({
       ownerKey={ownerKey}
       kind="draft"
       rangeLabel={rangeLabel}
+      submitLabel={gt({ context: "button, saves a file comment" })`Done`}
       text={text}
       onTextChange={handleTextChange}
       onCancel={() => onCancel(entryId)}
