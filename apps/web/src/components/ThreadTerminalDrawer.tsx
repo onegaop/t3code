@@ -14,7 +14,7 @@ import {
   type TerminalOutputUpdate,
   type TerminalSessionState,
 } from "@t3tools/client-runtime/state/terminal";
-import { Plus, SquareTerminal } from "lucide-react";
+import { Plus, SquareTerminal, X } from "lucide-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   AuthPreviewOperateScope,
@@ -1448,12 +1448,16 @@ function TerminalSessionViewport({
     // Output since the last step can add or move matches, so search again from the current one.
     const current = find.matches[find.active];
     const matches = terminal.findMatches(find.query);
-    const at = current
-      ? matches.findIndex(
-          (match) =>
-            match.row > current.row || (match.row === current.row && match.index >= current.index),
-        )
-      : -1;
+    const at =
+      matches === find.matches
+        ? find.active
+        : current
+          ? matches.findIndex(
+              (match) =>
+                match.row > current.row ||
+                (match.row === current.row && match.index >= current.index),
+            )
+          : -1;
     const after = at === -1 ? matches.length : at;
     const exact =
       at !== -1 && matches[at]!.row === current?.row && matches[at]!.index === current.index;
@@ -1464,6 +1468,7 @@ function TerminalSessionViewport({
   };
   const closeFind = () => {
     const terminal = terminalRef.current;
+    terminal?.clearFindCache();
     // A selected match would turn the next Ctrl+C into a copy.
     if (find.active >= 0) terminal?.clearSelection();
     setFind((current) => ({ ...current, open: false, query: "", matches: [], active: -1 }));
@@ -1527,6 +1532,8 @@ interface ThreadTerminalDrawerProps {
   onSplitTerminal: () => void;
   onSplitTerminalVertical: () => void;
   onNewTerminal: () => void;
+  onHideTerminal?: () => void;
+  toggleShortcutLabel?: string | undefined;
   newShortcutLabel?: string | undefined;
   closeShortcutLabel?: string | undefined;
   onActiveTerminalChange: (terminalId: string) => void;
@@ -1760,6 +1767,8 @@ export default function ThreadTerminalDrawer({
   onSplitTerminal,
   onSplitTerminalVertical,
   onNewTerminal,
+  onHideTerminal,
+  toggleShortcutLabel,
   newShortcutLabel,
   closeShortcutLabel,
   onActiveTerminalChange,
@@ -1936,6 +1945,18 @@ export default function ThreadTerminalDrawer({
   const newTerminalActionLabel = newShortcutLabel
     ? gt`New Terminal (${{ shortcut: newShortcutLabel }})`
     : gt`New Terminal`;
+  const hideTerminalButton = visible && onHideTerminal && (
+    <TerminalActionButton
+      onClick={onHideTerminal}
+      label={
+        toggleShortcutLabel
+          ? gt`Hide Terminal (${{ shortcut: toggleShortcutLabel }})`
+          : gt`Hide Terminal`
+      }
+    >
+      <X aria-hidden className="size-3.5" />
+    </TerminalActionButton>
+  );
   const onNewTerminalAction = () => {
     if (!canOperateTerminal) return;
     onNewTerminal();
@@ -2143,6 +2164,7 @@ export default function ThreadTerminalDrawer({
         onKeyDown={onShortcutKeyDown}
       >
         {resizeHandle}
+        {hideTerminalButton && <div className="absolute end-2 top-2">{hideTerminalButton}</div>}
         {attaching ? null : (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center text-sm text-muted-foreground">
             <p>
@@ -2346,6 +2368,7 @@ export default function ThreadTerminalDrawer({
               ? siblingTabs.after.map((tab) => <LayoutPaneTab key={tab.id} tab={tab} />)
               : null}
           </TerminalTabsNotch>
+          {hideTerminalButton}
         </div>
       )}
 

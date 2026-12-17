@@ -855,7 +855,7 @@ function DeviceSourceRow(props: { row: SourceRow }) {
             </span>
           ) : null}
         </div>
-        <p className="truncate text-meta text-muted-foreground">{row.description}</p>
+        <p className="break-words text-meta text-muted-foreground">{row.description}</p>
         {problems.map((environment) => (
           <p
             key={environment.environmentId}

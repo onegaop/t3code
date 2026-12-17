@@ -994,7 +994,7 @@ export function GeneralSettingsPanel() {
               <SelectTrigger
                 variant="well"
                 size="compact"
-                className="w-full sm:w-44"
+                className="w-full sm:w-auto sm:min-w-44"
                 aria-label={gt`Project order`}
               >
                 <SelectValue>
@@ -1770,7 +1770,7 @@ function DiffColorsSettingsRow() {
         ) : null
       }
       control={
-        <div className="w-full sm:w-40">
+        <div className="w-full sm:w-auto sm:min-w-40">
           <Select
             value={settings.diffColorScheme}
             onValueChange={(value) => {

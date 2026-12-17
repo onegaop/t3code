@@ -268,6 +268,12 @@ function DialogPopup({
             "pt-[min(calc(var(--media-dialog-titlebar-height,0px)+1.5rem),50dvh)]",
         )}
       >
+        {variant === "media" && mediaControlsPlacement === "inside" && nativeTitlebarHeight > 0 && (
+          <div
+            aria-hidden
+            className="absolute inset-x-0 top-0 h-(--media-dialog-titlebar-height) max-h-[50dvh] [-webkit-app-region:drag]"
+          />
+        )}
         {popup}
       </DialogViewport>
     </DialogPortal>

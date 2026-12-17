@@ -39,7 +39,11 @@ export function PreviewEmptyState({
     environmentId,
     configuredUrls,
   });
-  const recents = recentEntries.filter((entry) => parseUrl(entry.url) !== null).slice(0, 8);
+  const recents: BrowserHistoryEntry[] = [];
+  for (const entry of recentEntries) {
+    if (parseUrl(entry.url) !== null) recents.push(entry);
+    if (recents.length === 8) break;
+  }
 
   return (
     <div className="scrollbar-gutter-both flex h-full min-h-0 overflow-y-auto px-4 pt-4 pb-6">

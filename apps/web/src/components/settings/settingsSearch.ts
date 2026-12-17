@@ -58,6 +58,7 @@ export interface SettingsSearchItem {
   readonly title: string | Msg;
   readonly to: SettingsPath;
   readonly targetId?: string;
+  readonly keybindingCommand?: KeybindingCommand;
   readonly searchTerms?: ReadonlyArray<string | Msg>;
   readonly scope?: SettingsSearchScope;
   readonly desktopOnly?: boolean;
@@ -231,6 +232,7 @@ const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right
     id: keybindingSearchAnchorId(command),
     title: commandLabel(command, untranslated),
     to: "/settings/keybindings" as const,
+    keybindingCommand: command,
     searchTerms: [command, ...defaultKeys],
     secondary: true,
     ...(isScrollingWorkspaceCommand(command) ? { scrollingWorkspacesOnly: true } : {}),
@@ -520,12 +522,6 @@ const SETTINGS_SEARCH_ITEMS = [
         "surface buttons composer finish standard flat soft gloss glossy accent outline aqua gradient rim",
       ),
     ],
-  },
-  {
-    id: "minimap-system-audio",
-    title: msg("Sync minimap to system audio"),
-    to: "/settings/appearance",
-    desktopOnly: true,
   },
   {
     id: "panel-animations",

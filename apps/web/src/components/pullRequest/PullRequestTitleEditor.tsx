@@ -120,7 +120,7 @@ export function WorkItemTitleEditor({
         <SharedTooltipTrigger
           render={
             <h1
-              className="min-w-0 flex-1 text-title leading-(--pr-title-leading) [--pr-title-leading:1.3] wrap-anywhere text-foreground [--type-title:0.9375rem]"
+              className="line-clamp-2 min-w-0 flex-1 text-title leading-(--pr-title-leading) [--pr-title-leading:1.3] wrap-anywhere text-foreground [--type-title:0.9375rem]"
               dir={textDirection(title)}
             >
               {title}

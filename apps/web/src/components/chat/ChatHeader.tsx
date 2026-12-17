@@ -37,6 +37,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { beginLayoutContentDrag, beginLayoutTabDrag } from "../../layout/layoutDrag";
 import { THREAD_TERMINAL_SURFACE_ID } from "../../layout/layoutModel";
+import { useProjectIconFallbacks } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -163,6 +164,7 @@ export const ChatHeader = memo(function ChatHeader({
   };
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const iconFallbacks = useProjectIconFallbacks(activeProject, projectGroupingSettings);
   const activeProjectName = activeProject
     ? activeProject.isScratch
       ? gt`No project`
@@ -340,7 +342,11 @@ export const ChatHeader = memo(function ChatHeader({
       <GitForkIcon aria-hidden className="size-3.5 shrink-0" />
     ) : isServerThread ? (
       activeProject ? (
-        <ProjectFavicon project={activeProject} className="size-3.5" />
+        <ProjectFavicon
+          project={activeProject}
+          fallbackProjects={iconFallbacks}
+          className="size-3.5"
+        />
       ) : null
     ) : (
       <SquarePenIcon aria-hidden className="size-3.5 shrink-0 text-foreground" />

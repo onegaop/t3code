@@ -236,8 +236,8 @@ function StandardAudioPreview(props: AudioPreviewProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 py-10">
       <audio
-        {...playbackEvents}
         ref={audioRef}
+        {...playbackEvents}
         preload="metadata"
         src={src}
         aria-label={props.name}
@@ -402,8 +402,8 @@ function AudioChip(props: AudioPreviewProps) {
   const player =
     props.src && !props.failed ? (
       <audio
-        {...playbackEvents}
         ref={audioRef}
+        {...playbackEvents}
         hidden
         preload="metadata"
         src={src}

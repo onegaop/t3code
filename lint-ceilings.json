@@ -278,7 +278,6 @@
     "apps/web/src/components/ThreadStatusIndicators.tsx": 3,
     "apps/web/src/components/ThreadTerminalDrawer.tsx": 3,
     "apps/web/src/components/chat/AssistantCitationChip.tsx": 3,
-    "apps/web/src/components/chat/BackgroundWorkDetails.tsx": 1,
     "apps/web/src/components/chat/ChatComposer.tsx": 4,
     "apps/web/src/components/chat/ChatGptSharingControl.tsx": 1,
     "apps/web/src/components/chat/ChatMarkdownMedia.tsx": 3,

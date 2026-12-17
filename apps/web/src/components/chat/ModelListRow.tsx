@@ -26,6 +26,10 @@ export const ModelListRow = memo(function ModelListRow(props: {
   isFavorite: boolean;
   isSelected: boolean;
   showProvider: boolean;
+  favoriteStarOnHover?: boolean;
+  /** Marks this instance apart from another of the same provider. */
+  showInstanceBadge: boolean;
+  providerBadgeText?: string | undefined;
   showNewBadge?: boolean;
   unavailable?: boolean;
   jumpLabel?: string | null;
@@ -93,6 +97,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
               accentColor={props.providerAccentColor}
               acpRegistryAgentId={props.acpRegistryAgentId}
               acpRegistryIconUrl={props.acpRegistryIconUrl}
+              showBadge={props.showInstanceBadge}
+              badgeText={props.providerBadgeText}
               className="size-3"
               iconClassName="size-3 opacity-60"
             />
@@ -123,6 +129,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
                 className={cn(
                   "size-3.5 sm:size-3",
                   props.isFavorite && "fill-current text-warning-foreground",
+                  props.favoriteStarOnHover &&
+                    "opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100 in-focus-visible:opacity-100 pointer-coarse:opacity-100",
                 )}
               />
             </Button>

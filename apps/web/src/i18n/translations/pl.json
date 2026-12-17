@@ -10981,9 +10981,6 @@
     " tokenów"
   ],
   "5e304d3afa0b58f1": "Ucięte przez sterowanie",
-  "4e3942af3dfcf2dc": "Synchronizuj minimapę z dźwiękiem systemowym",
-  "73b77a70fe8f8de2": "Widoczna minimapa automatycznie reaguje na wszystkie dźwięki urządzenia, w tym rozmowy i powiadomienia. Uruchomienie wymaga dostępu do ekranu. Przechwytywanie obrazu kończy się natychmiast. Dźwięk pozostaje na urządzeniu i nigdy nie jest zapisywany.",
-  "823d3d690f50920d": "Nie udało się rozpocząć synchronizacji z dźwiękiem systemowym. Sprawdź uprawnienia dostępu do ekranu i dźwięku systemowego.",
   "a060187e70ab99ff": "Nowy model",
   "9c02cb24883723b8": "Nowy",
   "6be60e9733a1cef6": "Usuń z ulubionych",
@@ -11929,7 +11926,7 @@
   "9a96cfddf03ad9f6": "Obraz wyjścia narzędzia",
   "518ab3d00c796a64": "Wynik wyszukiwania",
   "772c8a1e8bbce185": [
-    "exit ",
+    "kod wyjścia ",
     {
       "i": 1,
       "v": "v"
@@ -26839,5 +26836,24 @@
   "ea6ecfc223bf49a4": "Pytania według rodzaju",
   "343254bd9478dcea": "Żadne pytania tego rodzaju nie czekają na Ciebie.",
   "9dfd96ff959515b2": "Agent",
-  "e2df683e34280c1c": ["Transkrypcja: ", ["step"]]
+  "e2df683e34280c1c": ["Transkrypcja: ", ["step"]],
+  "5ef0f0c490befdec": ["Odrzucono · ", ["label"]],
+  "dd7a0e610bf902ea": ["Zatrzymano · ", ["label"]],
+  "9853fc48123a72bc": ["Niepowodzenie · ", ["label"]],
+  "07376fb60aafbb40": ["Odrzucono · ", ["path"]],
+  "fab434b13ad60559": ["Zatrzymano · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Nie udało się utworzyć ", ["label"]],
+  "ff98175d9ea0ed3b": ["Nie udało się edytować ", ["label"]],
+  "2c35be7a859941f0": ["Tworzenie ", ["label"]],
+  "f438fadd0a448d3c": ["Ukryj terminal (", ["shortcut"], ")"],
+  "e78f574e0e98f656": "Ukryj terminal",
+  "0f8f5455c3cd666f": ["Utworzono ", ["label"]],
+  "e33b2780c2056117": ["Edytowano ", ["label"]],
+  "fa7de5b27d4622aa": "Otwórz w nowej karcie",
+  "b81f5fc9003057ee": "Wątek: Poprzednia tura",
+  "173fd40dfa216f55": "Wątek: Następna tura",
+  "929573e3cfc82ae9": "Jednocześnie można pobierać lub zmieniać tylko jeden model. Poczekaj na zakończenie bieżącej operacji i spróbuj ponownie.",
+  "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
+  "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
+  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
 }

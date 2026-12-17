@@ -9,27 +9,26 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
-  ClientSettingsPatch,
   ClientSettingsSchema,
   ClientServerSettingsPatch,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
-  globalIdleCompaction,
   DEFAULT_LAYOUT_SETTINGS,
   DEFAULT_LAYOUT_TEMPLATE,
   ProjectSettingsOverrides,
-  PROJECT_SCOPED_SERVER_SETTING_KEYS,
   requiredScopesForProjectMutation,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
+  resolveReportedProviderEnabled,
   ServerSettings,
   ServerSettingsPatch,
+  SurfaceStyle,
   withIdleCompaction,
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
+const decodeSurfaceStyle = Schema.decodeUnknownSync(SurfaceStyle);
 const decodeClientServerSettingsPatch = Schema.decodeUnknownSync(ClientServerSettingsPatch);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
@@ -64,13 +63,14 @@ describe("client layout settings", () => {
       terminalPlacement: "new-column",
     });
     expect(decodeClientSettings(encodeClientSettings(settings))).toEqual(settings);
-    expect(
-      decodeClientSettingsPatch({
-        layout: { template: DEFAULT_LAYOUT_TEMPLATE },
-        pinnedProjectKeys: ["project"],
-      }),
-    ).toEqual({
+    const restoredLayout = decodeClientSettings({
       layout: { template: DEFAULT_LAYOUT_TEMPLATE },
+      pinnedProjectKeys: ["project"],
+    });
+    expect(restoredLayout).not.toHaveProperty("pinnedProjectKeys");
+    expect(restoredLayout.layout).toEqual({
+      ...DEFAULT_LAYOUT_SETTINGS,
+      template: DEFAULT_LAYOUT_TEMPLATE,
     });
   });
 
@@ -250,8 +250,12 @@ describe("ClientSettings surface style", () => {
     );
   });
 
-  it("rejects unsupported styles in a patch", () => {
-    expect(() => decodeClientSettingsPatch({ surfaceStyle: "brutal" })).toThrow();
+  it("rejects unsupported style identifiers", () => {
+    expect(() => decodeSurfaceStyle("brutal")).toThrow();
+  });
+
+  it("falls back to the default style when decoding saved settings", () => {
+    expect(decodeClientSettings({ surfaceStyle: "brutal" }).surfaceStyle).toBe("gradient-rim");
   });
 });
 
@@ -353,6 +357,67 @@ describe("ServerSettings project overrides across versions", () => {
       defaultAutoPull: false,
       addedByNewerServer: { mode: "kept" },
     });
+  });
+});
+
+describe("resolveReportedProviderEnabled", () => {
+  const instanceId = ProviderInstanceId.make("grok");
+  const projectId = ProjectId.make("project-a");
+  const grok = { driver: ProviderDriverKind.make("grok"), enabled: true };
+  const settings: ServerSettings = {
+    ...DEFAULT_SERVER_SETTINGS,
+    providerInstances: { [instanceId]: grok },
+  };
+  // Older servers omit `availability`.
+  const live = {
+    instanceId,
+    driver: "grok",
+    enabled: true,
+    installed: true,
+    auth: { status: "authenticated" },
+  };
+
+  it("keeps a legacy Grok an older server still runs selectable", () => {
+    expect(resolveReportedProviderEnabled(settings, null, live)).toBe(true);
+    expect(
+      resolveReportedProviderEnabled(settings, null, { ...live, auth: { status: "unknown" } }),
+    ).toBe(true);
+    expect(
+      resolveReportedProviderEnabled(settings, null, {
+        ...live,
+        auth: { status: "unauthenticated" },
+      }),
+    ).toBe(false);
+    expect(
+      resolveReportedProviderEnabled(settings, null, {
+        ...live,
+        installed: false,
+        availability: "unavailable",
+      }),
+    ).toBe(false);
+  });
+
+  it("still honors every off switch for a live legacy Grok", () => {
+    const off = (instance: ServerSettings["providerInstances"][ProviderInstanceId]) =>
+      resolveReportedProviderEnabled(
+        { ...settings, providerInstances: { [instanceId]: instance } },
+        null,
+        live,
+      );
+    expect(off({ ...grok, enabled: false })).toBe(false);
+    expect(off({ driver: grok.driver, config: { enabled: false } })).toBe(false);
+    expect(
+      resolveReportedProviderEnabled(
+        {
+          ...settings,
+          projectSettingsOverrides: {
+            [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
+          },
+        },
+        projectId,
+        live,
+      ),
+    ).toBe(false);
   });
 });
 

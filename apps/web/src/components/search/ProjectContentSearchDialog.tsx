@@ -280,7 +280,10 @@ function OpenContentSearchDialog(props: {
       value={query}
     >
       {showSearchStatus ? (
-        <div className="flex h-9 shrink-0 items-center border-b border-divider px-3 text-meta text-dim-foreground">
+        <div
+          aria-live="polite"
+          className="flex h-9 shrink-0 items-center border-b border-divider px-3 text-meta text-dim-foreground"
+        >
           {search.isPending ? (
             <span className="flex items-center gap-2">
               <Spinner size="sm" /> <T>Searching…</T>

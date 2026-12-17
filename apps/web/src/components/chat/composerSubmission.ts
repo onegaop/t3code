@@ -22,7 +22,7 @@ export function getComposerPromptInputLength(prompt: string): number {
   );
 }
 
-function getComposerPromptLengthValidationMessage(
+export function getComposerPromptLengthValidationMessage(
   prompt: string,
   resolve: MessageResolver = mSource,
   locale: string = getLocale(),

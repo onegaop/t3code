@@ -34,7 +34,7 @@ import {
   deriveThreadRuntime,
   isBackgroundWorkStopPending,
   presentRunStop,
-  readSelectedEffortValue,
+  formatSelectedEffort,
   threadRuntimeHasInterruptibleRun,
 } from "./threadExecution.ts";
 
@@ -399,6 +399,28 @@ describe("thread execution presentation", () => {
   });
 });
 
+describe("formatSelectedEffort", () => {
+  const selection = (id: string, value: string) => ({
+    instanceId: ProviderInstanceId.make("pi"),
+    model: "pi-model",
+    options: [{ id, value }],
+  });
+
+  it("shows the picker's label for an explicit effort and keeps unknown values", () => {
+    const descriptors = [
+      {
+        id: "effort",
+        label: "Effort",
+        type: "select" as const,
+        options: [{ id: "xhigh", label: "Extra High" }],
+      },
+    ];
+    expect(formatSelectedEffort(selection("effort", "xhigh"), descriptors)).toBe("Extra High");
+    expect(formatSelectedEffort(selection("effort", "legacy"), descriptors)).toBe("legacy");
+    expect(formatSelectedEffort(selection("thinking", "high"))).toBe("high");
+  });
+});
+
 describe("presentRunStop", () => {
   const signal = (type: "run_interrupt_request" | "run_interrupt_result", runId: RunId) => ({
     id: TurnItemId.make(`${type}:${runId}`),
@@ -739,9 +761,9 @@ describe("formatModelSelectionEffort", () => {
         provider: { driver: ProviderDriverKind.make("antigravity"), models },
       }),
     ).toBe("high");
-    expect(
-      readSelectedEffortValue(customSelection, models[1]?.capabilities?.optionDescriptors),
-    ).toBe("deep");
+    expect(formatSelectedEffort(customSelection, models[1]?.capabilities?.optionDescriptors)).toBe(
+      "Deep",
+    );
   });
 });
 

@@ -36,6 +36,11 @@ import type * as ProviderContinuationRequests from "@t3tools/provider-core/serve
 import * as ServerSettings from "../../serverSettings.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as CodexAdapter from "./CodexAdapter.ts";
+import {
+  CODEX_DEFAULT_INSTANCE_ID,
+  CODEX_DRIVER_KIND,
+  type CodexAppServerClientFactoryShape,
+} from "./CodexAdapterSupport.ts";
 import { withCodexReplayChildMetadata } from "./CodexAdapter.testkit.ts";
 const layerAdapterTest = Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer).pipe(
   Layer.provideMerge(
@@ -44,7 +49,7 @@ const layerAdapterTest = Layer.mergeAll(IdAllocator.layer, McpProviderSessions.l
 );
 const DEFAULT_CODEX_SETTINGS = Schema.decodeSync(CodexSettings)({});
 const CODEX_TEST_MODEL_SELECTION = {
-  instanceId: CodexAdapter.CODEX_DEFAULT_INSTANCE_ID,
+  instanceId: CODEX_DEFAULT_INSTANCE_ID,
   model: "gpt-5.4",
 } satisfies ModelSelection;
 const CODEX_TEST_RUNTIME_POLICY = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
@@ -64,7 +69,7 @@ function makeCodexTestAppThread(input: {
     id: input.threadId,
     projectId: ProjectId.make(`project-${input.threadId}`),
     title: CODEX_TEST_THREAD_TITLE,
-    providerInstanceId: CodexAdapter.CODEX_DEFAULT_INSTANCE_ID,
+    providerInstanceId: CODEX_DEFAULT_INSTANCE_ID,
     modelSelection: CODEX_TEST_MODEL_SELECTION,
     runtimeMode: "full-access",
     interactionMode: "default",
@@ -449,13 +454,13 @@ describe("CodexAdapter post-settle continuation", () => {
         withConfigReads(transcript),
         beforeEmitInbound === undefined ? {} : { beforeEmitInbound },
       );
-      const clientFactory: CodexAdapter.CodexAppServerClientFactoryShape = {
+      const clientFactory: CodexAppServerClientFactoryShape = {
         open: (openInput) =>
           Layer.build(CodexReplay.layerReplayWithDriver(driver)).pipe(
             Effect.mapError(
               (cause) =>
                 new ProviderAdapter.ProviderAdapterOpenSessionError({
-                  driver: CodexAdapter.CODEX_DRIVER_KIND,
+                  driver: CODEX_DRIVER_KIND,
                   providerSessionId: openInput.providerSessionId,
                   cause,
                 }),
@@ -492,7 +497,7 @@ describe("CodexAdapter post-settle continuation", () => {
           ),
       };
       const adapter = yield* CodexAdapter.makeCodexAdapter({
-        instanceId: CodexAdapter.CODEX_DEFAULT_INSTANCE_ID,
+        instanceId: CODEX_DEFAULT_INSTANCE_ID,
         settings: DEFAULT_CODEX_SETTINGS,
         environment: {},
         clientFactory,

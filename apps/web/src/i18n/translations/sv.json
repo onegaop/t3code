@@ -9930,9 +9930,6 @@
     " token"
   ],
   "5e304d3afa0b58f1": "Avbröts av en omstyrning",
-  "4e3942af3dfcf2dc": "Synkronisera minikartan med systemljudet",
-  "73b77a70fe8f8de2": "När minikartan visas följer den automatiskt allt ljud på enheten, inklusive samtal och aviseringar. Skärmåtkomst krävs för att starta. Videon stoppas omedelbart. Ljudet stannar på enheten och sparas aldrig.",
-  "823d3d690f50920d": "Det gick inte att starta synkroniseringen med systemljudet. Kontrollera behörigheterna för skärmen och systemljudet.",
   "a060187e70ab99ff": "Ny modell",
   "9c02cb24883723b8": "Ny",
   "6be60e9733a1cef6": "Ta bort från favoriter",
@@ -10864,7 +10861,7 @@
   "9a96cfddf03ad9f6": "Bild från verktygsutdata",
   "518ab3d00c796a64": "Sökresultat",
   "772c8a1e8bbce185": [
-    "avslutningskod ",
+    "slutkod ",
     {
       "i": 1,
       "v": "v"
@@ -24920,5 +24917,24 @@
   "ea6ecfc223bf49a4": "Frågor efter typ",
   "343254bd9478dcea": "Inga frågor av den här typen väntar på dig.",
   "9dfd96ff959515b2": "Agent",
-  "e2df683e34280c1c": [["step"], " transcript"]
+  "e2df683e34280c1c": [["step"], " transcript"],
+  "5ef0f0c490befdec": ["Nekad · ", ["label"]],
+  "dd7a0e610bf902ea": ["Stoppad · ", ["label"]],
+  "9853fc48123a72bc": ["Misslyckades · ", ["label"]],
+  "07376fb60aafbb40": ["Nekad · ", ["path"]],
+  "fab434b13ad60559": ["Stoppad · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Kunde inte skapa ", ["label"]],
+  "ff98175d9ea0ed3b": ["Kunde inte redigera ", ["label"]],
+  "2c35be7a859941f0": ["Skapar ", ["label"]],
+  "f438fadd0a448d3c": ["Dölj terminal (", ["shortcut"], ")"],
+  "e78f574e0e98f656": "Dölj terminal",
+  "0f8f5455c3cd666f": ["Skapade ", ["label"]],
+  "e33b2780c2056117": ["Redigerade ", ["label"]],
+  "fa7de5b27d4622aa": "Öppna i ny flik",
+  "b81f5fc9003057ee": "Tråd: föregående omgång",
+  "173fd40dfa216f55": "Tråd: nästa omgång",
+  "929573e3cfc82ae9": "Endast en modell kan laddas ned eller ändras åt gången. Vänta tills den pågående åtgärden är klar och försök igen.",
+  "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
+  "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
 }

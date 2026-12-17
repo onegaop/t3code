@@ -21,6 +21,7 @@ export function ThreadChipHoverCard(props: {
   threadRef: ScopedThreadRef;
   title: string;
   project: ChipProject | null;
+  iconFallbacks: ReadonlyArray<ChipProject>;
   unreadable: boolean;
 }) {
   const gt = useGT();
@@ -62,7 +63,11 @@ export function ThreadChipHoverCard(props: {
     >
       {props.project ? (
         <div className="flex min-w-0 items-center gap-2">
-          <ProjectFavicon project={props.project} className="size-3 shrink-0" />
+          <ProjectFavicon
+            project={props.project}
+            fallbackProjects={props.iconFallbacks}
+            className="size-3 shrink-0"
+          />
           <div
             className="min-w-0 truncate text-foreground/75"
             dir={textDirection(props.project.title)}

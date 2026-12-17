@@ -218,7 +218,7 @@ export function ProviderAuthenticationSection({
                 variant="well"
                 size="compact"
                 aria-label={gt`Sign-in method`}
-                className="w-44"
+                className="min-w-44"
               >
                 <SelectValue>
                   {auth?.methods?.find((method) => method.id === methodId)?.name ??

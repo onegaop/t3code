@@ -487,6 +487,7 @@ function RightPanelEmptyState(props: {
       data-workspace-focus-default
       ref={attachLauncher}
       tabIndex={0}
+      role="group"
       aria-label={gt`Open a surface`}
       data-surface-launcher-keys={
         props.open

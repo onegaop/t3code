@@ -1,3 +1,4 @@
+import * as ClientState from "@t3tools/client-runtime/state/client-state";
 import { Connection, type ConnectionTarget } from "@t3tools/client-runtime/connection";
 import { ClientCapabilities } from "@t3tools/client-runtime/platform";
 import type { ServerConfigSubscriptionOptions } from "@t3tools/client-runtime/state/server";
@@ -46,7 +47,10 @@ const layerSnapshotLoader = Layer.mergeAll(
   Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
 );
 
+const layerClientState = ClientState.layer();
+
 type ConnectionLayerSource =
+  | typeof layerClientState
   | typeof Connection.layer
   | typeof layerSnapshotLoader
   | typeof Runtime.layer
@@ -59,7 +63,8 @@ type ConnectionDriver = NonNullable<Parameters<typeof Connection.layerWithOption
 function makeConnectionLayer(driver?: ConnectionDriver) {
   return BackgroundActivityReporter.layer.pipe(
     Layer.provideMerge(
-      layerSnapshotLoader.pipe(
+      layerClientState.pipe(
+        Layer.provideMerge(layerSnapshotLoader),
         Layer.provideMerge(
           Connection.layerWithOptions(
             { ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS, pingInterval: "10 seconds" },

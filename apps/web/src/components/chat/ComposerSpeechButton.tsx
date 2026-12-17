@@ -377,7 +377,7 @@ type SpeechControlsProps = {
 /** True inside the composer's filled pill, where the pill's own color and fill replace a button's. */
 export const ComposerFilledPillContext = createContext(false);
 
-function ComposerSpeechToggle(props: SpeechControlsProps) {
+function ComposerSpeechToggle(props: SpeechControlsProps & { onCancel(): void }) {
   const inFilledPill = use(ComposerFilledPillContext);
   const gt = useGT();
   const m = useMessages();
@@ -411,6 +411,12 @@ function ComposerSpeechToggle(props: SpeechControlsProps) {
     if (recording) props.onStop();
     else if (idle && !props.disabled && !unavailable) props.onStart();
   };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !recording) return;
+    event.preventDefault();
+    event.stopPropagation();
+    props.onCancel();
+  };
 
   return (
     <SharedTooltipTrigger
@@ -428,6 +434,7 @@ function ComposerSpeechToggle(props: SpeechControlsProps) {
             onPointerEnter={idle && !unavailable ? props.onPrewarm : undefined}
             onFocus={idle && !unavailable ? props.onPrewarm : undefined}
             onClick={onClick}
+            onKeyDown={onKeyDown}
             className="size-9 shrink-0 sm:size-8"
           />
         ) : (
@@ -443,6 +450,7 @@ function ComposerSpeechToggle(props: SpeechControlsProps) {
             onPointerEnter={idle && !unavailable ? props.onPrewarm : undefined}
             onFocus={idle && !unavailable ? props.onPrewarm : undefined}
             onClick={onClick}
+            onKeyDown={onKeyDown}
             className="shrink-0"
           />
         )

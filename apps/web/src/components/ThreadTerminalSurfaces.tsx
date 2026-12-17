@@ -1,3 +1,4 @@
+import { shortcutLabelForCommand } from "~/keybindings";
 /**
  * A thread's terminals as layout tabs: the thread's terminal (cmd+J), with
  * its groups and splits, and a terminal surface opened from a launcher or a
@@ -354,6 +355,14 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
       onSplitTerminal={splitTerminal}
       onSplitTerminalVertical={splitTerminalVertical}
       onNewTerminal={createNewTerminal}
+      {...(!paneMode && visible
+        ? {
+            onHideTerminal: () =>
+              useTerminalUiStateStore.getState().setTerminalOpen(threadRef, false),
+            toggleShortcutLabel:
+              shortcutLabelForCommand(keybindings, "terminal.toggle") ?? undefined,
+          }
+        : {})}
       newShortcutLabel={visible ? newShortcutLabel : undefined}
       closeShortcutLabel={visible ? closeShortcutLabel : undefined}
       keybindings={keybindings}
@@ -371,6 +380,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
 
   return (
     <div
+      inert={!visible}
       className={cn(
         "grid shrink-0 overflow-clip",
         active ? (visible ? "grid-rows-[1fr]" : "grid-rows-[0fr]") : "hidden",

@@ -325,10 +325,16 @@ const CommandPaletteResultRow = memo(function CommandPaletteResultRow(props: {
 }) {
   // Terminal-only keys (splits) have no binding outside a terminal; show the terminal's.
   const shortcutLabel = props.item.shortcutCommand
-    ? (shortcutLabelForCommand(props.keybindings, props.item.shortcutCommand) ??
-      shortcutLabelForCommand(props.keybindings, props.item.shortcutCommand, {
-        context: { terminalFocus: true },
-      }))
+    ? (shortcutLabelForCommand(
+        props.keybindings,
+        props.item.shortcutCommand,
+        props.item.shortcutContext && { context: props.item.shortcutContext },
+      ) ??
+      (props.item.shortcutContext === undefined
+        ? shortcutLabelForCommand(props.keybindings, props.item.shortcutCommand, {
+            context: { terminalFocus: true },
+          })
+        : undefined))
     : null;
 
   return (

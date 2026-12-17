@@ -38,7 +38,11 @@ import {
 import { flushSync } from "react-dom";
 
 import { useAtomValue } from "@effect/atom-react";
-import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
+import {
+  useComposerDraftStore,
+  type ComposerThreadTarget,
+  type DraftId,
+} from "../composerDraftStore";
 import {
   handleHighlightedPinKeyDown,
   isPinnedSectionBoundary,
@@ -184,6 +188,7 @@ interface BranchToolbarProps {
   envLocked: boolean;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
+  composerTarget?: ComposerThreadTarget | undefined;
   /** Shown at the end of the composer strip, such as the new thread's permissions. */
   trailing?: ReactNode;
   afterBranch?: ReactNode;
@@ -1342,6 +1347,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   envLocked,
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
+  composerTarget,
   availableEnvironments,
   onEnvironmentChange,
   trailing,
@@ -1464,8 +1470,10 @@ export const BranchToolbar = memo(function BranchToolbar({
       !!autoEnvironmentLabel ||
       showEnvironmentPicker ||
       (!envLocked && addTargets.length > 0);
+    // A draft without workspace modes still needs access to its current folder.
+    const showsDraftFolder = !isServerThread && !showGitControls && !showMachine;
     const showMachineRow =
-      (showMachine || panelEnvironmentActions !== undefined) &&
+      (showMachine || showsDraftFolder || panelEnvironmentActions !== undefined) &&
       (panelSection === "all" || panelSection === "machine");
     const showWorkspaceRow =
       (showGitControls || !showMachine || machineRowHidden) &&
@@ -1480,6 +1488,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             {...runContextProps}
             displayMode="panel"
             section="machine"
+            effectiveEnvMode={showsDraftFolder ? "local" : effectiveEnvMode}
             badgeWorkspaceMode={badgeWorkspaceMode && showGitControls}
           />
         ) : null}
@@ -1506,6 +1515,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             {...(panelPrRowsContainer !== undefined
               ? { prRowsContainer: panelPrRowsContainer }
               : {})}
+            composerTarget={composerTarget}
           />
         ) : null}
       </div>

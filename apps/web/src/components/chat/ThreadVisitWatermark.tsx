@@ -15,9 +15,13 @@ import { useUiStateStore } from "../../uiStateStore";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { findLayoutTab, type LayoutTab } from "../../layout/layoutModel";
 import { useLayoutStore } from "../../layout/layoutStore";
+import { threadOpens } from "~/state/threadOpens";
 
 // A thread pop-out is viewed through its own window, so each window has its own tracker.
-const threadVisitTrackers = new WeakMap<Window, Map<string | null, ReturnType<typeof createThreadVisitTracker>>>();
+const threadVisitTrackers = new WeakMap<
+  Window,
+  Map<string | null, ReturnType<typeof createThreadVisitTracker>>
+>();
 
 // A scheduled wake can take effect without a newer server update, so the
 // tracker is told when one does and can clear Woke at once.
@@ -62,6 +66,8 @@ function threadVisitTrackerFor(view: Window, tabId: string | null) {
     return activity.visible && activity.focused;
   };
   const tracker = createThreadVisitTracker({
+    threadOpens,
+    dispatchedVisits: new Map(),
     threadShellAtom: (ref) => wakeAwareVisitShell(threadKey(ref)),
     sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
     visit: threadEnvironment.visit,
@@ -89,7 +95,9 @@ export function ThreadVisitWatermark(props: { readonly threadRef: ScopedThreadRe
     (state) => tabThreadKey === null || state.onScreenThreadKeys.has(tabThreadKey),
   );
   const ownerWindow = useOwnerWindow();
-  useAtomMount(threadVisitTrackerFor(ownerWindow, tabId)(visible && onScreen ? props.threadRef : null));
+  useAtomMount(
+    threadVisitTrackerFor(ownerWindow, tabId)(visible && onScreen ? props.threadRef : null),
+  );
   useThreadHtmlPreviewTheme(props.threadRef);
   return null;
 }

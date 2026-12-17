@@ -379,6 +379,11 @@ export function showContextMenuFallback<T extends string>(
     // Not `instanceof HTMLElement`: markup parsed in a pop-out belongs to its window.
     const previouslyFocusedElement =
       focusedElement !== null && "focus" in focusedElement ? (focusedElement as HTMLElement) : null;
+    // The button that opened this menu reports it open and names it, like the app's other menus.
+    const menuButton =
+      previouslyFocusedElement?.getAttribute("aria-haspopup") === "menu"
+        ? previouslyFocusedElement
+        : null;
     const menuStack: HTMLDivElement[] = [];
     const submenuTriggerStack: Array<HTMLButtonElement | undefined> = [];
     const safePolygonByLevel: Array<SubmenuSafePolygon | undefined> = [];
@@ -412,6 +417,7 @@ export function showContextMenuFallback<T extends string>(
       ownerDocument.removeEventListener("contextmenu", onContextMenu, true);
       ownerDocument.removeEventListener("focusin", onFocusIn);
       view.removeEventListener("blur", onWindowBlur);
+      menuButton?.setAttribute("aria-expanded", "false");
       const shouldRestoreFocus =
         restoreFocus && isNodeWithinMenuStack(ownerDocument.activeElement, menuStack);
       for (const menu of menuStack) {
@@ -544,7 +550,7 @@ export function showContextMenuFallback<T extends string>(
       menu.className =
         "surface-popover fixed z-[10000] min-w-40 max-w-sm overflow-hidden rounded-card text-popover-foreground outline-none [-webkit-app-region:no-drag]";
       menu.style.cssText =
-        "position:fixed;z-index:10000;min-width:10rem;max-width:24rem;overflow:hidden;border-radius:var(--radius-card);color:var(--contrast-popover-foreground);outline:none;pointer-events:auto;";
+        "position:fixed;z-index:10000;min-width:10rem;max-width:min(24rem, calc(100vw - 0.5rem));overflow:hidden;border-radius:var(--radius-card);background-clip:padding-box;color:var(--contrast-popover-foreground);outline:none;pointer-events:auto;";
       // Web context menus keep their design widths even when labels are short.
       // Use action ids so native menu contracts and localized labels stay unchanged.
       const ids = new Set<string>(entries.map((item) => item.id));
@@ -564,7 +570,12 @@ export function showContextMenuFallback<T extends string>(
       // Theme CSS styles menus through this documented hook, like the component menus.
       menu.dataset.slot = "menu-popup";
       menu.setAttribute("role", "menu");
-      menu.setAttribute("aria-label", parentTrigger?.textContent ?? m(msg("Context menu")));
+      menu.setAttribute(
+        "aria-label",
+        parentTrigger?.textContent ??
+          menuButton?.getAttribute("aria-label") ??
+          m(msg("Context menu")),
+      );
       menu.tabIndex = -1;
 
       // Size to the content and scroll only past the viewport; clampMenuPosition
@@ -865,7 +876,6 @@ export function showContextMenuFallback<T extends string>(
         }
         // A fixed menu near the right edge shrinks to the space left; measure its real width.
         menu.style.width = "max-content";
-        menu.style.maxWidth = "min(24rem, calc(100vw - 0.5rem))";
         const { width } = menu.getBoundingClientRect();
         const roomLeft = parentTrigger.getBoundingClientRect().left - 4;
         const roomRight = view.innerWidth - preferredLeft;
@@ -878,6 +888,7 @@ export function showContextMenuFallback<T extends string>(
     ownerDocument.addEventListener("pointerdown", onPointerDown, true);
     ownerDocument.addEventListener("contextmenu", onContextMenu, true);
     openMenu(items, position?.x ?? 0, position?.y ?? 0, 0);
+    menuButton?.setAttribute("aria-expanded", "true");
     activeContextMenuDismiss = dismiss;
     // A keyboard-opened menu starts on its first action, a pointer-opened one on the menu itself.
     // Without a source, guess from :focus-visible, which screen reader browse mode does not set.

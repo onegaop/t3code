@@ -721,7 +721,7 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
         >
           <SelectTrigger
             size="sm"
-            className="w-full sm:w-52"
+            className="w-full sm:w-auto sm:min-w-40"
             aria-label={gt`Open links in`}
             leadingIcon={<GlobeIcon />}
           >

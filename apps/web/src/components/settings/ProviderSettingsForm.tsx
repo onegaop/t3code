@@ -733,7 +733,7 @@ function ProviderSettingsTextInput({
         spellCheck={false}
       />
       {rejected !== null ? (
-        <p className="text-caption text-destructive">
+        <p role="alert" className="text-caption text-destructive">
           <T>Enter a valid value. It was not saved.</T>
         </p>
       ) : null}

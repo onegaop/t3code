@@ -690,7 +690,11 @@ function ProjectScriptEditorForm({
                 <T>Stop this action when the thread settles</T>
               </label>
             </div>
-            {validationError && <p className="text-body text-destructive">{validationError}</p>}
+            {validationError && (
+              <p role="alert" className="text-body text-destructive">
+                {validationError}
+              </p>
+            )}
           </fieldset>
         </form>
       </DialogPanel>

@@ -408,7 +408,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         }
       />
       <CollapsiblePanel>
-        <ComposerBanner.Scroll>
+        {/* Start each question at its own scroll origin. */}
+        <ComposerBanner.Scroll key={activeQuestion.id}>
           <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
             <ComposerRequestCard.Body>
               <div id={questionTextId}>
